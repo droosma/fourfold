@@ -10,7 +10,7 @@ const fromFloor = (index: number): Action => ({
   cardId: trees[index]!.id,
 });
 const swap: Action = { type: 'swapHand' };
-const play: Action = { type: 'play' };
+const play: Action = { type: 'play', cardId: 'none', as: { type: 'bare' }, pay: [] };
 const frost = frostCards[0]!;
 
 function apply(state: GameState, action: Action, player: PlayerIndex = state.current) {
@@ -169,7 +169,6 @@ describe('swapHand', () => {
 
 describe('applyAction', () => {
   it.each<[string, Partial<GameState>, Action, PlayerIndex, ActionError]>([
-    ['play in the first step', {}, play, 0, 'not-supported'],
     ['play in the second draw', { step: 'second-draw' }, play, 0, 'wrong-step'],
     ['swapHand in the second draw', { step: 'second-draw' }, swap, 0, 'wrong-step'],
     ['the other seat', {}, fromPile, 1, 'not-your-turn'],

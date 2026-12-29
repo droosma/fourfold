@@ -20,6 +20,11 @@ export type GameState = {
   result: GameResult | null;
 };
 
+export function withPlayer(state: GameState, player: PlayerIndex, next: PlayerState): GameState {
+  const [first, second] = state.players;
+  return { ...state, players: player === 0 ? [next, second] : [first, next] };
+}
+
 const STARTER_HAND = 6;
 const OTHER_HAND = 7;
 
