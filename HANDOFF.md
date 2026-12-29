@@ -6,12 +6,11 @@ product code, no plan and no work items yet. The factory loop is off.
 
 ## Next steps
 
-1. The owner approved the realistic look of the clickable phone design on
-   2026-12-29 ([DESIGN.md](DESIGN.md), section 4). **Stop and ask** whether the
-   table is pleasant enough on a real phone to go on.
+1. The owner approved the clickable phone design on 2026-12-29 and said to go on.
+   Settle the rules, the numbers and the card list of the first version with the
+   owner, one question at a time. Record each answer in [DESIGN.md](DESIGN.md).
 2. Agree on the name with the owner.
-3. Then settle the numbers and the card list of the first version, and plan the
-   work.
+3. Then write the plan and show it to the owner for approval.
 
 ## Known from the discussion
 
