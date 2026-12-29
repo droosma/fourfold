@@ -72,7 +72,10 @@ function draw(
     card = taken.card;
     events.push(...taken.events);
   }
-  if (!card) return ok({ state: next, events });
+  if (!card) {
+    if (!next.result) throw new Error('No card to draw and the game has not ended');
+    return ok({ state: next, events });
+  }
 
   const hand = [...next.players[player].hand, card];
   next = withPlayer(next, player, { ...next.players[player], hand, canSwap: false });

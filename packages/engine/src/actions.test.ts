@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction } from './index';
+import { applyAction, newGame } from './index';
 import type { Action, ActionError, GameState, PlayerIndex } from './index';
 import { frostCards, gameWith, guests, ids, trees } from './test-support';
 
@@ -103,6 +103,12 @@ describe('draw', () => {
     expect(events.map((event) => event.type)).toEqual(['frost', 'drew']);
   });
 
+  it('throws when there is no card to draw and the game has not ended', () => {
+    expect(() => apply(gameWith({ pile: [] }), fromPile)).toThrow(
+      'No card to draw and the game has not ended',
+    );
+  });
+
   it.each(['act', 'second-draw'] as const)(
     'ends the game at once at the third frost card (%s)',
     (step) => {
@@ -134,7 +140,8 @@ describe('swapHand', () => {
   });
 
   it('is refused with a tree in hand', () => {
-    const state = gameWith({}, { 0: { hand: [trees[0]!], canSwap: false } });
+    const state = newGame('forest', 0);
+    expect(state.players[0].hand.map((card) => card.type)).toContain('tree');
     expect(errorOf(state, swap)).toBe('cannot-swap');
   });
 

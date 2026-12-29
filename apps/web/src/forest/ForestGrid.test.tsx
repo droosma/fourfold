@@ -45,7 +45,9 @@ describe('ForestGrid', () => {
   it.each([
     [0, 2],
     [2, 2],
+    [3, 3],
     [6, 3],
+    [7, 4],
     [10, 4],
     [14, 4],
   ])('shows %i trees in %i columns', (count, columns) => {
