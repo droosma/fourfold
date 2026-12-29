@@ -3,6 +3,7 @@ import type { GuestKind, TreeKind } from '@fourfold/engine';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CardHalf } from './CardHalf';
+import styles from './CardHalf.module.css';
 import { cardById, cardWith } from './testCards';
 import { GUEST_TEXT, TREE_TEXT } from './texts';
 
@@ -52,6 +53,14 @@ describe('CardHalf', () => {
   });
 
   it.each([
+    [true, true],
+    [false, false],
+  ])('dims the card when dimmed=%s', (dimmed, marked) => {
+    const { container } = render(<CardHalf {...halfOf('elk')} selected={false} dimmed={dimmed} />);
+    expect(container.firstElementChild?.classList.contains(styles.dimmed!)).toBe(marked);
+  });
+
+  it.each([
     [true, 'true', '✓'],
     [false, 'false', null],
   ])('reports a press and marks selected=%s', (selected, pressed, mark) => {
@@ -61,6 +70,8 @@ describe('CardHalf', () => {
     fireEvent.click(button);
     expect(onPress).toHaveBeenCalledOnce();
     expect(button.getAttribute('aria-pressed')).toBe(pressed);
-    expect(screen.queryByText('✓')?.textContent ?? null).toBe(mark);
+    const check = screen.queryByText('✓');
+    expect(check?.textContent ?? null).toBe(mark);
+    expect(check?.getAttribute('aria-hidden') ?? null).toBe(selected ? 'true' : null);
   });
 });
