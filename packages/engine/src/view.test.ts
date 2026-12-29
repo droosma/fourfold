@@ -8,10 +8,11 @@ import {
   newGame,
   openTrees,
   priceOf,
+  scoreForest,
   shuffle,
   viewFor,
 } from './index';
-import type { Action, GameEvent, GameState, PlayAction, Rng } from './index';
+import type { Action, GameEvent, GameState, PlacedTree, PlayAction, Rng } from './index';
 import { gameWith, guests, ids } from './test-support';
 
 function movesOf(state: GameState, rng: Rng): Action[] {
@@ -114,6 +115,26 @@ describe('viewFor', () => {
       result: null,
     });
     expect(view.others).toMatchObject([{ seat: 1, handCount: 7 }]);
+  });
+
+  it('gives each seat its forest and the score against the other forest', () => {
+    const hawkmoth = (cardId: string) => ({ cardId, kind: 'hawkmoth' }) as const;
+    const own: PlacedTree[] = [
+      {
+        cardId: 'own-tree',
+        kind: 'alder',
+        guests: { above: hawkmoth('own-1'), below: hawkmoth('own-2') },
+      },
+    ];
+    const other: PlacedTree[] = [
+      { cardId: 'other-tree', kind: 'hornbeam', guests: { above: hawkmoth('other-1') } },
+    ];
+    const view = viewFor(gameWith({}, { 0: { forest: own }, 1: { forest: other } }), 0);
+
+    expect(view.forest).toEqual(own);
+    expect(view.score).toEqual(scoreForest(own, [other]));
+    expect(view.others[0]?.forest).toEqual(other);
+    expect(view.others[0]?.score).toEqual(scoreForest(other, [own]));
   });
 
   it('does not tell which card lies face down', () => {

@@ -59,7 +59,7 @@ export function viewFor(state: GameState, seat: PlayerIndex): PlayerView {
   };
 }
 
-/** Hides the cards that `seat` may not see: what another player drew from the pile. */
+/** Hides the cards that `seat` may not see: what another player drew from the pile or laid face down. */
 export function eventsFor(events: readonly GameEvent[], seat: PlayerIndex): GameEvent[] {
   return events.map((event) => {
     if (!('player' in event) || event.player === seat) return event;
