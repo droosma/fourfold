@@ -19,7 +19,7 @@ Decided and Proposed topics, and keep a Proposed one easy to change.
 ## 2. The game in short
 
 **Decided** (owner, 2026-12-29): this flow. The exact rules, numbers and cards are in
-[docs/rules.md](docs/rules.md), and are **Proposed**.
+[docs/rules.md](docs/rules.md). The owner approved them as the start.
 
 - Each player builds a row of **base cards**. Every base has four sides: above,
   below, left and right. A side takes one **guest card**, unless a card says
@@ -43,7 +43,7 @@ Decided and Proposed topics, and keep a Proposed one easy to change.
 
 - **Decided** (owner, 2026-12-29): first one player against the bot, on one device and
   without an account. Playing online with 2 comes directly after that.
-- **Proposed**: a deck of our own with 22 species, instead of a full set.
+- **Decided** (owner, 2026-12-29): a deck of our own with 22 species, instead of a full set.
 - **Proposed**: later: up to 5 players, more species.
 
 ## 4. The table on a phone

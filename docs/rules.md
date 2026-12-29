@@ -1,6 +1,7 @@
 # Rules of the first version
 
-**Proposed**, all of it, until the owner approves it. For 2 players, or 1 player
+**Decided** (owner, 2026-12-29) as the start; the numbers may change after people
+play. For 2 players, or 1 player
 against the bot. The words in bold are the names that the game uses.
 
 ## Goal
@@ -26,7 +27,8 @@ colors, one for each kind of tree.
 ## Start
 
 1. Shuffle all cards without the frost cards. The player who starts gets 6 cards,
-   the other player 7. A hand without a tree may be swapped once.
+   the other player 7. A hand without a tree may be swapped once, in the first
+   turn of that player. The old hand leaves the game.
 2. The lowest third of the pile gets the frost cards: one on top of that third,
    the other two at random places in it.
 3. The **forest floor**, where the cards for both players lie open, starts empty.

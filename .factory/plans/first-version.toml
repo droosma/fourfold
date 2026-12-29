@@ -1,0 +1,943 @@
+# The first version: one person against the bot. Order: engine, then web.
+
+[[slice]]
+key = "engine"
+type = "feat"
+title = "The rules of the game and the bot run in a tested engine"
+priority = "p1"
+body = """
+### Capability and user flow
+A game for two seats can be dealt, played to the end and scored by calling pure functions. A bot chooses its move from what a player may see.
+
+### Context and background
+There is no code yet. `docs/rules.md` is the source for every rule, price and point; read it first. `DESIGN.md` gives the decisions. Later the online server of a sister project is copied: it expects a game as pure functions (deal, apply, view, bot move), with a state that is plain JSON.
+
+### Design and constraints
+TypeScript in `packages/engine`, package name `@fourfold/engine`, no runtime dependencies. All functions are pure: they return a new state and never change their input. All chance comes from the seed. The state holds only JSON values. Players are a list, so more than two seats can come later; only two are supported now. Expected errors are returned as values, never thrown. Original work only: do not name or copy an existing commercial game, also not in comments, commits or pull requests.
+
+### Out of scope
+The web app, online play, accounts, more than two players, sounds.
+
+### Slice acceptance criteria
+- [ ] A full game between two bots runs from the deal to the third frost card with only the public functions of the package.
+- [ ] Every rule in `docs/rules.md` has a test.
+- [ ] Slice audit is complete with findings resolved or tracked.
+"""
+
+[[slice.task]]
+key = "engine.scaffold"
+type = "build"
+scope = "repo"
+title = "set up the npm workspace, the checks and the engine package"
+risk = "medium"
+body = """
+### What to build
+The root of an npm workspaces repository plus an almost empty engine package.
+- Root: `package.json` (private, type module, workspaces `packages/*` and `apps/*`, engines node `>=24 <25 || >=26`), `package-lock.json`, `.nvmrc` (24), `tsconfig.base.json` (strict, noUncheckedIndexedAccess, verbatimModuleSyntax, module ESNext, moduleResolution Bundler, target ES2023), `eslint.config.js` (flat config, typescript-eslint recommended), `.prettierrc.json` (single quotes, print width 100), `.prettierignore`, `vitest.config.ts` (finds `packages/*/src/**/*.test.ts`, and `apps/*` when it exists).
+- `.prettierignore` and the eslint ignores hold: `dist`, `node_modules`, `apm_modules`, `.agents`, `.claude`, `.factory`, `.github/ISSUE_TEMPLATE`, `*.md`, `apm.yml`, `apm.lock.yaml`, `docs/design`.
+- Scripts: `lint` (eslint and prettier --check), `format`, `typecheck`, `test` (vitest run), `build` (all workspaces, --if-present).
+- `.github/workflows/ci.yml`: on pull_request and on push to main, `permissions: contents: read`, one job `build` with checkout, setup-node (node-version-file, npm cache), `npm ci`, lint, typecheck, test, build. Pin the actions to a full commit SHA with the version in a comment.
+- `packages/engine`: `package.json` (`@fourfold/engine`, exports `./src/index.ts`), `tsconfig.json`, `tsconfig.build.json`, `src/index.ts`, `src/result.ts`, `src/rng.ts` with tests.
+`factory.toml` already names the four verify steps. Do not change it. Do not create `apps/`.
+
+### Value
+Every later task needs one place for code and the same checks on each computer and in CI.
+
+### Program design
+```ts
+// result.ts
+export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
+export const ok: <T>(value: T) => Result<T, never>;
+export const err: <E>(error: E) => Result<never, E>;
+// rng.ts: small seeded generator (for example sfc32 from a hashed string)
+export type Rng = { next(): number }; // 0 <= n < 1
+export function createRng(seed: string): Rng;
+export function shuffle<T>(items: readonly T[], rng: Rng): T[]; // Fisher-Yates, new list
+export function randomInt(rng: Rng, below: number): number;
+```
+Dev dependencies: typescript 5.9, vitest 5, eslint 10, @eslint/js, typescript-eslint 8, prettier 3, @types/node 24, fast-check 5 (engine).
+
+### Test plan
+- The same seed gives the same 100 numbers; another seed gives others.
+- `shuffle` keeps all items and does not change its input.
+- `randomInt(rng, 6)` over 6000 draws gives each value between 800 and 1200 times for a fixed seed.
+- From a clean clone `npm ci && npm run lint && npm run typecheck && npm test && npm run build` exits 0.
+- Isolation: no network in tests.
+
+### Proof
+No visual result. Paste the output of the four commands.
+"""
+acceptance = ["`npm ci` works from the committed lock file", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass", "`createRng` and `shuffle` are deterministic for a seed"]
+
+[[slice.task]]
+key = "engine.cards"
+type = "feat"
+scope = "engine"
+title = "define the species, the 82 cards and their colors"
+risk = "medium"
+blocked_by = ["engine.scaffold"]
+body = """
+### What to build
+`packages/engine/src/species.ts` (all data of the 6 trees and 16 guests), `packages/engine/src/cards.ts` (card types and `createDeck()`), their tests, and exports in `index.ts`. Take each price, group, side, effect and match bonus from the tables in `docs/rules.md`. Points are not part of this task.
+
+### Value
+One table of facts that scoring, the actions, the bot and the screens all read.
+
+### Program design
+```ts
+export type TreeKind = 'pine' | 'alder' | 'rowan' | 'hornbeam' | 'aspen' | 'yew';
+export type Color = TreeKind;
+export type Side = 'above' | 'below' | 'left' | 'right';
+export type Group = 'bird' | 'plant' | 'cold-blooded' | 'fungus' | 'insect' | 'large' | 'hunter';
+export type GuestKind = 'nuthatch' | 'siskin' | 'raven' | 'stork' | 'mistletoe' | 'newt' | 'slowworm' | 'anemone' | 'morel' | 'beetle' | 'elk' | 'bison' | 'wildcat' | 'weasel' | 'ivy' | 'hawkmoth';
+export type MatchBonus = { type: 'cards'; count: number } | { type: 'turn' };
+export type TreeSpecies = { price: number; draw: number; bonus: MatchBonus | null };
+export type GuestSpecies = TreeSpecies & { group: Group; sides: readonly Side[]; lasting: boolean };
+export const TREES: Readonly<Record<TreeKind, TreeSpecies>>;
+export const GUESTS: Readonly<Record<GuestKind, GuestSpecies>>;
+export type CardId = string;
+export type TreeCard = { id: CardId; type: 'tree'; kind: TreeKind };
+export type GuestHalf = { kind: GuestKind; side: Side; color: Color };
+export type GuestCard = { id: CardId; type: 'guests'; halves: readonly [GuestHalf, GuestHalf] };
+export type FrostCard = { id: CardId; type: 'frost' };
+export type Card = TreeCard | GuestCard;
+export function createDeck(): { cards: Card[]; frost: FrostCard[] };
+export function colorsOf(card: Card): Color[]; // a tree has its own kind
+```
+The 25 above/below cards are every pair of the 5 above guests with the 5 below guests. The 24 left/right cards are each side guest i on the left with guests i+1 to i+4 (modulo 6) on the right. Spread the colors in a fixed way: each color on 16 or 17 of the 98 halves, a card never has the same color twice, and each guest has at least 3 different colors.
+
+### Test plan
+- 30 trees (5 of each kind), 25 above/below, 24 left/right, 3 frost; 82 unique ids.
+- Each above and below guest is on 5 cards; each side guest is 4 times left and 4 times right.
+- The color rules above hold.
+- `createDeck()` gives the same deck each time, in new objects.
+- A table test compares every price, draw count and bonus with `docs/rules.md` (typed out in the test, not read from the file).
+- Isolation: pure unit tests, no network, no clock, no Math.random.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`.
+
+### Proof
+No visual result. Paste the output of the tests of this module.
+"""
+acceptance = ["`createDeck()` returns the 82 cards of `docs/rules.md` with unique ids", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "engine.scoring"
+type = "feat"
+scope = "engine"
+title = "score a forest"
+risk = "medium"
+blocked_by = ["engine.cards"]
+body = """
+### What to build
+`packages/engine/src/forest.ts` (the types of a placed tree and small counting helpers), `packages/engine/src/scoring.ts`, tests and exports. Points as in the column 'Points at the end' of `docs/rules.md`.
+
+### Value
+Players see their points during the whole game, and the winner is decided by the same function.
+
+### Program design
+```ts
+export type PlacedGuest = { cardId: CardId; kind: GuestKind };
+export type PlacedTree = { cardId: CardId; kind: TreeKind | 'bare'; guests: Partial<Record<Side, PlacedGuest>> };
+export type Forest = readonly PlacedTree[];
+export type TreeScore = { cardId: CardId; tree: number; guests: Partial<Record<Side, number>>; total: number };
+export type ForestScore = { total: number; trees: TreeScore[] };
+/** others: the forests of all other players, for the hawk-moth. */
+export function scoreForest(forest: Forest, others: readonly Forest[]): ForestScore;
+export function countGroup(forest: Forest, group: Group): number;
+export function countGuest(forest: Forest, kind: GuestKind): number;
+export function isFull(tree: PlacedTree): boolean;
+```
+
+### Test plan
+One test for each of the 22 species with at least a low and a high case, for example:
+| Forest | Card | Points |
+| --- | --- | --- |
+| 2 siskins | each siskin | 1 |
+| 3 siskins | each siskin | 4 |
+| elk on an aspen / on a pine | elk | 11 / 7 |
+| raven without / with a bison | raven | 1 / 7 |
+| anemone with 6 plants | anemone | 4 |
+| bison with 10 trees, bare ones included | bison | 8 |
+| nuthatch with 3 pines, 1 yew, 2 bare trees | nuthatch | 2 |
+| equal numbers of hawk-moths | each hawk-moth | 2 |
+- An empty forest gives 0. `total` is the sum of all trees, and each tree total is the sum of its parts (property test with fast-check).
+- Isolation: pure unit tests, no network, no clock, no Math.random.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`.
+
+### Proof
+No visual result. Paste the output of the tests of this module.
+"""
+acceptance = ["`scoreForest` gives the points of `docs/rules.md` for all 22 species and bare trees", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "engine.deal"
+type = "feat"
+scope = "engine"
+title = "deal a new game"
+risk = "medium"
+blocked_by = ["engine.scoring"]
+body = """
+### What to build
+`packages/engine/src/state.ts` with the game state and `newGame`, tests and exports. Follow 'Start' in `docs/rules.md`: 6 cards for the seat that starts, 7 for the other; then the frost cards in the lowest third.
+
+### Value
+The state is what the server will store and what every other function takes.
+
+### Program design
+```ts
+export type PlayerIndex = 0 | 1;
+export type PlayerState = { hand: Card[]; forest: PlacedTree[]; canSwap: boolean };
+export type GameResult = { scores: number[]; winners: PlayerIndex[] }; // two winners: a draw
+export type GameState = {
+  seed: string;
+  starter: PlayerIndex;
+  current: PlayerIndex;
+  /** Counts turns from 1. */
+  turn: number;
+  /** 'second-draw': the player drew one card and draws one more. */
+  step: 'act' | 'second-draw';
+  pile: (Card | FrostCard)[]; // index 0 is the top
+  floor: Card[];
+  frost: number; // frost cards that came up
+  players: [PlayerState, PlayerState];
+  result: GameResult | null;
+};
+export function newGame(seed: string, starter: PlayerIndex): GameState;
+```
+`canSwap` is true only when the dealt hand has no tree. The lowest third has `Math.ceil(pile.length / 3)` cards before the frost goes in: one frost card on top of it, two at random places below that one.
+
+### Test plan
+- Hands of 6 and 7, for both starters; 82 cards in total over hands and pile, no card twice.
+- For 200 seeds: no frost card above the lowest third, and the first frost card is exactly on top of it.
+- The same seed gives an equal state; `JSON.parse(JSON.stringify(state))` equals the state.
+- Find a seed whose hand has no tree: `canSwap` is true there and false for a hand with a tree.
+- Isolation: pure unit tests, no network, no clock, no Math.random.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`.
+
+### Proof
+No visual result. Paste the output of the tests of this module.
+"""
+acceptance = ["`newGame` deals as `docs/rules.md` says for both starting seats", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "engine.draw"
+type = "feat"
+scope = "engine"
+title = "draw cards, swap a first hand and end the game"
+risk = "medium"
+blocked_by = ["engine.deal"]
+body = """
+### What to build
+`packages/engine/src/actions.ts` with `applyAction` for `draw` and `swapHand`, `packages/engine/src/pile.ts` for taking the top card, tests and exports. The action `play` answers the error `not-supported` until the next task.
+
+### Value
+Drawing is half of all turns, and the pile decides when the game ends.
+
+### Program design
+```ts
+export type Action =
+  | { type: 'swapHand' }
+  | { type: 'draw'; source: 'pile' }
+  | { type: 'draw'; source: 'floor'; cardId: CardId }
+  | PlayAction; // next task
+export type ActionError = 'game-over' | 'not-your-turn' | 'wrong-step' | 'hand-full' | 'unknown-card' | 'cannot-swap' | 'not-supported';
+export type GameEvent =
+  | { type: 'handSwapped'; player: PlayerIndex }
+  | { type: 'drew'; player: PlayerIndex; source: 'pile' | 'floor'; card: Card }
+  | { type: 'frost'; count: number }
+  | { type: 'turnEnded'; player: PlayerIndex; next: PlayerIndex }
+  | { type: 'gameEnded'; result: GameResult };
+export function applyAction(state: GameState, player: PlayerIndex, action: Action): Result<{ state: GameState; events: GameEvent[] }, ActionError>;
+// pile.ts
+export function takeTop(state: GameState): { state: GameState; card: Card | null; events: GameEvent[] };
+```
+`takeTop` lays each frost card aside and takes the next card. The third one sets `result` (scores of all forests; the highest score wins, equal is both) and gives `card: null`. After the first draw the step is `second-draw`, unless the hand now has 10 cards: then the turn ends. `swapHand` works once, in the first turn of that player before anything else: the old hand leaves the game, the same number of cards comes from the pile, and the player still has the turn.
+
+### Test plan
+- Draw two from the pile, two from the floor, and one of each: hand, pile, floor and `current` are right.
+- 9 cards in hand: one draw ends the turn. 10 cards: `hand-full`.
+- `play` or `swapHand` in `second-draw`: `wrong-step`. The other seat: `not-your-turn`. After the end: `game-over`.
+- A frost card on top: the player still gets a card and `frost` goes up. The third one: `result` is set at once, no card, no `turnEnded`.
+- `swapHand` with a tree in hand, twice, or after a draw: `cannot-swap`.
+- The input state is not changed (deep freeze it in the tests).
+- Isolation: pure unit tests, no network, no clock, no Math.random.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`.
+
+### Proof
+No visual result. Paste the output of the tests of this module.
+"""
+acceptance = ["A player can draw from the pile and from the forest floor within the hand limit", "The third frost card ends the game at once with a result", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "engine.play"
+type = "feat"
+scope = "engine"
+title = "play a tree, a guest or a bare tree and pay for it"
+risk = "high"
+blocked_by = ["engine.draw"]
+body = """
+### What to build
+`packages/engine/src/play.ts` with the checks and the move of a played card, called by `applyAction` in `actions.ts`; tests. Effects, lasting effects and match bonuses are the next task.
+
+### Value
+This is the other half of the turns: growing the forest.
+
+### Program design
+```ts
+export type PlayAction = {
+  type: 'play';
+  cardId: CardId;
+  as: { type: 'tree' } | { type: 'bare' } | { type: 'guest'; half: 0 | 1; treeId: CardId };
+  pay: CardId[];
+  /** Parts that the player does not want. */
+  skip?: ('effect' | 'lasting' | 'bonus')[];
+};
+// new errors
+type PlayError = 'unknown-tree' | 'side-taken' | 'wrong-payment' | 'wrong-card-type';
+// new events
+type PlayEvent =
+  | { type: 'played'; player: PlayerIndex; cardId: CardId; as: PlayAction['as']; paid: CardId[] }
+  | { type: 'turnedUp'; card: Card } // the pile card after a tree
+  | { type: 'floorCleared'; count: number };
+```
+Order: check everything first; take the card and the payment out of the hand; put the card down; the paid cards go to the floor; after a real tree the top card of the pile goes to the floor (a third frost card ends the game there); with 10 or more cards the floor is emptied for good; the turn ends. The payment is exactly the price, with other cards of the hand, no card twice. A tree card can be played as itself or as a bare tree, never as a guest. A guest card can be a guest or a bare tree. A bare tree is free and turns no card up.
+
+### Test plan
+- Each error above with one case, and the state stays the same.
+- A hornbeam with 3 cards: forest, hand (minus 4), floor (plus 3 and the turned card).
+- A guest goes to the side of its half; a second one on that side: `side-taken`.
+- A bare tree: price 0, `kind: 'bare'`, floor unchanged.
+- Floor with 8 cards and a price of 2: the floor is empty after the turn and `floorCleared` has count 10.
+- The turned card is the third frost card: the game ends and the played tree counts.
+- Isolation: pure unit tests, no network, no clock, no Math.random.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`.
+
+### Proof
+No visual result. Paste the output of the tests of this module.
+"""
+acceptance = ["A player can play a tree, a guest and a face-down card, and pays the exact price", "The forest floor is emptied at 10 or more cards at the end of the action", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "engine.effects"
+type = "feat"
+scope = "engine"
+title = "give effects, lasting effects and match bonuses"
+risk = "high"
+blocked_by = ["engine.play"]
+body = """
+### What to build
+`packages/engine/src/effects.ts`, called from `play.ts` between the turned card and the clearing of the floor; tests.
+
+### Value
+Combos are what makes the game fun: cards that give cards, and extra turns.
+
+### Program design
+```ts
+export function applyEffects(state: GameState, player: PlayerIndex, played: PlayedCard, paid: readonly Card[], skip: readonly ('effect' | 'lasting' | 'bonus')[]): { state: GameState; events: GameEvent[]; anotherTurn: boolean };
+// new events
+| { type: 'gained'; player: PlayerIndex; reason: 'effect' | 'lasting' | 'bonus'; cards: Card[] }
+| { type: 'anotherTurn'; player: PlayerIndex }
+```
+Order: 1. the effect of the card (`draw`); 2. lasting: 1 card for each morel that was in the forest before this card, when the price of the played card is 2 or more; 3. the match bonus: at least one card is paid and each paid card has the color of the played tree or half in `colorsOf`. Cards come from the pile with `takeTop`, and stop at 10 cards in hand. When the game ends, the rest does not happen. A bare tree has no effect and no bonus. With another turn the same player is `current` again, `turn` goes up, and `turnEnded` names the same player as `next`. The floor is checked before the other turn starts.
+
+### Test plan
+- Alder: 1 card. Weasel: 1 card, and with a matching payment another turn.
+- Rowan paid with 2 matching cards: 2 cards; with 1 matching and 1 other: none. A guest card that has the color on either half matches.
+- 2 morels and a hornbeam: 2 cards. A morel itself, as the first one: 0. An alder (price 1) with a morel: only its own card.
+- 9 cards in hand and a bonus of 2: 1 card.
+- `skip: ['bonus']` gives no bonus; the effect still happens.
+- The third frost card in an effect: the game ends and no bonus follows.
+- Isolation: pure unit tests, no network, no clock, no Math.random.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`.
+
+### Proof
+No visual result. Paste the output of the tests of this module.
+"""
+acceptance = ["Effects, lasting effects and match bonuses follow the order of `docs/rules.md`", "A match bonus of another turn gives the same player a full turn", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "engine.view"
+type = "feat"
+scope = "engine"
+title = "show each player only what they may see"
+risk = "medium"
+blocked_by = ["engine.effects"]
+body = """
+### What to build
+`packages/engine/src/view.ts`, `packages/engine/src/moves.ts` (what a player can do now), tests and exports.
+
+### Value
+The bot, the screens and later the server use this view, so nobody can see the hand of the other player or the pile.
+
+### Program design
+```ts
+export type OtherPlayer = { seat: PlayerIndex; handCount: number; forest: PlacedTree[]; score: ForestScore };
+export type PlayerView = {
+  seat: PlayerIndex; current: PlayerIndex; turn: number; step: GameState['step'];
+  hand: Card[]; forest: PlacedTree[]; score: ForestScore; canSwap: boolean;
+  others: OtherPlayer[]; floor: Card[]; pileCount: number; frost: number; result: GameResult | null;
+};
+export function viewFor(state: GameState, seat: PlayerIndex): PlayerView;
+/** Hides the cards that `seat` may not see: what another player drew from the pile. */
+export function eventsFor(events: readonly GameEvent[], seat: PlayerIndex): GameEvent[];
+// moves.ts, all from a view
+export function priceOf(card: Card, as: PlayAction['as']): number;
+export function openTrees(view: PlayerView, side: Side): CardId[];
+export function canAfford(view: PlayerView, card: Card, as: PlayAction['as']): boolean;
+export function isMatch(card: Card, as: PlayAction['as'], paid: readonly Card[]): boolean; // use it in effects.ts too
+```
+For `eventsFor`, a hidden card becomes `card: null` and hidden gained cards become a count; adapt the event types. `pileCount` counts all cards of the pile, frost cards included.
+
+### Test plan
+- The JSON of a view of seat 0 holds no id of a card in the hand of seat 1 or in the pile, during 50 random games (property test).
+- `eventsFor` keeps a card taken from the floor and hides one from the pile.
+- `openTrees` gives only trees with that side free.
+- `isMatch` is false for an empty payment.
+- Isolation: pure unit tests, no network, no clock, no Math.random.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`.
+
+### Proof
+No visual result. Paste the output of the tests of this module.
+"""
+acceptance = ["A view and its events never hold a hidden card", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "engine.bot"
+type = "feat"
+scope = "engine"
+title = "let a bot choose its action"
+risk = "medium"
+blocked_by = ["engine.view"]
+body = """
+### What to build
+`packages/engine/src/bot.ts` with `chooseAction`, tests and exports. It may only use the view.
+
+### Value
+One person can play right away, without waiting for somebody else.
+
+### Program design
+```ts
+export type BotLevel = 'easy' | 'normal' | 'hard';
+/** Deterministic: the same view, level and seed give the same action. */
+export function chooseAction(view: PlayerView, level: BotLevel, seed: string): Action;
+```
+How it weighs a play: the change of its own score minus the change of the score of the other player, minus about 1.3 for each card paid, plus about 1.3 for each card gained, plus about 3 for another turn, plus a value for a new tree while it has fewer than 5 free sides, plus about 4 for a morel before the first frost card. It draws when no play is worth about 2.2 points, and prefers a card of the floor that it can use soon.
+- easy: chooses at random among the plays with a positive value, does not look for a matching payment.
+- normal: the best play, pays with a match when that is possible and else with the cards of the least value.
+- hard: as normal, and also counts what a play does for the cards in its hand, does not put a card on the floor that helps the other player much, and plays out its hand after the second frost card.
+It swaps a hand without a tree. A choice takes less than 50 ms.
+
+### Test plan
+- In 100 games of each level against each level, every action is accepted by `applyAction`.
+- Over 200 games with changing seats, normal beats easy in at least 65% and hard beats normal in at least 52%. Use fixed seeds, so the test is stable.
+- With 10 cards in hand it plays.
+- The same input gives the same action.
+- Isolation: pure unit tests, no network, no clock, no Math.random.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`.
+
+### Proof
+No visual result. Paste the win rates of the levels.
+"""
+acceptance = ["The bot plays full games at three levels with only allowed actions", "normal beats easy in at least 65 of 100 games on average, and hard is not weaker than normal", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "engine.simulate"
+type = "test"
+scope = "engine"
+title = "play many games and report the balance of the cards"
+risk = "low"
+blocked_by = ["engine.bot"]
+body = """
+### What to build
+`packages/engine/src/simulate.ts` (runs one game between two bots), `scripts/balance.ts` with the root script `npm run balance`, and tests with whole games. `tsx` becomes a dev dependency.
+
+### Value
+The numbers of the cards will change after people play. The report shows what a change does.
+
+### Program design
+```ts
+export function playGame(seed: string, levels: [BotLevel, BotLevel]): { state: GameState; actions: number };
+```
+`npm run balance -- --games 500 --level normal` prints: turns for each player, the scores at 10, 50 and 90 percent, how often the starting seat wins, trees and guests for each player, and for each species how often it is played, its mean points and how often it is in the forest of the winner.
+
+### Test plan
+- 100 games end with a result in fewer than 400 actions.
+- After every action of 30 games: 82 cards in total minus those that left the game, no card twice, no hand over 10 cards, no floor of 10 or more at the start of a turn.
+- Keep the time of these tests under 20 seconds.
+- Isolation: pure unit tests, no network, no clock, no Math.random.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`.
+
+### Proof
+Paste the report of `npm run balance -- --games 500`.
+"""
+acceptance = ["`npm run balance` prints the report", "Whole games keep the rules above after every action", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "engine.docs"
+type = "docs"
+scope = "engine"
+title = "describe the engine for developers"
+risk = "low"
+role = "docs"
+blocked_by = ["engine.scaffold", "engine.cards", "engine.scoring", "engine.deal", "engine.draw", "engine.play", "engine.effects", "engine.view", "engine.bot", "engine.simulate"]
+body = """
+### What to build
+Write `docs/engine.md`: the modules, the state, the actions and errors, the events, the view, the bot levels and how to run the balance report. Link it in `README.md`, with how to install and run the checks. Correct `docs/rules.md` only where the code showed that a rule was unclear. Do not document behavior that the slice does not change.
+
+### Value
+Workers on the web app and on the server can use the engine without reading all of its code.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each public function of `packages/engine/src/index.ts` is in `docs/engine.md`.
+- `npm run lint` exits 0.
+- Do not add tests that assert on wording.
+
+### Proof
+List the pages that changed.
+"""
+acceptance = ["`docs/engine.md` describes each public function of the engine", "`README.md` tells how to install and run the checks"]
+
+[[slice.task]]
+key = "engine.audit"
+type = "refactor"
+scope = "engine"
+title = "audit the engine slice"
+risk = "low"
+blocked_by = ["engine.scaffold", "engine.cards", "engine.scoring", "engine.deal", "engine.draw", "engine.play", "engine.effects", "engine.view", "engine.bot", "engine.simulate", "engine.docs"]
+body = """
+### What to build
+Check the slice as a whole: coherence, duplicated code, tests of real behavior, clear and consistent names, and that the docs task updated each page. Fix small findings here. File larger ones with `factory item file bug` or `factory item file suggestion` and `--parent` with the slice. Compare every line of `docs/rules.md` with the code and the tests.
+
+### Value
+The slice fits together and is ready to build on.
+
+### Program design
+No interface changes unless small fixes need them.
+
+### Test plan
+- Run the four verify commands.
+- Every rule and every table row of `docs/rules.md` has a test that fails when the rule is broken.
+
+### Proof
+No visual result: an internal audit. Paste the list of rules with their tests.
+"""
+acceptance = ["The audit is complete and its findings are resolved or tracked"]
+
+[[slice]]
+key = "web"
+type = "feat"
+title = "One person plays a full game against the bot on a phone"
+priority = "p1"
+body = """
+### Capability and user flow
+The player opens the web app, chooses a bot level and starts. They see their own forest, the forest of the bot, the forest floor and their hand on one screen without sideways scrolling, draw or play cards, and see who won at the end. A game that is closed goes on later on the same device.
+
+### Context and background
+`docs/design/phone-table.html` is the approved design: open it in a browser and try it. It is a throwaway page with old test numbers; take over its look, its layout and its flow, not its code. `docs/design/art/` has the pictures (`t-*.webp` trees, `g-*.webp` guests; `g-toad.webp` is not used any more). The engine is `@fourfold/engine`, see `docs/engine.md` when it exists.
+
+### Design and constraints
+React and Vite in `apps/web`, package name `@fourfold/web`. No server, no account, no tracking, no request to another site: fonts and pictures are in the bundle. Works from 320 px wide; the main size is 360 x 640 px. Touch targets of at least 44 px, except the small cards of the hand and the floor. All controls are real buttons with a name for screen readers. Color is never the only sign. Motion is short and off with `prefers-reduced-motion`. CSS modules and the tokens of the design. English texts. The rules stay in the engine: the web app never decides by itself what is allowed. Original work only: do not name or copy an existing commercial game, also not in commits or pull requests.
+
+### Out of scope
+Online play, accounts, sound, more than two players, installing as an app, deploying.
+
+### Slice acceptance criteria
+- [ ] A player can finish a full game against each bot level on a screen of 360 x 640 px.
+- [ ] A reload in the middle of a game goes on with the same game.
+- [ ] Slice audit is complete with findings resolved or tracked.
+"""
+
+[[slice.task]]
+key = "web.app"
+type = "feat"
+scope = "web"
+title = "set up the web app with its look and a start screen"
+risk = "medium"
+blocked_by = ["engine.cards"]
+body = """
+### What to build
+`apps/web`: Vite 8, React 19, `vite.config.ts` with vitest (jsdom, Testing Library), `index.html`, `src/main.tsx`, `src/App.tsx`, `src/styles/tokens.css`, `src/ui/AppFrame.tsx`, `src/screens/HomeScreen.tsx`, and the pictures copied to `src/art/` with an index `src/art/index.ts`. Font: `@fontsource/alegreya-sans` (400, 500, 700, 800). Tests for App and HomeScreen. Add the workspace to the checks so that the root scripts cover it.
+
+### Value
+A place for the screens, with the approved look from the first day.
+
+### Program design
+```ts
+// App keeps the screen in the location hash: '#/' home, '#/game', '#/rules'
+export type Route = 'home' | 'game' | 'rules';
+// HomeScreen
+type Props = { saved: boolean; onStart(level: BotLevel): void; onContinue(): void; onRules(): void };
+// art/index.ts
+export const treeArt: Record<TreeKind | 'bare', string>;
+export const guestArt: Record<GuestKind, string>;
+```
+The start screen shows the working name Fourfold over a large tree picture, a choice of easy, normal and hard (normal is chosen first, the last choice is remembered), 'Start a game', 'Continue' when a game is saved, and 'How to play'. On a wide screen the app stands in the middle with a width of at most 480 px. `game` and `rules` show an empty page with a way back for now. `BotLevel` can be a local type until the engine exports it.
+
+### Test plan
+- The start button calls `onStart` with the chosen level; 'Continue' shows only with `saved`.
+- Every tree and guest kind has a picture (table test).
+- An unknown hash shows the start screen.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the start screen, at 360 x 640 px.
+Capture route: run `npm run dev -w apps/web` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: a new game with a fixed seed.
+Fallback: when no browser can run, paste the test output and one line with the reason.
+"""
+acceptance = ["`npm run dev -w apps/web` shows the start screen", "The built page makes no request to another site", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "web.cards"
+type = "feat"
+scope = "web"
+title = "draw the small cards and the large card halves"
+risk = "medium"
+blocked_by = ["web.app"]
+body = """
+### What to build
+`apps/web/src/cards/SmallCard.tsx`, `CardHalf.tsx`, `PriceTag.tsx`, `texts.ts`, a CSS module for each and tests.
+
+### Value
+Hand, forest floor and play panel all show the same cards, readable at 60 px.
+
+### Program design
+```tsx
+<SmallCard card={card} state={'plain' | 'selected' | 'paying' | 'match' | 'new'} onPress={() => void} />
+<CardHalf card={card} half={0 | 1 | null} selected={boolean} dimmed={boolean} onPress?={() => void} />
+// texts.ts, our own short texts from docs/rules.md
+export const TREE_TEXT: Record<TreeKind | 'bare', { name: string; points: string }>;
+export const GUEST_TEXT: Record<GuestKind, { name: string; points: string }>;
+export function effectText(kind: TreeKind | GuestKind): string | null; // 'Get 1 card'
+export function bonusText(kind: TreeKind | GuestKind): string | null; // 'Match: another turn'
+```
+A small tree card is its picture with the price tag. A card for above and below has two rows, a card for left and right two columns, each with its picture and price tag. The price tag has the color of the card, and a different small leaf shape or letter for each color, because color alone is not enough. `CardHalf` shows the picture, the name, the price, the side, the points text, the effect and the match bonus.
+
+### Test plan
+- A guest card shows both halves; its accessible name is 'Raven above or morel below, prices 2 and 2'.
+- Each `state` has a sign besides color (a check mark, a thick border, a label).
+- Each kind has a name and a points text; texts of the points fit in 90 characters.
+- Six colors give six different signs.
+
+### Proof
+Screen: a page or test page with one card of each type and each state, at 360 x 640 px.
+Capture route: run `npm run dev -w apps/web` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: a new game with a fixed seed.
+Fallback: when no browser can run, paste the test output and one line with the reason.
+"""
+acceptance = ["Each of the 22 species can be drawn as a small card and as a large half", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "web.forest"
+type = "feat"
+scope = "web"
+title = "draw a forest as a grid of trees with guests"
+risk = "medium"
+blocked_by = ["web.app", "engine.scoring"]
+body = """
+### What to build
+`apps/web/src/forest/ForestGrid.tsx`, `TreeTile.tsx`, CSS modules and tests.
+
+### Value
+The whole forest of a player is visible at once on a phone. This is the heart of the approved design.
+
+### Program design
+```tsx
+type Props = {
+  forest: readonly PlacedTree[]; score: ForestScore;
+  /** Set while the player chooses a tree for a guest. */
+  target?: { side: Side; kind: GuestKind; open: readonly CardId[]; chosen: CardId | null };
+  fresh?: CardId | null; // the tree that changed last
+  onPress(treeId: CardId): void;
+};
+```
+A tile is the tree picture with a round picture of each guest on its side, a small dot on a free side, and the points of the tree in a corner. Columns: 2 for one or two trees, 3 up to six, else 4. The grid scrolls down inside its own area when it does not fit. With `target`, trees without that side free are dimmed and disabled, and the free side of the others shows a plus.
+
+### Test plan
+- 0, 2, 6, 10 and 14 trees give the right number of columns; no trees gives a friendly line.
+- The accessible name of a tile: 'Aspen, 13 points, siskin above, elk on the right'.
+- With `target`, a press on a closed tree does nothing.
+- The points shown are those of `score`.
+
+### Proof
+Screen: a forest of 10 trees with guests, and the same forest while a side is chosen, at 360 x 640 px.
+Capture route: run `npm run dev -w apps/web` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: a new game with a fixed seed.
+Fallback: when no browser can run, paste the test output and one line with the reason.
+"""
+acceptance = ["A forest of 10 trees with guests fits in 360 px without sideways scrolling", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "web.game"
+type = "feat"
+scope = "web"
+title = "run a game against the bot and keep it on the device"
+risk = "high"
+blocked_by = ["web.app", "engine.bot"]
+body = """
+### What to build
+`apps/web/src/game/useBotGame.ts`, `savedGame.ts` and tests. No screen.
+
+### Value
+The screens only have to show a view and send actions, and a reload does not lose the game.
+
+### Program design
+```ts
+export type BotGame = {
+  view: PlayerView; level: BotLevel;
+  /** The bot is on turn. */ thinking: boolean;
+  /** What happened since the last action of the player, for the messages. */ recent: GameEvent[];
+  act(action: Action): ActionError | null;
+};
+export function useBotGame(start: { level: BotLevel; seed: string } | 'saved'): BotGame;
+export function loadGame(): SavedGame | null; // null when missing, broken or of another version
+export function saveGame(game: SavedGame): void;
+export function clearGame(): void;
+type SavedGame = { version: 1; level: BotLevel; state: GameState };
+```
+The player is seat 0; the seed decides who starts. The bot acts 900 ms after its turn starts, and again for each further action. The game is saved in localStorage after each action and cleared when a new one starts; a finished game stays until then. All localStorage calls are in try/catch.
+
+### Test plan
+- With fake timers: after a full turn of the player the bot acts, and `thinking` is true until the turn is back.
+- A bot with another turn acts again.
+- Unmount during the delay: no action and no warning.
+- Save, reload with 'saved': the same view, also when the bot was on turn.
+- Broken JSON and another version give null.
+- `recent` never holds a hidden card of the bot.
+
+### Proof
+No visual result. Paste the output of the tests.
+"""
+acceptance = ["A game against the bot can be played to its end through `useBotGame`", "A reload goes on with the same game", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "web.table"
+type = "feat"
+scope = "web"
+title = "show the table and let the player draw"
+risk = "medium"
+blocked_by = ["web.cards", "web.forest", "web.game"]
+body = """
+### What to build
+`apps/web/src/screens/TableScreen.tsx`, `apps/web/src/table/PlayerTabs.tsx`, `Floor.tsx`, `Hand.tsx`, `StatusBar.tsx`, CSS modules and tests. Connect `#/game` in `App.tsx`.
+
+### Value
+The player sees everything of the game on one screen and can take the first kind of turn.
+
+### Program design
+From top to bottom, as in the design: two tabs (You, Bot) with trees, cards in hand and points; the forest of the chosen tab; a line with what the player can do, the frost cards that came up (0 to 3) and the draw button with the number of cards left; the forest floor in rows of 5; the hand in rows of 5. A press on a floor card shows it large with 'Take this card' and 'Back'. After one draw the line says 'Draw 1 more card'. A message tells what the bot did, in a live region. When the dealt hand has no tree, the line offers 'Swap this hand' once.
+```tsx
+type TableProps = { game: BotGame; onHome(): void };
+```
+
+### Test plan
+- Draw from the pile and from the floor call `act` with the right action.
+- The draw button is disabled with 10 cards, during the turn of the bot and after the end.
+- The tab of the bot shows its forest and never its hand.
+- The swap button is there only with `canSwap`.
+- The message names what the bot played.
+
+### Proof
+Screen: the table in the middle of a game, at 360 x 640 px.
+Capture route: run `npm run dev -w apps/web` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: a new game with a fixed seed.
+Fallback: when no browser can run, paste the test output and one line with the reason.
+"""
+acceptance = ["The player can draw cards from the pile and from the forest floor on the table", "Nothing scrolls sideways at 320 and 360 px", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "web.play"
+type = "feat"
+scope = "web"
+title = "let the player play a card and pay for it"
+risk = "high"
+blocked_by = ["web.table"]
+body = """
+### What to build
+`apps/web/src/table/PlayPanel.tsx`, `apps/web/src/table/usePlay.ts`, a CSS module, tests, and the connection in `TableScreen.tsx`.
+
+### Value
+This is the core of the game and the hardest part on a small screen.
+
+### Program design
+The flow of the design: press a card in the hand; the panel takes the place of the status line and the floor and shows both halves (or the tree); choose a half; choose a tree in the grid; press the cards in the hand that pay; press Play. A line says what is missing. 'Face down' plays a bare tree. Everything can be changed until Play. Cards that match are marked, and the panel says what a full match gives.
+```ts
+export type PlayDraft = { cardId: CardId; choice: 'tree' | 'bare' | 0 | 1 | null; treeId: CardId | null; pay: CardId[] };
+export function usePlay(view: PlayerView): {
+  draft: PlayDraft | null; missing: 'half' | 'tree' | 'payment' | 'no-free-side' | 'too-few-cards' | null;
+  action: Action | null; // complete and allowed
+  pressHand(id: CardId): void; choose(choice: PlayDraft['choice']): void; pressTree(id: CardId): void; cancel(): void;
+};
+```
+Effects and bonuses always happen; skipping them has no control yet.
+
+### Test plan
+- Tree card: price 0 is ready at once; price 2 needs two presses; a third press does not add a card.
+- Guest: half, tree and payment in any order of change; another half clears the tree and the payment.
+- A side without a free tree gives `no-free-side`; too few cards gives `too-few-cards`.
+- Cancel and Escape leave the hand as it was.
+- `action` is accepted by `applyAction` in a test with a real state.
+- The panel closes when the turn ends.
+
+### Proof
+Screen: the panel with a chosen half, a chosen tree and the payment, at 360 x 640 px.
+Capture route: run `npm run dev -w apps/web` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: a new game with a fixed seed.
+Fallback: when no browser can run, paste the test output and one line with the reason.
+"""
+acceptance = ["The player can play a tree, a guest and a face-down card with the panel", "The hand, the forest and the panel are visible together at 360 x 640 px", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "web.tree"
+type = "feat"
+scope = "web"
+title = "show one tree with all texts and points"
+risk = "medium"
+blocked_by = ["web.table"]
+body = """
+### What to build
+`apps/web/src/forest/TreeSheet.tsx`, a CSS module, tests, and the connection in `TableScreen.tsx` for both tabs.
+
+### Value
+The small pictures cannot explain the points. One press shows where they come from.
+
+### Program design
+```tsx
+type Props = { forest: readonly PlacedTree[]; score: ForestScore; treeId: CardId; onStep(delta: -1 | 1): void; onClose(): void };
+```
+A sheet from the bottom with the tree in the middle and its guests around it on their sides, each with picture, name, points text and points now; free sides as dashed boxes; the points of the tree itself. Buttons for the previous and the next tree. It is a dialog: focus goes in and comes back, Escape closes it.
+
+### Test plan
+- The points of all parts together are the total that the tile shows.
+- Next after the last tree gives the first.
+- Escape and a press outside close it, and the focus is back on the tile.
+
+### Proof
+Screen: the sheet of a tree with three guests, at 360 x 640 px.
+Capture route: run `npm run dev -w apps/web` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: a new game with a fixed seed.
+Fallback: when no browser can run, paste the test output and one line with the reason.
+"""
+acceptance = ["A press on a tree shows its guests with their texts and points", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "web.end"
+type = "feat"
+scope = "web"
+title = "show the result and explain the game"
+risk = "medium"
+blocked_by = ["web.play", "web.tree"]
+body = """
+### What to build
+`apps/web/src/screens/ResultSheet.tsx`, `apps/web/src/screens/RulesScreen.tsx`, CSS modules, tests, and their connection in `App.tsx` and `TableScreen.tsx`.
+
+### Value
+A new player can learn the game in the app, and a finished game has a clear end.
+
+### Program design
+The result sheet: who won, both totals, for each player the points of trees, animals, plants and fungi as simple bars, 'Play again' (same level), 'Look at the forests' and 'Home'. The rules screen: the short version of `docs/rules.md` in our own plain words with pictures, and a list of all 22 species with their texts from `cards/texts.ts`.
+
+### Test plan
+- Win, loss and draw each have their own title.
+- The parts of the bars add up to the total.
+- 'Look at the forests' closes the sheet and leaves a button to open it again.
+- The rules screen shows all 22 species.
+
+### Proof
+Screen: the result sheet and the top of the rules screen, at 360 x 640 px.
+Capture route: run `npm run dev -w apps/web` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: a new game with a fixed seed.
+Fallback: when no browser can run, paste the test output and one line with the reason.
+"""
+acceptance = ["The end of a game shows the winner and where the points come from", "The rules can be read in the app", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "web.e2e"
+type = "test"
+scope = "web"
+title = "play a full game in a real browser"
+risk = "medium"
+blocked_by = ["web.end"]
+body = """
+### What to build
+`apps/web/e2e/game.spec.ts`, `apps/web/playwright.config.ts`, the script `npm run e2e` in the root and in `apps/web`, and a second job `e2e` in `.github/workflows/ci.yml` that installs only chromium. The dev server takes a fixed seed from `?seed=` in development only.
+
+### Value
+The tests of parts cannot tell that a whole game works on a phone.
+
+### Program design
+The test plays through the screen only: when a card can be played it plays it with the panel, else it draws, until the result shows. It uses roles and names, not CSS classes.
+
+### Test plan
+- A full game at 360 x 640 px in at most 3 minutes, without a console error.
+- After each turn: `document.documentElement.scrollWidth` is not larger than the window, also at 320 px.
+- A reload in the middle goes on with the same points.
+- One accessibility pass with `@axe-core/playwright` on the home screen, the table, the panel and the tree sheet: no serious findings.
+
+### Proof
+Screen: the table, the panel and the result, made by the test, at 360 x 640 px.
+Capture route: run `npm run dev -w apps/web` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: a new game with a fixed seed.
+Fallback: when no browser can run, paste the test output and one line with the reason.
+"""
+acceptance = ["`npm run e2e` plays a full game in chromium at 360 x 640 px", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[slice.task]]
+key = "web.docs"
+type = "docs"
+scope = "web"
+title = "describe the web app and how to play"
+risk = "low"
+role = "docs"
+blocked_by = ["web.app", "web.cards", "web.forest", "web.game", "web.table", "web.play", "web.tree", "web.end", "web.e2e"]
+body = """
+### What to build
+Write `docs/web.md`: run it, the screens, the parts, where a game is saved, the tests. Update `README.md` with how to start a game on your own computer and on a phone in the same network. Update the state in `HANDOFF.md`. Do not document behavior that the slice does not change.
+
+### Value
+The owner can start the game with one command, and later workers find their way.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- The commands in `README.md` work from a clean clone.
+- `npm run lint` exits 0.
+- Do not add tests that assert on wording.
+
+### Proof
+List the pages that changed.
+"""
+acceptance = ["`README.md` tells how to start a game", "`docs/web.md` describes the screens and where a game is saved"]
+
+[[slice.task]]
+key = "web.audit"
+type = "refactor"
+scope = "web"
+title = "audit the web slice"
+risk = "low"
+blocked_by = ["web.app", "web.cards", "web.forest", "web.game", "web.table", "web.play", "web.tree", "web.end", "web.e2e", "web.docs"]
+body = """
+### What to build
+Check the slice as a whole: coherence, duplicated code, tests of real behavior, clear and consistent names, and that the docs task updated each page. Fix small findings here. File larger ones with `factory item file bug` or `factory item file suggestion` and `--parent` with the slice. Play two full games by hand or with the browser test at 320 and 360 px, and compare the look with `docs/design/phone-table.html`.
+
+### Value
+The first version is ready for the owner to play.
+
+### Program design
+No interface changes unless small fixes need them.
+
+### Test plan
+- Run the four verify commands and `npm run e2e`.
+- No rule of the game is decided in `apps/web`.
+
+### Proof
+Screen: the table in the middle of a game, at 360 x 640 px.
+Capture route: run `npm run dev -w apps/web` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: a new game with a fixed seed.
+Fallback: when no browser can run, paste the test output and one line with the reason.
+"""
+acceptance = ["The audit is complete and its findings are resolved or tracked"]

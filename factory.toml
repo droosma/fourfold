@@ -33,13 +33,18 @@ wip_limit = 2
 # Launcher that opens the agent terminals: "herdr", "omnigent" or "none".
 # "none": no panes, so the loop can start from any terminal.
 launcher = "none"
-# Set this with the first task that brings code.
-warmup_command = []
+# npm ci runs once the first task has added package-lock.json.
+warmup_command = [["sh", "-c", "if [ -f package-lock.json ]; then npm ci; fi"]]
 
 [verify]
-# Empty until there is code: a task cannot finish without a check (VERIFY_NO_STEPS).
-# The first task that brings code sets the steps, together with the CI workflow.
-steps = []
+# The scripts are defined in the root package.json (task engine.scaffold), and the CI
+# workflow runs the same four.
+steps = [
+  { name = "lint",      run = ["npm", "run", "lint"] },
+  { name = "typecheck", run = ["npm", "run", "typecheck"] },
+  { name = "test",      run = ["npm", "test"] },
+  { name = "build",     run = ["npm", "run", "build"] },
+]
 
 [select]
 # The repository is public. Only labeled issues are work: only collaborators can set labels.
