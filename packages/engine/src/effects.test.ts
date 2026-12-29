@@ -42,7 +42,9 @@ const start = (
 
 const gainsOf = (result: ReturnType<typeof applyEffects>) =>
   result.events.flatMap((event) =>
-    event.type === 'gained' ? [[event.reason, event.cards.length]] : [],
+    event.type === 'gained' && Array.isArray(event.cards)
+      ? [[event.reason, event.cards.length]]
+      : [],
   );
 
 describe('applyEffects', () => {

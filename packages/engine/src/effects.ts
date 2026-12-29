@@ -1,31 +1,30 @@
 import type { GameEvent } from './actions';
-import { colorsOf } from './cards';
 import type { Card } from './cards';
 import { countGuest } from './forest';
+import { isMatch } from './moves';
 import { takeTop } from './pile';
 import type { PlayAction } from './play';
 import { GUESTS, TREES } from './species';
-import type { Color, TreeSpecies } from './species';
+import type { TreeSpecies } from './species';
 import { withPlayer } from './state';
 import type { GameState, PlayerIndex } from './state';
 
 export type PlayedCard = { card: Card; as: PlayAction['as'] };
 type Part = NonNullable<PlayAction['skip']>[number];
 export type EffectEvent =
-  | { type: 'gained'; player: PlayerIndex; reason: Part; cards: Card[] }
+  | { type: 'gained'; player: PlayerIndex; reason: Part; cards: Card[] | number }
   | { type: 'anotherTurn'; player: PlayerIndex };
 
-type Played = TreeSpecies & { color: Color; lasting: boolean };
+type Played = TreeSpecies & { lasting: boolean };
 
 const HAND_LIMIT = 10;
 const LASTING_PRICE = 2;
 
 function faceOf({ card, as }: PlayedCard): Played | null {
   if (as.type === 'bare') return null;
-  if (card.type === 'tree') return { ...TREES[card.kind], color: card.kind, lasting: false };
+  if (card.type === 'tree') return { ...TREES[card.kind], lasting: false };
   if (as.type !== 'guest') return null;
-  const { kind, color } = card.halves[as.half];
-  return { ...GUESTS[kind], color };
+  return GUESTS[card.halves[as.half].kind];
 }
 
 function gain(
@@ -81,7 +80,7 @@ export function applyEffects(
     give('lasting', morels - Number(face.lasting));
   }
 
-  const matched = paid.length > 0 && paid.every((card) => colorsOf(card).includes(face.color));
+  const matched = isMatch(played.card, played.as, paid);
   if (matched && face.bonus?.type === 'cards') give('bonus', face.bonus.count);
   if (matched && face.bonus?.type === 'turn' && !next.result && !skip.includes('bonus')) {
     anotherTurn = true;

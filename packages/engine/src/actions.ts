@@ -15,7 +15,7 @@ export type ActionError =
 export type GameEvent =
   | PlayEvent
   | { type: 'handSwapped'; player: PlayerIndex }
-  | { type: 'drew'; player: PlayerIndex; source: 'pile' | 'floor'; card: Card }
+  | { type: 'drew'; player: PlayerIndex; source: 'pile' | 'floor'; card: Card | null }
   | { type: 'frost'; count: number }
   | { type: 'turnEnded'; player: PlayerIndex; next: PlayerIndex }
   | { type: 'gameEnded'; result: GameResult };

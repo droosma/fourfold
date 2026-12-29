@@ -1,0 +1,37 @@
+import { colorsOf } from './cards';
+import type { Card, CardId } from './cards';
+import type { PlayAction } from './play';
+import { GUESTS, TREES } from './species';
+import type { Color, Side } from './species';
+import type { PlayerView } from './view';
+
+function colorOf(card: Card, as: PlayAction['as']): Color | null {
+  if (as.type === 'tree' && card.type === 'tree') return card.kind;
+  if (as.type === 'guest' && card.type === 'guests') return card.halves[as.half].color;
+  return null;
+}
+
+/** Infinity when the card cannot be played in this way. */
+export function priceOf(card: Card, as: PlayAction['as']): number {
+  if (as.type === 'bare') return 0;
+  if (as.type === 'tree' && card.type === 'tree') return TREES[card.kind].price;
+  if (as.type === 'guest' && card.type === 'guests') {
+    return GUESTS[card.halves[as.half].kind].price;
+  }
+  return Infinity;
+}
+
+export function openTrees(view: PlayerView, side: Side): CardId[] {
+  return view.forest.filter((tree) => !tree.guests[side]).map((tree) => tree.cardId);
+}
+
+export function canAfford(view: PlayerView, card: Card, as: PlayAction['as']): boolean {
+  return view.hand.filter((held) => held.id !== card.id).length >= priceOf(card, as);
+}
+
+export function isMatch(card: Card, as: PlayAction['as'], paid: readonly Card[]): boolean {
+  const color = colorOf(card, as);
+  return (
+    color !== null && paid.length > 0 && paid.every((other) => colorsOf(other).includes(color))
+  );
+}
