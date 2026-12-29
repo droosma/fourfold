@@ -34,6 +34,7 @@ PICTURES = {
     "g-stork": GUEST.format("the head, neck and breast of a black stork, glossy black neck, long red bill, white belly"),
     "g-mistletoe": GUEST.format("European mistletoe, Viscum album: forked smooth green stems, each tip with exactly two narrow leathery green leaves with rounded ends in a V shape, and a small cluster of round white berries where the two leaves meet"),
     "g-toad": GUEST.format("a common toad, brown warty skin, copper eye, three-quarter view"),
+    "g-newt": GUEST.format("an Alpine newt, Ichthyosaura alpestris, a small salamander-like amphibian with a dark blue-grey back, black spots along the flank and a bright plain orange belly, whole animal with head, four legs and long tail, side view on wet moss"),
     "g-slowworm": GUEST.format("a slow worm, a legless lizard like a small smooth bronze snake, its small head with a dark eye clearly visible and raised in front, long tapering body in a loose S curve on green moss"),
     "g-anemone": GUEST.format("one white wood anemone flower with six petals and yellow stamens"),
     "g-morel": GUEST.format("one morel mushroom, brown honeycomb cap, pale stem, on the forest floor"),
@@ -47,7 +48,7 @@ PICTURES = {
 }
 
 # The variant that was chosen, when it is not 42.
-SEEDS = {"g-slowworm": 7, "g-beetle": 7, "g-mistletoe": 1, "g-hawkmoth": 3}
+SEEDS = {"g-slowworm": 7, "g-beetle": 7, "g-mistletoe": 1, "g-hawkmoth": 3, "g-newt": 3}
 
 # The part of the picture that is kept, for guests that are small in it: left, top, right, bottom.
 CROP = {"g-nuthatch": (.15, .18, .93, .96), "g-siskin": (.2, .2, .98, .98),
