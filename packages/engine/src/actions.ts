@@ -1,22 +1,19 @@
 import type { Card, CardId } from './cards';
 import { takeTop } from './pile';
+import { play } from './play';
+import type { PlayAction, PlayError, PlayEvent } from './play';
 import { err, ok } from './result';
 import type { Result } from './result';
-import type { GameResult, GameState, PlayerIndex, PlayerState } from './state';
+import { withPlayer } from './state';
+import type { GameResult, GameState, PlayerIndex } from './state';
 
-export type PlayAction = { type: 'play' };
 export type DrawAction =
   { type: 'draw'; source: 'pile' } | { type: 'draw'; source: 'floor'; cardId: CardId };
 export type Action = { type: 'swapHand' } | DrawAction | PlayAction;
 export type ActionError =
-  | 'game-over'
-  | 'not-your-turn'
-  | 'wrong-step'
-  | 'hand-full'
-  | 'unknown-card'
-  | 'cannot-swap'
-  | 'not-supported';
+  'game-over' | 'not-your-turn' | 'wrong-step' | 'hand-full' | PlayError | 'cannot-swap';
 export type GameEvent =
+  | PlayEvent
   | { type: 'handSwapped'; player: PlayerIndex }
   | { type: 'drew'; player: PlayerIndex; source: 'pile' | 'floor'; card: Card }
   | { type: 'frost'; count: number }
@@ -26,11 +23,6 @@ export type GameEvent =
 type Outcome = { state: GameState; events: GameEvent[] };
 
 const HAND_LIMIT = 10;
-
-function withPlayer(state: GameState, player: PlayerIndex, next: PlayerState): GameState {
-  const [first, second] = state.players;
-  return { ...state, players: player === 0 ? [next, second] : [first, next] };
-}
 
 function endTurn(state: GameState): Outcome {
   const player = state.current;
@@ -105,7 +97,12 @@ export function applyAction(
       return swapHand(state, player);
     case 'draw':
       return draw(state, player, action);
-    case 'play':
-      return err(state.step === 'act' ? 'not-supported' : 'wrong-step');
+    case 'play': {
+      if (state.step !== 'act') return err('wrong-step');
+      const played = play(state, player, action);
+      if (!played.ok || played.value.state.result) return played;
+      const ended = endTurn(played.value.state);
+      return ok({ state: ended.state, events: [...played.value.events, ...ended.events] });
+    }
   }
 }
