@@ -25,3 +25,4 @@ export { applyAction } from './actions';
 export type { Action, ActionError, DrawAction, GameEvent } from './actions';
 export type { PlayAction, PlayError, PlayEvent } from './play';
 export { takeTop } from './pile';
+export type { EffectEvent } from './effects';
