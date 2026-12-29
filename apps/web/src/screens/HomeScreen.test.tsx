@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { HomeScreen } from './HomeScreen';
 
 function show(saved = false) {
@@ -40,6 +40,24 @@ describe('HomeScreen', () => {
     window.localStorage.setItem('fourfold.level', 'expert');
     show();
     expect(pressed('Normal')).toBe('true');
+  });
+
+  it('works at normal when the storage throws', () => {
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    onTestFinished(() => void vi.restoreAllMocks());
+
+    const { onStart } = show();
+    expect(pressed('Normal')).toBe('true');
+    press('Hard');
+    expect(pressed('Hard')).toBe('true');
+    press('Start a game');
+    expect(onStart).toHaveBeenCalledWith('hard');
+    expect(read).toHaveBeenCalled();
+    expect(write).toHaveBeenCalled();
   });
 
   it('offers no Continue without a saved game', () => {

@@ -64,6 +64,18 @@ describe('play', () => {
     expect(state.pile).toEqual(before.pile);
   });
 
+  it('plays the second half of a guest card at its own side and price', () => {
+    const card = guests.find((guest) => guest.id === 'guests-elk-bison')!;
+    const before = start([card, ...spare]);
+    const paid = spare.slice(0, 2);
+    const { state } = apply(before, move(card, { ...asElk, half: 1 }, paid));
+
+    expect(state.players[0].forest).toEqual([
+      { ...host, guests: { right: { cardId: card.id, kind: 'bison' } } },
+    ]);
+    expect(ids(state.players[0].hand)).toEqual(ids(spare.slice(2)));
+  });
+
   it.each([pine, elk])('plays $id as a free bare tree', (card) => {
     const before = start([card, ...spare], []);
     const { state, events } = apply(before, move(card, asBare));
