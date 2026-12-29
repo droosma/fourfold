@@ -25,7 +25,8 @@ export type PlayEvent =
   | {
       type: 'played';
       player: PlayerIndex;
-      cardId: CardId;
+      /** null: a card that another player laid face down. */
+      cardId: CardId | null;
       as: PlayAction['as'];
       paid: CardId[];
     }
@@ -37,13 +38,20 @@ type Placement = { forest: PlacedTree[]; price: number };
 const FLOOR_LIMIT = 10;
 
 function place(
+  player: PlayerIndex,
   forest: PlacedTree[],
   card: Card,
   as: PlayAction['as'],
 ): Result<Placement, PlayError> {
   const cardId = card.id;
   if (as.type === 'bare') {
-    return ok({ forest: [...forest, { cardId, kind: 'bare', guests: {} }], price: 0 });
+    // The tree id is public, so it must not tell which card lies face down.
+    const tree: PlacedTree = {
+      cardId: `bare-${player}-${forest.length}`,
+      kind: 'bare',
+      guests: {},
+    };
+    return ok({ forest: [...forest, tree], price: 0 });
   }
   if (as.type === 'tree') {
     if (card.type !== 'tree') return err('wrong-card-type');
@@ -70,7 +78,7 @@ export function play(
   const { hand, forest } = state.players[player];
   const card = hand.find((held) => held.id === cardId);
   if (!card) return err('unknown-card');
-  const placed = place(forest, card, as);
+  const placed = place(player, forest, card, as);
   if (!placed.ok) return placed;
 
   const paid = hand.filter((held) => held !== card && pay.includes(held.id));

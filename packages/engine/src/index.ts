@@ -25,4 +25,7 @@ export { applyAction } from './actions';
 export type { Action, ActionError, DrawAction, GameEvent } from './actions';
 export type { PlayAction, PlayError, PlayEvent } from './play';
 export { takeTop } from './pile';
+export { eventsFor, viewFor } from './view';
+export type { OtherPlayer, PlayerView } from './view';
+export { canAfford, isMatch, openTrees, priceOf } from './moves';
 export type { EffectEvent } from './effects';

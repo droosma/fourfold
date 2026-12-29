@@ -80,7 +80,7 @@ describe('play', () => {
     const before = start([card, ...spare], []);
     const { state, events } = apply(before, move(card, asBare));
 
-    expect(state.players[0].forest).toEqual([{ cardId: card.id, kind: 'bare', guests: {} }]);
+    expect(state.players[0].forest).toEqual([{ cardId: 'bare-0-0', kind: 'bare', guests: {} }]);
     expect(state.players[0].hand).toEqual(spare);
     expect(state.floor).toEqual(before.floor);
     expect(state.pile).toEqual(before.pile);
