@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Fourfold phone table</title>
-<meta name="claude:search" content="Clickable phone design of a forest card game table. You grow a row of trees with animals and plants on four sides, draw cards, pay with cards from your hand and look at the forest of a simple bot. Dark green table with pale tiles, each one a drawn tree. A game prototype and UI mock-up with placeholder numbers.">
+<meta name="claude:search" content="Clickable phone design of a forest card game table. You grow a row of trees with animals and plants on four sides, draw cards, pay with cards from your hand and look at the forest of a simple bot. Dark table with realistic pictures of trees and forest animals. A game prototype and UI mock-up with placeholder numbers.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&display=swap">
 <style>
-:root{--table:#12362b;--deep:#0b261e;--tile:#d3e8c2;--card:#fbfdf4;--ink:#16302a;--pale:#e9f5df;--soft:#a9cdb5;--go:#ffb02e;--line:#2c5a49}
+:root{--table:#1b2721;--deep:#111a16;--tile:#26352d;--card:#ece9df;--ink:#1a221d;--pale:#e8ebe2;--soft:#a5b5a8;--go:#e0a030;--line:#3a4d42}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--deep);color:var(--pale);color-scheme:dark;font:16px/1.4 Gabarito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden}
+body{margin:0;background:var(--deep);color:var(--pale);color-scheme:dark;font:16px/1.4 "Alegreya Sans",Optima,Candara,system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:3px solid var(--go);outline-offset:1px}
 button:disabled{cursor:default}
@@ -19,16 +19,16 @@ svg{display:block}
 #app{position:relative;height:100dvh;background:var(--table);display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;overflow:hidden}
 
 #tabs{display:grid;grid-template-columns:1fr 1fr 44px;background:var(--deep);padding:4px 4px 0 8px;gap:4px}
-#tabs button{height:44px;border-radius:12px 12px 0 0;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--soft);text-align:left;line-height:1.1}
+#tabs button{height:44px;border-radius:7px 12px 0 0;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--soft);text-align:left;line-height:1.1}
 #tabs button[aria-pressed=true]{background:var(--table);color:#fff}
 #tabs b{font-size:22px;margin-left:auto;font-variant-numeric:tabular-nums}
 #tabs small{display:block;white-space:nowrap;font-size:12px;color:var(--soft)}
 #tabs .help{justify-content:center;padding:0;font-size:20px;font-weight:700}
 
-#forest{overflow-y:auto;padding:8px;display:grid;gap:4px;align-content:start;overscroll-behavior:contain}
-.tile{position:relative;background:var(--tile);border-radius:14px;transition:opacity .15s}
+#forest{overflow-y:auto;grid-auto-rows:max-content;padding:8px;display:grid;gap:4px;align-content:start;overscroll-behavior:contain}
+.tile{position:relative;background:var(--tile);border-radius:6px;overflow:hidden;transition:opacity .15s}
 .tile svg{width:100%;height:auto}
-.tile i{position:absolute;left:5px;top:3px;font:700 13px/1.2 Gabarito,sans-serif;color:var(--ink)}
+.tile i{position:absolute;left:3px;top:3px;font:800 14px/17px "Alegreya Sans",sans-serif;color:#fff;background:#0b1a14cc;border-radius:3px;padding:0 4px}
 .tile.off{opacity:.35}
 .tile.on{box-shadow:0 0 0 3px var(--go)}
 .tile.new{box-shadow:0 0 0 3px #fff}
@@ -39,33 +39,31 @@ svg{display:block}
 .bar{display:flex;align-items:center;gap:8px;min-height:48px}
 .bar p{margin:0;flex:1;line-height:1.2;font-size:15px}
 .bar p small{display:block;font-size:13px;color:var(--soft)}
-.pile{display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:12px;background:var(--go);color:#3a2300;font-weight:700}
+.pile{display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:7px;background:var(--go);color:#3a2300;font-weight:700}
 .pile:disabled{background:var(--line);color:var(--soft)}
 .frost{display:flex;gap:2px}
 .frost svg{width:15px;height:15px;stroke:#5f8f80}
 .frost .hit{stroke:#dff4ff}
 .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-#floor{background:var(--deep);border-radius:12px;padding:4px;margin-bottom:6px}
+#floor{background:var(--deep);border-radius:7px;padding:4px;margin-bottom:6px}
 #floor .c{height:44px}
 #floor .none{grid-column:1/-1;color:var(--soft);font-size:13px;text-align:center;padding:11px 0}
-#hand{padding:6px 8px max(8px,env(safe-area-inset-bottom));background:#0e2d24;border-top:1px solid var(--line)}
+#hand{padding:6px 8px max(8px,env(safe-area-inset-bottom));background:#141e19;border-top:1px solid var(--line)}
 #hand .c{height:54px}
 
-.c{position:relative;width:100%;background:var(--card);color:var(--ink);border-radius:9px;overflow:hidden;display:grid;transition:transform .12s}
+.c{position:relative;width:100%;background:var(--tile);color:var(--ink);border-radius:5px;overflow:hidden;display:grid;transition:transform .12s}
 .c.tb{grid-template-rows:1fr 1fr}
 .c.lr{grid-template-columns:1fr 1fr}
-.c .h{display:flex;align-items:center;justify-content:center;gap:4px;overflow:hidden}
-.c.lr .h{flex-direction:column;gap:0}
-.c.tb .h+.h{border-top:1px solid #0003}
-.c.lr .h+.h{border-left:1px solid #0003}
-.c .h>svg{width:25px;height:25px;flex:none}
-#floor .c .h>svg{width:21px;height:21px}
-.c.tree{grid-template-columns:1fr auto;align-items:center;padding-right:6px}
-.c.tree>svg{height:100%;width:100%}
-.leaf{display:inline-grid;place-items:center;width:19px;height:16px;border-radius:9px 2px 9px 2px;font:700 13px/1 Gabarito,sans-serif;flex:none}
+.c .h{position:relative;overflow:hidden}
+.c img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.c .leaf{position:absolute;right:2px;bottom:2px;box-shadow:0 0 0 1px #0b1a14}
+.c.tb .h{background:#26352d}.c.tb img{width:66%;object-position:50% 25%}
+.c.tb .h+.h{border-top:2px solid #0b1a14}
+.c.lr .h+.h{border-left:2px solid #0b1a14}
+.leaf{display:inline-grid;place-items:center;width:18px;height:16px;border-radius:3px;font:800 14px/1 "Alegreya Sans",sans-serif;flex:none}
 .c.sel{transform:translateY(-4px)}
-.c.sel::after{content:"";position:absolute;inset:0;border:3px solid var(--go);border-radius:9px}
-.c.pay::after{content:"";position:absolute;inset:0;background:#ffb02e66;border:3px solid var(--go);border-radius:9px}
+.c.sel::after{content:"";position:absolute;inset:0;border:3px solid var(--go);border-radius:5px}
+.c.pay::after{content:"";position:absolute;inset:0;background:#e0a03055;border:3px solid var(--go);border-radius:5px}
 .c.pay::before{content:"✓";position:absolute;z-index:1;inset:0;margin:auto;width:24px;height:24px;border-radius:50%;background:var(--go);color:#3a2300;font:700 16px/24px sans-serif;text-align:center}
 .c.match{box-shadow:0 0 0 2px #7ff0b0}
 .c.new{box-shadow:0 0 0 2px #fff}
@@ -73,37 +71,37 @@ svg{display:block}
 .panel{padding:8px 0}
 .halves{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .halves.one{grid-template-columns:1fr}
-.half{background:var(--card);color:var(--ink);border-radius:12px;padding:8px;text-align:left;display:grid;grid-template-columns:40px 1fr;gap:2px 8px;align-content:start;min-height:96px}
+.half{background:var(--card);color:var(--ink);border-radius:6px;padding:8px;text-align:left;display:grid;grid-template-columns:52px 1fr;gap:2px 8px;align-content:start;min-height:96px}
 .half.dim{opacity:.5}
 .half.on{box-shadow:0 0 0 3px var(--go)}
-.half>svg{width:40px;height:40px}
+.half>img{width:52px;height:52px;object-fit:cover;border-radius:4px}
 .half b{display:block;line-height:1.1;font-size:16px}
 .half small{font-size:13px;display:flex;align-items:center;gap:5px;margin-top:3px}
 .half span.r{grid-column:1/-1;font-size:13px;line-height:1.25}
 .act{display:flex;gap:6px;margin-top:8px;align-items:center}
-.btn{height:44px;padding:0 14px;border-radius:12px;background:var(--line);color:#fff;font-weight:500;white-space:nowrap}
+.btn{height:44px;padding:0 14px;border-radius:7px;background:var(--line);color:#fff;font-weight:500;white-space:nowrap}
 .btn.go{background:var(--go);color:#3a2300;font-weight:700}
 .btn.go:disabled{background:var(--line);color:var(--soft)}
 .act p{margin:0;flex:1;font-size:14px;line-height:1.2}
 
 #toast{position:absolute;left:12px;right:12px;top:58px;z-index:5;display:grid;justify-items:center;pointer-events:none}
-#toast div{background:#fff;color:var(--ink);border-radius:12px;padding:8px 14px;font-size:15px;box-shadow:0 4px 14px #0006}
+#toast div{background:#fff;color:var(--ink);border-radius:7px;padding:8px 14px;font-size:15px;box-shadow:0 4px 14px #0006}
 
 .sheet{position:absolute;inset:0;z-index:8;background:#071a14cc;display:flex;flex-direction:column;justify-content:flex-end}
-.sheet>div{background:var(--tile);color:var(--ink);border-radius:20px 20px 0 0;padding:12px 10px max(12px,env(safe-area-inset-bottom));max-height:94%;overflow:auto}
+.sheet>div{background:var(--card);color:var(--ink);border-radius:10px 10px 0 0;padding:12px 10px max(12px,env(safe-area-inset-bottom));max-height:94%;overflow:auto}
 .sheet h2{margin:0;font-size:24px;line-height:1.1}
 .sheet header{display:flex;align-items:center;gap:6px;margin:0 4px 8px}
 .sheet header div{flex:1}
 .sheet header p{margin:2px 0 0;font-size:14px}
-.sheet .btn{background:#23503f}
+.sheet .btn{background:#33463b}
 .sq{width:44px;padding:0;font-size:20px}
 .cross{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.g{background:var(--card);border-radius:12px;padding:8px 6px;text-align:center;font-size:13px;line-height:1.2;min-height:124px;display:flex;flex-direction:column;align-items:center}
-.g svg{width:44px;height:44px}
+.g{background:#fff;border-radius:6px;border-bottom:4px solid;overflow:hidden;padding:0 6px 6px;text-align:center;font-size:13px;line-height:1.2;min-height:124px;display:flex;flex-direction:column;align-items:center}
+.g img{object-position:50% 12%;width:calc(100% + 12px);margin:0 -6px 4px;aspect-ratio:4/3;object-fit:cover}
 .g b{font-size:15px;line-height:1.1;margin:2px 0}
 .g em{font-style:normal;font-weight:700;margin-top:auto;padding-top:4px}
-.g.no{background:none;border:2px dashed #7fa58a;color:#33604c;justify-content:center}
-.big svg{width:100%;height:auto}
+.g.no{background:none;border:2px dashed #8b9488;color:#4b564e;justify-content:center}
+.big img{display:block;width:100%;aspect-ratio:14/15;object-fit:cover;border-radius:6px}
 .up{grid-column:2;grid-row:1}.left{grid-column:1;grid-row:2}.big{grid-column:2;grid-row:2;align-self:center}.right{grid-column:3;grid-row:2}.down{grid-column:2;grid-row:3}
 .txt p,.txt li{font-size:16px}.txt ol{padding-left:22px;margin:8px 0}.txt p{margin:8px 4px}
 .opts{display:grid;gap:6px;margin-top:10px}
@@ -123,7 +121,7 @@ svg{display:block}
 <h1>The table on a phone</h1>
 <p>This is the size of a small phone: 360 px wide. Open the same link on your own phone for the real test.</p>
 <ol><li>Play an animal: tap a card in your hand, pick a half, pick a tree, pay.</li><li>Tap a tree to see who lives there and what it gives.</li><li>Look at the forest of the bot.</li></ol>
-<small>Numbers, card texts and points are placeholders.</small>
+<small>Numbers, card texts and points are placeholders. The pictures are made with an AI image model.</small>
 </section>
 <main id="app">
 <nav id="tabs" aria-label="Forests"></nav>
@@ -136,51 +134,20 @@ svg{display:block}
 <script>
 {
 const $=i=>document.getElementById(i);
-/* ---------- drawings: all our own ---------- */
-const crown=(id,d,col,extra='')=>`<clipPath id="k-${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${col}"/><g clip-path="url(#k-${id})"><ellipse cx="68" cy="58" rx="28" ry="44" fill="#052a1e" opacity=".22"/><ellipse cx="30" cy="22" rx="16" ry="14" fill="#fff" opacity=".2"/></g>${extra}`;
-const dots=(a,r,f)=>a.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`).join('');
-const trunk=(f,w=7,y=46)=>`<ellipse cx="44" cy="83" rx="20" ry="4" fill="#0b3a2b" opacity=".22"/><path d="M${42-w/2} ${y}h${w}l3 ${83-y}h${-w-6}z" fill="${f}"/>`;
-const treeArt={
-pine:trunk('#b9653a',6,24)+['42 20 17 9','27 36 16 9','58 37 16 9','42 51 24 10'].map((e,i)=>{const[x,y,a,b]=e.split(' ');return`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${i%2?'#2a8a80':'#237a72'}"/><ellipse cx="${x-4}" cy="${y-3}" rx="${a*.6}" ry="${b*.4}" fill="#6fc4b4" opacity=".55"/>`}).join(''),
-alder:trunk('#6a5747')+crown('alder','M42 5C57 18 67 42 61 61C51 70 33 70 23 61C17 42 27 18 42 5Z','#4a9a3f',dots([[34,30],[37,33],[50,26],[52,30],[44,48],[33,52],[54,50]],2,'#7a4a26')),
-rowan:trunk('#8a6f5a')+crown('rowan','M42 8C54 6 62 14 62 23C72 28 73 44 65 51C62 64 46 66 42 61C36 67 20 63 19 51C10 44 12 28 22 23C22 14 31 6 42 8Z','#79b04a',dots([[30,28],[34,31],[29,33],[52,24],[56,28],[51,29],[42,46],[46,49],[41,51],[60,44],[25,46]],2.7,'#e2342d')),
-hornbeam:trunk('#7b7466',9)+crown('hornbeam','M11 47C9 22 27 8 42 8C57 8 75 22 73 47C70 66 14 66 11 47Z','#b3cc45','<path d="M42 60V26M42 46L28 34M42 40L56 28" stroke="#6f7d2a" stroke-width="2" fill="none" stroke-linecap="round"/>'),
-aspen:trunk('#eeeade',7,40)+'<path d="M40 68h4M41 74h5" stroke="#4a4a42" stroke-width="2"/>'+crown('aspen','M42 5C56 13 59 48 53 62C47 69 37 69 31 62C25 48 28 13 42 5Z','#f3bb22',dots([[37,24],[46,20],[48,36],[36,40],[43,52],[49,55]],3,'#ffe07a')),
-yew:trunk('#8b4a35',11)+crown('yew','M42 7C50 22 71 38 74 61C58 70 26 70 10 61C13 38 34 22 42 7Z','#1c6349',dots([[36,30],[50,38],[29,48],[43,54],[59,54],[42,20]],2.6,'#ff5a4e')),
-bare:'<ellipse cx="44" cy="83" rx="20" ry="4" fill="#0b3a2b" opacity=".22"/><g fill="none" stroke="#7a6a5c" stroke-linecap="round"><path d="M42 82V34" stroke-width="7"/><path d="M42 54L26 36M42 48L59 30M42 36L36 18M42 38L50 16" stroke-width="4"/><path d="M31 42L20 40M53 36L64 38M38 24L30 18M48 22L56 16" stroke-width="2.5"/></g>'
-};
-const bird=(back,belly,extra='')=>`<path d="M17 30v6M22 30v6" stroke="#5b4636" stroke-width="2"/><path d="M11 22L1 17L3 27Z" fill="${back}"/><path d="M7 23C9 13 18 12 23 11C26 5 34 6 35 12C36 22 31 32 19 31C12 31 8 28 7 23Z" fill="${belly}"/><path d="M7 23C9 13 18 12 23 11C26 5 34 6 35 12C28 13 27 25 13 26C10 26 8 25 7 23Z" fill="${back}"/>${extra}<circle cx="30" cy="11" r="1.6" fill="#0c1512"/>`;
-const guestArt={
-nuthatch:bird('#5e8fb8','#f0a45e','<path d="M22 12L35 10" stroke="#1b2a33" stroke-width="3"/><path d="M34 9L40 11L34 13Z" fill="#33434c"/>'),
-siskin:bird('#8aa12a','#f6dc3c','<path d="M24 10C26 5 33 5 35 10Z" fill="#20281c"/><path d="M34 10L39 13L34 14Z" fill="#8a7a55"/><path d="M12 22L22 17" stroke="#20281c" stroke-width="3"/>'),
-raven:bird('#22262f','#363c4a','<path d="M33 8L40 12L33 15Z" fill="#11141a"/><circle cx="30" cy="11" r="2.6" fill="#dfe6ee"/>'),
-stork:'<path d="M17 26V38M22 26V38" stroke="#e2402f" stroke-width="2"/><path d="M5 20C10 12 22 13 26 17C26 27 14 29 5 20Z" fill="#242a35"/><path d="M14 25C20 28 26 24 26 17Z" fill="#fff"/><path d="M23 19C29 16 24 9 29 6" stroke="#242a35" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M29 4L40 11L29 9Z" fill="#e2402f"/><circle cx="28.500" cy="6" r="1.200" fill="#fff"/>',
-mistletoe:'<g stroke="#5f9434" stroke-width="2.500" fill="none" stroke-linecap="round"><path d="M20 36V22L10 12M20 22L30 12M20 28L8 26M20 28L32 26"/></g><g fill="#83b843"><ellipse cx="7" cy="9" rx="3" ry="7" transform="rotate(-45 7 9)"/><ellipse cx="14" cy="8" rx="3" ry="7"/><ellipse cx="26" cy="8" rx="3" ry="7"/><ellipse cx="33" cy="9" rx="3" ry="7" transform="rotate(45 33 9)"/><ellipse cx="5" cy="24" rx="6" ry="3"/><ellipse cx="35" cy="24" rx="6" ry="3"/></g><g fill="#fff" stroke="#8fa774" stroke-width="1"><circle cx="20" cy="20" r="4"/><circle cx="13" cy="25" r="3.500"/><circle cx="27" cy="25" r="3.500"/></g>',
-toad:'<path d="M4 33C2 24 9 15 20 15C31 15 38 24 36 33Z" fill="#8a6b3c"/><path d="M11 33C11 25 29 25 29 33Z" fill="#d9c08a"/><circle cx="11" cy="14" r="5" fill="#8a6b3c"/><circle cx="29" cy="14" r="5" fill="#8a6b3c"/><circle cx="11" cy="13" r="3" fill="#ffb02e"/><circle cx="29" cy="13" r="3" fill="#ffb02e"/><path d="M9 13h4M27 13h4" stroke="#1a140a" stroke-width="1.800"/><path d="M12 22Q20 27 28 22" stroke="#4d3a1c" stroke-width="2" fill="none"/>',
-slowworm:'<path d="M5 33C16 38 34 33 30 25C26 18 9 23 10 14C11 7 22 7 29 10" stroke="#8c5a25" stroke-width="6.500" fill="none" stroke-linecap="round"/><path d="M5 32C16 36 32 32 28 25C24 19 8 22 10 13C12 8 22 7 28 9" stroke="#d99a4e" stroke-width="2" fill="none"/><circle cx="30" cy="9.500" r="1.500" fill="#111"/>',
-anemone:'<path d="M20 38V22" stroke="#4d8a3a" stroke-width="2.500"/><path d="M20 32L8 27L12 34ZM20 32L32 27L28 34Z" fill="#4d8a3a"/>'+[0,60,120,180,240,300].map(r=>`<ellipse cx="20" cy="9" rx="4.500" ry="7.500" fill="#fff" stroke="#c79bb8" stroke-width="1" transform="rotate(${r} 20 17)"/>`).join('')+'<circle cx="20" cy="17" r="4" fill="#f3bb22"/>',
-morel:'<path d="M15 24h10l2 13H13Z" fill="#f1e2bd"/><path d="M20 3C30 6 32 20 27 27H13C8 20 10 6 20 3Z" fill="#8a5a30"/><g fill="#4e2f16"><ellipse cx="20" cy="9" rx="2.500" ry="3"/><ellipse cx="14.500" cy="15" rx="2.300" ry="3"/><ellipse cx="25.500" cy="15" rx="2.300" ry="3"/><ellipse cx="20" cy="18" rx="2.500" ry="3"/><ellipse cx="15" cy="23" rx="2" ry="2.300"/><ellipse cx="25" cy="23" rx="2" ry="2.300"/></g>',
-beetle:'<path d="M10 14L3 9M8 22H1M10 29L4 35M30 14L37 9M32 22H39M30 29L36 35M17 6L13 1M23 6L27 1" stroke="#1d1b3a" stroke-width="2.200" fill="none" stroke-linecap="round"/><ellipse cx="20" cy="24" rx="11" ry="13" fill="#4a3fa3"/><path d="M11 15C12 5 28 5 29 15Z" fill="#26215c"/><path d="M20 15V37" stroke="#1d1b3a" stroke-width="1.800"/><ellipse cx="15" cy="21" rx="2.500" ry="6" fill="#9b90ee"/>',
-elk:'<path d="M17 14C10 16 3 12 2 3L7 7L9 2L13 7L16 4ZM23 14C30 16 37 12 38 3L33 7L31 2L27 7L24 4Z" fill="#c79a5e"/><path d="M13 14L6 17L13 19ZM27 14L34 17L27 19Z" fill="#6b4630"/><path d="M13 12H27L25 26C28 30 26 38 20 38C14 38 12 30 15 26Z" fill="#6b4630"/><path d="M14 31C16 27 24 27 26 31C26 36 23 38 20 38C17 38 14 36 14 31Z" fill="#9c7356"/><circle cx="16" cy="18" r="1.500"/><circle cx="24" cy="18" r="1.500"/><circle cx="18" cy="33" r="1.200"/><circle cx="22" cy="33" r="1.200"/>',
-bison:'<path d="M9 14C3 14 2 8 5 4C6 9 10 10 13 11ZM31 14C37 14 38 8 35 4C34 9 30 10 27 11Z" fill="#e9dfc7"/><path d="M20 4C31 4 34 14 31 23C29 33 25 39 20 39C15 39 11 33 9 23C6 14 9 4 20 4Z" fill="#4c2f20"/><path d="M20 4C28 4 31 9 29 15C25 12 23 16 20 13C17 16 15 12 11 15C9 9 12 4 20 4Z" fill="#7d5233"/><ellipse cx="20" cy="29" rx="6" ry="4.500" fill="#25160e"/><circle cx="13.500" cy="19" r="1.700" fill="#fff"/><circle cx="26.500" cy="19" r="1.700" fill="#fff"/>',
-wildcat:'<path d="M6 4L17 11H23L34 4L35 21C35 31 28 36 20 36C12 36 5 31 5 21Z" fill="#a98b63"/><path d="M20 10V18M15 11L16 17M25 11L24 17M6 23L12 24M34 23L28 24M7 28L12 27M33 28L28 27" stroke="#4a3823" stroke-width="2.200" stroke-linecap="round"/><path d="M13 30C14 25 26 25 27 30C25 35 15 35 13 30Z" fill="#f2e6cf"/><ellipse cx="13" cy="21" rx="3" ry="2.500" fill="#c9e34a"/><ellipse cx="27" cy="21" rx="3" ry="2.500" fill="#c9e34a"/><path d="M13 19v4M27 19v4" stroke="#111" stroke-width="1.500"/><path d="M18 26h4l-2 2.500z" fill="#c2574a"/>',
-weasel:'<path d="M12 36C6 36 3 32 2 27" stroke="#a65a26" stroke-width="3.500" fill="none" stroke-linecap="round"/><path d="M11 37C9 27 17 24 17 14C17 5 28 2 33 9L37 12C35 16 30 17 27 16C28 24 26 31 26 37Z" fill="#c26d2e"/><path d="M34 14C30 16 28 15 26 15C27 24 23 30 24 37H18C17 28 23 22 22 15C25 12 30 13 34 14Z" fill="#fff6e6"/><circle cx="21" cy="6" r="3" fill="#a65a26"/><circle cx="29" cy="9.500" r="1.500"/><circle cx="36.500" cy="12" r="1.500"/>',
-ivy:'<path d="M20 39C16 28 24 20 18 4" stroke="#6b4a2f" stroke-width="2.500" fill="none"/>'+[[12,12,-20,'#3f8f4a'],[28,20,25,'#2f7a40'],[13,29,-15,'#57a558']].map(([x,y,r,f])=>`<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0-9L3-3L9-4L6 2L8 7L0 6L-8 7L-6 2L-9-4L-3-3Z" fill="${f}" stroke="${f}" stroke-width="2" stroke-linejoin="round"/><path d="M0 6V-5" stroke="#cfe8a8" stroke-width="1.200"/></g>`).join(''),
-hawkmoth:'<path d="M20 14C12 6 4 6 1 10C4 18 11 22 20 23C29 22 36 18 39 10C36 6 28 6 20 14Z" fill="#7f8f3a"/><path d="M20 20C13 20 8 24 9 30C15 31 19 27 20 24C21 27 25 31 31 30C32 24 27 20 20 20Z" fill="#ea6f9c"/><path d="M4 10L17 18M36 10L23 18" stroke="#ea6f9c" stroke-width="2.200"/><ellipse cx="20" cy="22" rx="3.500" ry="12" fill="#d9558a"/><path d="M17 20h6M17 25h6M18 30h4" stroke="#6a7a2c" stroke-width="1.800"/><path d="M19 10L15 3M21 10L25 3" stroke="#5a4636" stroke-width="1.500"/>'
-};
-$('defs').innerHTML=Object.entries(treeArt).map(([k,v])=>`<symbol id="t-${k}" viewBox="0 0 84 90">${v}</symbol>`).join('')+Object.entries(guestArt).map(([k,v])=>`<symbol id="g-${k}" viewBox="0 0 40 40">${v}</symbol>`).join('');
+/* ---------- pictures: art/t-<tree>.webp and art/g-<guest>.webp ---------- */
+$('defs').innerHTML='<clipPath id="disc" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>';
 
 /* ---------- cards: placeholder numbers and texts ---------- */
 const SIDES=['up','down','left','right'],OTHER={up:'above',down:'below',left:'on the left',right:'on the right'};
 const TREE={
-pine:{n:'Scots pine',c:1,col:'#237a72',fg:'#fff',r:'1 point for each plant in your forest',s:f=>num(f,'plant')},
-alder:{n:'Alder',c:1,col:'#4a9a3f',fg:'#062010',r:'3 points. Get 1 card',s:()=>3,draw:1},
-rowan:{n:'Rowan',c:2,col:'#d9372f',fg:'#fff',r:'1 point for each bird in your forest',s:f=>num(f,'bird')},
-hornbeam:{n:'Hornbeam',c:2,col:'#b3cc45',fg:'#16302a',r:'5 points',s:()=>5},
-aspen:{n:'Aspen',c:0,col:'#f3bb22',fg:'#3a2300',r:'1 point for each aspen you have',s:f=>f.filter(t=>t.k==='aspen').length},
-yew:{n:'Yew',c:3,col:'#1c4a3a',fg:'#fff',r:'9 points when all four sides are taken',s:(f,t)=>full(t)?9:0},
+pine:{n:'Scots pine',c:1,col:'#2f6f73',fg:'#fff',r:'1 point for each plant in your forest',s:f=>num(f,'plant')},
+alder:{n:'Alder',c:1,col:'#4d7038',fg:'#fff',r:'3 points. Get 1 card',s:()=>3,draw:1},
+rowan:{n:'Rowan',c:2,col:'#a8322a',fg:'#fff',r:'1 point for each bird in your forest',s:f=>num(f,'bird')},
+hornbeam:{n:'Hornbeam',c:2,col:'#c3c878',fg:'#16302a',r:'5 points',s:()=>5},
+aspen:{n:'Aspen',c:0,col:'#d9a531',fg:'#3a2300',r:'1 point for each aspen you have',s:f=>f.filter(t=>t.k==='aspen').length},
+yew:{n:'Yew',c:3,col:'#1d2f29',fg:'#fff',r:'9 points when all four sides are taken',s:(f,t)=>full(t)?9:0},
 bare:{n:'Bare tree',c:0,r:'A card played face down. No points, four free sides',s:()=>0}};
-const TINT={bird:'#c4e2f5',plant:'#eaf5b8',ground:'#f6dcae',large:'#f5c9ad',hunter:'#fbe0cd',insect:'#e5daf7'};
+const TINT={bird:'#8fb4cc',plant:'#a9bf6a',ground:'#c9a25f',large:'#b5734d',hunter:'#d9d2c3',insect:'#9d8bbf'};
 const G={
 nuthatch:{n:'Nuthatch',g:'bird',c:1,r:'1 point for each kind of tree you have',s:f=>new Set(f.map(t=>t.k).filter(k=>k!=='bare')).size},
 siskin:{n:'Siskin',g:'bird',c:1,r:'2 points for each siskin you have',s:f=>cnt(f,'siskin')*2},
@@ -263,19 +230,20 @@ function botTurn(){
 }
 
 /* ---------- drawing the table ---------- */
-const use=(id)=>`<svg viewBox="${id[0]==='t'?'0 0 84 90':'0 0 40 40'}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const use=id=>`<img src="art/${id}.webp" alt="" draggable="false">`;
 const leaf=(m,n)=>`<span class="leaf" style="background:${TREE[m].col};color:${TREE[m].fg}">${n}</span>`;
-const POS={up:[42,14],down:[42,75],left:[14,45],right:[70,45]};
+const POS={up:[42,15],down:[42,75],left:[15,45],right:[69,45]};
+const pic=(g,x,y,c)=>`<circle cx="${x}" cy="${y}" r="13.6" fill="#0b1a14"/><image href="art/g-${g}.webp" x="${x-13}" y="${y-13}" width="26" height="26" clip-path="url(#disc)" preserveAspectRatio="xMidYMid slice"/><circle cx="${x}" cy="${y}" r="13" fill="none" stroke="${c}" stroke-width="1.6"/>`;
 const flake=h=>`<svg viewBox="0 0 20 20" class="${h?'hit':''}" fill="none" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M10 2V18M3 6L17 14M17 6L3 14"/></svg>`;
 const cardName=c=>c.t==='tree'?TREE[c.k].n:G[c.a].n+' or '+G[c.b].n;
-const card=(c,cls,act,i)=>`<button class="c ${c.t} ${cls}" data-a="${act}" data-i="${i}" aria-label="${cardName(c)}">${c.t==='tree'?use('t-'+c.k)+leaf(c.k,TREE[c.k].c):[0,1].map(h=>{const p=part(c,h);return`<span class="h" style="background:${TINT[p.g]}">${use('g-'+p.k)}${leaf(p.mark,p.c)}</span>`}).join('')}</button>`;
+const card=(c,cls,act,i)=>`<button class="c ${c.t} ${cls}" data-a="${act}" data-i="${i}" aria-label="${cardName(c)}">${c.t==='tree'?use('t-'+c.k)+leaf(c.k,TREE[c.k].c):[0,1].map(h=>{const p=part(c,h);return`<span class="h">${use('g-'+p.k)}${leaf(p.mark,p.c)}</span>`}).join('')}</button>`;
 function tile(w,t,i){
  const p=now(),aim=w==='me'&&p&&p.side,ok=aim&&!t[p.side];
  const cls=aim?(S.at===i?'on':ok?'':'off'):S.fresh&&S.fresh.w===w&&S.fresh.i===i?'new':'';
- return`<button class="tile ${cls}" data-a="tree" data-i="${i}" ${aim&&!ok?'disabled':''} aria-label="${TREE[t.k].n}, ${ptsTree(w,t)} points, ${SIDES.filter(s=>t[s]).map(s=>G[t[s]].n+' '+OTHER[s]).join(', ')||'no guests'}"><svg viewBox="0 0 84 90" aria-hidden="true"><use href="#t-${t.k}" width="84" height="90"/>${SIDES.map(s=>{const[x,y]=POS[s],g=t[s];
-  if(g)return`<circle cx="${x}" cy="${y}" r="13" fill="${TINT[G[g].g]}" stroke="#16302a" stroke-width="1"/><use href="#g-${g}" x="${x-10.5}" y="${y-10.5}" width="21" height="21"/>`;
-  if(aim&&p.side===s)return S.at===i?`<circle cx="${x}" cy="${y}" r="13" class="ring"/><use href="#g-${p.k}" x="${x-10.5}" y="${y-10.5}" width="21" height="21"/>`:`<circle cx="${x}" cy="${y}" r="12" class="ring"/><path d="M${x-5} ${y}h10M${x} ${y-5}v10" stroke="#3a2300" stroke-width="2.5"/>`;
-  return`<circle cx="${x}" cy="${y}" r="4" fill="#fff" opacity=".6" stroke="#16302a" stroke-width=".8"/>`}).join('')}</svg><i>${ptsTree(w,t)}</i></button>`}
+ return`<button class="tile ${cls}" data-a="tree" data-i="${i}" ${aim&&!ok?'disabled':''} aria-label="${TREE[t.k].n}, ${ptsTree(w,t)} points, ${SIDES.filter(s=>t[s]).map(s=>G[t[s]].n+' '+OTHER[s]).join(', ')||'no guests'}"><svg viewBox="0 0 84 90" aria-hidden="true"><image href="art/t-${t.k}.webp" width="84" height="90" preserveAspectRatio="xMidYMid slice"/>${SIDES.map(s=>{const[x,y]=POS[s],g=t[s];
+  if(g)return`${pic(g,x,y,TINT[G[g].g])}`;
+  if(aim&&p.side===s)return S.at===i?`${pic(p.k,x,y,'#ffb02e')}`:`<circle cx="${x}" cy="${y}" r="12" class="ring"/><path d="M${x-5} ${y}h10M${x} ${y-5}v10" stroke="#3a2300" stroke-width="2.5"/>`;
+  return`<circle cx="${x}" cy="${y}" r="4" fill="#fff" fill-opacity=".75" stroke="#0b1a14" stroke-width="1"/>`}).join('')}</svg><i>${ptsTree(w,t)}</i></button>`}
 const halfBox=(c,h,act)=>{const p=part(c,h),tag=act?'button':'div';return`<${tag} class="half ${act&&S.half!==null?(S.half===h?'on':'dim'):''}" ${act?`data-a="half" data-i="${h}"`:''}>${use(c.t==='tree'?'t-'+c.k:'g-'+p.k)}<div><b>${p.n}</b><small>${leaf(p.mark,p.c)}${p.side?OTHER[p.side]:'a tree'}</small></div><span class="r">${p.r}</span></${tag}>`};
 function panel(){
  if(S.peek!==null){const c=S.floor[S.peek];return`<div class="panel"><div class="halves ${c.t==='tree'?'one':''}">${c.t==='tree'?halfBox(c,0):halfBox(c,0)+halfBox(c,1)}</div><div class="act"><button class="btn" data-a="cancel">Back</button><p></p><button class="btn go" data-a="take" ${S.over||S.turn!=='me'||S.me.h.length>9?'disabled':''}>Take this card</button></div></div>`}
@@ -290,10 +258,10 @@ function panel(){
  return`<div class="panel"><div class="halves ${c.t==='tree'?'one':''}">${c.t==='tree'?halfBox(c,0,1):halfBox(c,0,1)+halfBox(c,1,1)}</div><div class="act"><button class="btn sq" data-a="cancel" aria-label="Cancel">✕</button><p>${t}</p>${S.half==='bare'||(p&&(p.side||S.pay.length))||ready&&p.side?'':'<button class="btn" data-a="bare">Face down</button>'}<button class="btn go" data-a="play" ${ready&&S.turn==='me'?'':'disabled'}>Play</button></div></div>`}
 function sheet(){
  if(S.over&&!S.ended){const a=total('me'),b=total('bot');return`<div class="sheet"><div class="txt" role="dialog" aria-label="Result"><header><div><h2>${a>b?'Your forest wins':a<b?'The bot wins':'A draw'}</h2><p>The third frost card ended the game. You ${a}, bot ${b}.</p></div></header><div class="opts"><button class="btn" data-a="new" data-i="mid">Again, from the middle</button><button class="btn" data-a="new" data-i="start">Again, from the start</button><button class="btn" data-a="look">Look at the forests</button></div></div></div>`}
- if(S.help)return`<div class="sheet"><div class="txt" role="dialog" aria-label="About this test"><header><div><h2>Test the table</h2></div><button class="btn sq" data-a="close" aria-label="Close">✕</button></header><p>On your turn: draw 2 cards, or play 1. You pay with cards from your hand. They land on the forest floor, where both players can take them.</p><p>The number in a leaf is the price. The colour of the leaf is its tree: pay with only that colour for an extra card.</p><p><b>Is this pleasant on your phone?</b> Can you see who lives where, and what your points come from?</p><p>Numbers, texts and points are placeholders. The bot is simple.</p><div class="opts"><button class="btn" data-a="new" data-i="start">New game from the start</button><button class="btn" data-a="new" data-i="mid">Middle of a game: 10 trees</button><button class="btn" data-a="new" data-i="late">Late in a game: 14 trees</button></div></div></div>`;
+ if(S.help)return`<div class="sheet"><div class="txt" role="dialog" aria-label="About this test"><header><div><h2>Test the table</h2></div><button class="btn sq" data-a="close" aria-label="Close">✕</button></header><p>On your turn: draw 2 cards, or play 1. You pay with cards from your hand. They land on the forest floor, where both players can take them.</p><p>The number on a card is its price. The colour of that number belongs to a kind of tree: pay with only that colour for an extra card.</p><p><b>Is this pleasant on your phone?</b> Can you see who lives where, and what your points come from?</p><p>Numbers, texts and points are placeholders. The bot is simple. The pictures are made with an AI image model.</p><div class="opts"><button class="btn" data-a="new" data-i="start">New game from the start</button><button class="btn" data-a="new" data-i="mid">Middle of a game: 10 trees</button><button class="btn" data-a="new" data-i="late">Late in a game: 14 trees</button></div></div></div>`;
  if(S.open===null)return'';
  const w=S.view,f=S[w].f,t=f[S.open],o=S[other(w)].f;
- return`<div class="sheet"><div role="dialog" aria-label="${TREE[t.k].n}"><header><button class="btn sq" data-a="step" data-i="-1" aria-label="Previous tree">‹</button><div><h2>${TREE[t.k].n}</h2><p>${ptsTree(w,t)} points with its guests</p></div><button class="btn sq" data-a="step" data-i="1" aria-label="Next tree">›</button><button class="btn sq" data-a="close" aria-label="Close">✕</button></header><div class="cross">${SIDES.map(s=>t[s]?`<div class="g ${s}" style="background:${TINT[G[t[s]].g]}">${use('g-'+t[s])}<b>${G[t[s]].n}</b>${G[t[s]].r}<em>${G[t[s]].s(f,t,o)} points</em></div>`:`<div class="g no ${s}">Free place ${OTHER[s]}</div>`).join('')}<div class="big">${use('t-'+t.k)}</div></div><p style="margin:10px 4px 0;font-size:15px">The tree itself gives <b>${TREE[t.k].s(f,t,o)} points</b>. Card text: ${TREE[t.k].r}.</p></div></div>`}
+ return`<div class="sheet"><div role="dialog" aria-label="${TREE[t.k].n}"><header><button class="btn sq" data-a="step" data-i="-1" aria-label="Previous tree">‹</button><div><h2>${TREE[t.k].n}</h2><p>${ptsTree(w,t)} points with its guests</p></div><button class="btn sq" data-a="step" data-i="1" aria-label="Next tree">›</button><button class="btn sq" data-a="close" aria-label="Close">✕</button></header><div class="cross">${SIDES.map(s=>t[s]?`<div class="g ${s}" style="border-color:${TINT[G[t[s]].g]}">${use('g-'+t[s])}<b>${G[t[s]].n}</b>${G[t[s]].r}<em>${G[t[s]].s(f,t,o)} points</em></div>`:`<div class="g no ${s}">Free place ${OTHER[s]}</div>`).join('')}<div class="big">${use('t-'+t.k)}</div></div><p style="margin:10px 4px 0;font-size:15px">The tree itself gives <b>${TREE[t.k].s(f,t,o)} points</b>. Card text: ${TREE[t.k].r}.</p></div></div>`}
 function draw(){
  const act=document.activeElement?.dataset,key=act?.a&&`[data-a="${act.a}"]`+(act.i!==undefined?`[data-i="${act.i}"]`:'');
  const v=S.view,f=S[v].f,mine=S.turn==='me',p=now();

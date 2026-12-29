@@ -60,6 +60,13 @@ The largest risk of this project, so it comes first.
   browser. The row is a grid of 4 trees wide, each guest is a small picture on its
   side of the tree, and a tap on a tree shows the full texts. Its species, numbers,
   texts and points are placeholders, not decisions.
+- **Decided** (owner, 2026-12-29): the look is realistic, not childish: lifelike
+  trees and animals. The owner finds the rest of the first design good enough for
+  a first version.
+- **Proposed**: the pictures are our own, made with an image model on the computer
+  of the owner. `docs/design/art/generate.py` holds the descriptions. The current
+  ones are test pictures made with Z-Image-Turbo (Apache 2.0). A person has to
+  check each species before a picture is final.
 
 ## 5. Technique
 
