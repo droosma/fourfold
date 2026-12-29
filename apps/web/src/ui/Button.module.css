@@ -1,0 +1,19 @@
+.button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--line);
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.go {
+  composes: button;
+  background: var(--go);
+  color: var(--go-ink);
+  font-weight: 700;
+}

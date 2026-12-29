@@ -1,0 +1,40 @@
+:root {
+  --table: #1b2721;
+  --deep: #111a16;
+  --tile: #26352d;
+  --card: #ece9df;
+  --ink: #1a221d;
+  --pale: #e8ebe2;
+  --soft: #a5b5a8;
+  --go: #e0a030;
+  --go-ink: #3a2300;
+  --line: #3a4d42;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+body {
+  margin: 0;
+  background: var(--deep);
+  color: var(--pale);
+  font:
+    16px/1.4 'Alegreya Sans',
+    system-ui,
+    sans-serif;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--go);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
