@@ -21,3 +21,6 @@ export { scoreForest } from './scoring';
 export type { ForestScore, TreeScore } from './scoring';
 export { newGame } from './state';
 export type { GameResult, GameState, PlayerIndex, PlayerState } from './state';
+export { applyAction } from './actions';
+export type { Action, ActionError, DrawAction, GameEvent, PlayAction } from './actions';
+export { takeTop } from './pile';
