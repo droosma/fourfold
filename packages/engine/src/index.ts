@@ -19,3 +19,5 @@ export { countGroup, countGuest, isFull } from './forest';
 export type { Forest, PlacedGuest, PlacedTree } from './forest';
 export { scoreForest } from './scoring';
 export type { ForestScore, TreeScore } from './scoring';
+export { newGame } from './state';
+export type { GameResult, GameState, PlayerIndex, PlayerState } from './state';
