@@ -1,13 +1,14 @@
 # Handoff
 
-State on 2026-12-29: the repository and the factory are set up. No code, no plan
-and no work items yet. The factory loop is off.
+State on 2026-12-29: the repository and the factory are set up. The theme is
+chosen and the first clickable phone design is ready for the owner to try. No
+product code, no plan and no work items yet. The factory loop is off.
 
 ## Next steps
 
-1. Agree on the theme and the name with the owner.
-2. Make the clickable design of the table on a phone ([DESIGN.md](DESIGN.md),
-   section 4) and let the owner try it. **Stop and ask** whether to go on.
+1. The owner tries the clickable design of the table on a phone
+   ([DESIGN.md](DESIGN.md), section 4). **Stop and ask** whether to go on.
+2. Agree on the name with the owner.
 3. Then settle the numbers and the card list of the first version, and plan the
    work.
 
@@ -26,5 +27,6 @@ and no work items yet. The factory loop is off.
 
 - `[verify]` in `factory.toml` has no steps yet, so no task can finish: set them,
   and add CI, with the first task that brings code.
-- `[changes] approval` is `required`: the owner approves each merge. Only the
-  owner can change that.
+- The owner said on 2026-12-29 that the Chief of Staff merges, not the owner.
+  `[changes] approval` is still `required`: the Chief of Staff gives that approval,
+  after the review and the checks. Only the owner can change the setting.

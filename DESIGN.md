@@ -10,8 +10,9 @@ Decided and Proposed topics, and keep a Proposed one easy to change.
 - **Decided**: original work only. Mechanics are free to use. Names, theme, art,
   card list and all texts are our own.
 - **Open**: the name. "Fourfold" is a working name.
-- **Open**: the theme. It has to be a world of our own, with large things that
-  smaller things live on, above, below, left and right of.
+- **Decided** (owner, 2026-12-29): the theme is a forest, with forest flora and
+  fauna. Trees are the base cards. Animals, plants and fungi are the guests.
+  Real species are fine; the selection, drawings, texts and values are our own.
 - **Proposed**: a web app for phone and computer, online, each player on their
   own device.
 
@@ -50,11 +51,15 @@ card played face down costs, and what a turn with several effects looks like.
 
 The largest risk of this project, so it comes first.
 
-- **Proposed**: before any rules are built, a clickable design shows a full game
+- **Decided** (owner, 2026-12-29): before any rules are built, a clickable design shows a full game
   on a phone of 360 px: your own row of 10 or more bases with guests on all
   sides, the row of the other player, the open area, your hand, and paying for a
   card.
 - **Proposed**: when that is not pleasant to use, the project stops there.
+- **Proposed**: the first design is `docs/design/phone-table.html`. Open it in a
+  browser. The row is a grid of 4 trees wide, each guest is a small picture on its
+  side of the tree, and a tap on a tree shows the full texts. Its species, numbers,
+  texts and points are placeholders, not decisions.
 
 ## 5. Technique
 
