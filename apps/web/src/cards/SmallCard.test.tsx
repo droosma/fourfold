@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SmallCard } from './SmallCard';
 import type { SmallCardState } from './SmallCard';
+import styles from './SmallCard.module.css';
 import { cardById, cardWith } from './testCards';
 
 const kinds = [...Object.keys(TREES), ...Object.keys(GUESTS)] as (TreeKind | GuestKind)[];
@@ -38,6 +39,18 @@ describe('SmallCard', () => {
     expect(container.querySelectorAll('svg[data-sign]')).toHaveLength(2);
   });
 
+  it.each([
+    ['tree-pine-1', 'tree'],
+    ['guests-raven-morel', 'upright'],
+    ['guests-elk-bison', 'sideways'],
+  ] as const)('lays out the card %s as %s', (id, layout) => {
+    const { button } = show(id);
+    const applied = (['tree', 'upright', 'sideways'] as const).filter((name) =>
+      button.classList.contains(styles[name]!),
+    );
+    expect(applied).toEqual([layout]);
+  });
+
   it('reports a press', () => {
     const { button, onPress } = show('tree-yew-1');
     fireEvent.click(button);
@@ -45,11 +58,11 @@ describe('SmallCard', () => {
   });
 
   it.each([
-    ['plain', '', false, null, 'color yew'],
+    ['plain', '', false, 'false', 'color yew'],
     ['selected', '', true, 'true', 'color yew, selected'],
     ['paying', '✓', false, 'true', 'color yew, used to pay'],
-    ['match', 'Match', false, null, 'color yew, match'],
-    ['new', 'New', false, null, 'color yew, new'],
+    ['match', 'Match', false, 'false', 'color yew, match'],
+    ['new', 'New', false, 'false', 'color yew, new'],
   ] as const)('marks the state %s besides color', (state, mark, framed, pressed, description) => {
     const { button, container } = show('tree-yew-1', state);
     expect(button.textContent).toBe(`2${mark}`);

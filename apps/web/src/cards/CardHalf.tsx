@@ -57,7 +57,11 @@ export function CardHalf({ card, half, selected, dimmed, onPress }: Props) {
       <span className={styles.text}>{face.points}</span>
       {effect && <span className={styles.text}>{effect}</span>}
       {bonus && <span className={`${styles.text} ${styles.bonus}`}>{bonus}</span>}
-      {selected && <span className={styles.check}>✓</span>}
+      {selected && (
+        <span className={styles.check} aria-hidden={onPress ? true : undefined}>
+          ✓
+        </span>
+      )}
     </>
   );
   if (!onPress) return <div className={className}>{content}</div>;

@@ -56,7 +56,7 @@ export function SmallCard({ card, state, onPress }: Props) {
         .join(' ')}
       aria-label={cardLabel(card)}
       aria-description={[colorWords(card), STATE_WORDS[state]].filter(Boolean).join(', ')}
-      aria-pressed={pressed || undefined}
+      aria-pressed={pressed}
       onClick={onPress}
     >
       <Faces card={card} />
