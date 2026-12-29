@@ -1,5 +1,7 @@
 import type { GameEvent } from './actions';
 import type { Card, CardId } from './cards';
+import { applyEffects } from './effects';
+import type { EffectEvent } from './effects';
 import type { PlacedTree } from './forest';
 import { takeTop } from './pile';
 import { err, ok } from './result';
@@ -19,6 +21,7 @@ export type PlayAction = {
 export type PlayError =
   'unknown-card' | 'unknown-tree' | 'side-taken' | 'wrong-payment' | 'wrong-card-type';
 export type PlayEvent =
+  | EffectEvent
   | {
       type: 'played';
       player: PlayerIndex;
@@ -62,8 +65,8 @@ function place(
 export function play(
   state: GameState,
   player: PlayerIndex,
-  { cardId, as, pay }: PlayAction,
-): Result<{ state: GameState; events: GameEvent[] }, PlayError> {
+  { cardId, as, pay, skip = [] }: PlayAction,
+): Result<{ state: GameState; events: GameEvent[]; anotherTurn: boolean }, PlayError> {
   const { hand, forest } = state.players[player];
   const card = hand.find((held) => held.id === cardId);
   if (!card) return err('unknown-card');
@@ -90,12 +93,18 @@ export function play(
       next = { ...next, floor: [...next.floor, taken.card] };
       events.push({ type: 'turnedUp', card: taken.card });
     }
-    if (next.result) return ok({ state: next, events });
+    if (next.result) return ok({ state: next, events, anotherTurn: false });
   }
+
+  const applied = applyEffects(next, player, { card, as }, paid, skip);
+  next = applied.state;
+  events.push(...applied.events);
+  const { anotherTurn } = applied;
+  if (next.result) return ok({ state: next, events, anotherTurn });
 
   if (next.floor.length >= FLOOR_LIMIT) {
     events.push({ type: 'floorCleared', count: next.floor.length });
     next = { ...next, floor: [] };
   }
-  return ok({ state: next, events });
+  return ok({ state: next, events, anotherTurn });
 }

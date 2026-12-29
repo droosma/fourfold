@@ -24,9 +24,10 @@ type Outcome = { state: GameState; events: GameEvent[] };
 
 const HAND_LIMIT = 10;
 
-function endTurn(state: GameState): Outcome {
+function endTurn(state: GameState, anotherTurn = false): Outcome {
   const player = state.current;
-  const next: PlayerIndex = player === 0 ? 1 : 0;
+  const other: PlayerIndex = player === 0 ? 1 : 0;
+  const next = anotherTurn ? player : other;
   return {
     state: { ...state, current: next, turn: state.turn + 1, step: 'act' },
     events: [{ type: 'turnEnded', player, next }],
@@ -100,9 +101,11 @@ export function applyAction(
     case 'play': {
       if (state.step !== 'act') return err('wrong-step');
       const played = play(state, player, action);
-      if (!played.ok || played.value.state.result) return played;
-      const ended = endTurn(played.value.state);
-      return ok({ state: ended.state, events: [...played.value.events, ...ended.events] });
+      if (!played.ok) return played;
+      const { state: after, events, anotherTurn } = played.value;
+      if (after.result) return ok({ state: after, events });
+      const ended = endTurn(after, anotherTurn);
+      return ok({ state: ended.state, events: [...events, ...ended.events] });
     }
   }
 }
