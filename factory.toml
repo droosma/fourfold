@@ -1,0 +1,61 @@
+# Factory configuration. Every key is optional. Other tables, such as [repo],
+# [labels], [worktrees] and [changes], have defaults that you can override.
+# Relative paths resolve against the repository root.
+#
+# Local overrides: put keys in factory.local.toml next to this file. That file
+# is gitignored and may override any key in this file. Run `factory config` to
+# list the keys that the local file overrides.
+
+[agent]
+# One harness runs every role: "claude", "copilot" or "pi".
+harness = "claude"
+model = "sonnet"
+
+# Each role has its own table. Set [agent.reviewer] model or command to run the
+# review of a change. Set [agent.<role>] command to replace the harness command for one role.
+# Placeholders: {prompt} {prompt_file} {cwd} {branch} {item.number} {item.title}
+# {model} {session_id}
+[agent.worker]
+# Auto mode instead of the default --dangerously-skip-permissions: workers run unattended.
+command = ["claude", "-p", "--permission-mode", "auto", "--model", "{model}", "{prompt}"]
+
+[agent.reviewer]
+# Another model than the one that wrote the change. It only reads.
+model = "opus"
+command = ["claude", "-p", "--allowedTools", "Read,Grep,Glob,Bash(factory docs show:*)", "--model", "{model}",
+           "Read and follow the review prompt in {prompt_file}."]
+timeout = "15m"
+
+[runtime]
+# Settings that control how the factory runs on this device.
+# Active sessions on this device, and the number of pooled worktrees.
+wip_limit = 2
+# Launcher that opens the agent terminals: "herdr", "omnigent" or "none".
+# "none": no panes, so the loop can start from any terminal.
+launcher = "none"
+# Set this with the first task that brings code.
+warmup_command = []
+
+[verify]
+# Empty until there is code: a task cannot finish without a check (VERIFY_NO_STEPS).
+# The first task that brings code sets the steps, together with the CI workflow.
+steps = []
+
+[select]
+# The repository is public. Only labeled issues are work: only collaborators can set labels.
+unlabeled_is_task = false
+
+[changes]
+merge_method = "rebase"
+# The owner approves each merge. Only the owner changes this to "bypass_when_green".
+approval = "required"
+max_review_rounds = 3
+blocking_severities = ["medium", "high", "critical"]
+
+[update]
+# "release" follows the newest release. "main" follows work that is not released.
+channel = "release"
+# false: Factory updates only when you run `factory update install`.
+# true: the loop installs a newer version, and dispatch is refused on an older version.
+enforce = false
+source = "https://github.com/xebia/xms-factory"

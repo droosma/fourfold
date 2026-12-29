@@ -24,7 +24,7 @@ and no work items yet. The factory loop is off.
 
 ## Factory
 
-- `[verify]` in `factory.toml` has a placeholder step: replace it, and add CI,
-  with the first task that brings code.
+- `[verify]` in `factory.toml` has no steps yet, so no task can finish: set them,
+  and add CI, with the first task that brings code.
 - `[changes] approval` is `required`: the owner approves each merge. Only the
   owner can change that.
