@@ -15,7 +15,7 @@ export type {
 } from './species';
 export { colorsOf, createDeck } from './cards';
 export type { Card, CardId, FrostCard, GuestCard, GuestHalf, TreeCard } from './cards';
-export { countGroup, countGuest, isFull } from './forest';
+export { countGroup, countGuest, isFull, SIDES } from './forest';
 export type { Forest, PlacedGuest, PlacedTree } from './forest';
 export { scoreForest } from './scoring';
 export type { ForestScore, TreeScore } from './scoring';

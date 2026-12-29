@@ -1,0 +1,19 @@
+.grid {
+  display: grid;
+  flex: 1 1 0;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 4px;
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 36px 24px;
+  color: var(--soft);
+  text-align: center;
+}
