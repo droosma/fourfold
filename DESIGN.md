@@ -18,7 +18,8 @@ Decided and Proposed topics, and keep a Proposed one easy to change.
 
 ## 2. The game in short
 
-**Proposed**, all of it:
+**Decided** (owner, 2026-12-29): this flow. The exact rules, numbers and cards are in
+[docs/rules.md](docs/rules.md), and are **Proposed**.
 
 - Each player builds a row of **base cards**. Every base has four sides: above,
   below, left and right. A side takes one **guest card**, unless a card says
@@ -38,13 +39,11 @@ Decided and Proposed topics, and keep a Proposed one easy to change.
 - Players take strict turns. Nobody has to act in the turn of somebody else, so
   the game suits both live play and one turn at a time over days.
 
-**Open**: every number (hand size, limits, costs, points), the card list, what a
-card played face down costs, and what a turn with several effects looks like.
-
 ## 3. First version
 
-- **Proposed**: 2 players, or one player against a bot.
-- **Proposed**: a deck of our own with about 20 species, instead of a full set.
+- **Decided** (owner, 2026-12-29): first one player against the bot, on one device and
+  without an account. Playing online with 2 comes directly after that.
+- **Proposed**: a deck of our own with 22 species, instead of a full set.
 - **Proposed**: later: up to 5 players, more species.
 
 ## 4. The table on a phone
@@ -71,8 +70,10 @@ The largest risk of this project, so it comes first.
 
 ## 5. Technique
 
-- **Open**: how much of Milestones is used again. It has accounts, friends,
-  invites, waiting rooms, reconnecting, notifications, a bot and a server on
-  Cloudflare. Options: copy the parts, share a package, or share the accounts.
+- **Decided** (owner, 2026-12-29): the rules, the table and the bot come first, in the
+  shape that the server of Milestones expects from a game (`apps/server/src/play.ts`
+  there). Then the online parts of Milestones are copied: accounts, friends, invites,
+  the game room, reconnecting and notifications. Copied, not shared: a change for one
+  game cannot break the other, and a fix has to be made in both.
 - **Open**: hosting. The free plan of Cloudflare counts per account, so a second
   game shares its daily limits with Milestones when it uses the same account.
