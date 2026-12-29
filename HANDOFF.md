@@ -1,17 +1,17 @@
 # Handoff
 
-State on 2026-12-29: the repository and the factory are set up. The theme is
-chosen and the first clickable phone design is ready for the owner to try. No
-product code, no plan and no work items yet. The factory loop is off.
+State on 2026-12-29: the design of the table and the rules are approved. The owner
+said to start building and is away: the Chief of Staff decides and merges. The plan
+is `.factory/plans/first-version.toml`, and its work items are on GitHub.
 
 ## Next steps
 
-1. The owner approved the clickable phone design on 2026-12-29 and said to go on.
-   Settle the rules, the numbers and the card list of the first version with the
-   owner, one question at a time. Record each answer in [DESIGN.md](DESIGN.md).
-   The proposal is in [docs/rules.md](docs/rules.md) and waits for the owner.
-2. Agree on the name with the owner.
-3. Then write the plan and show it to the owner for approval.
+1. The factory builds the first version: the engine, then the web app with a game
+   against the bot. Nothing is deployed.
+2. The owner plays it. Then the numbers of the cards are changed where needed.
+3. Agree on the name with the owner.
+4. Online play, with the parts copied from Milestones ([DESIGN.md](DESIGN.md),
+   section 5). The owner has to create the accounts and settings for it.
 
 ## Known from the discussion
 
@@ -26,8 +26,6 @@ product code, no plan and no work items yet. The factory loop is off.
 
 ## Factory
 
-- `[verify]` in `factory.toml` has no steps yet, so no task can finish: set them,
-  and add CI, with the first task that brings code.
 - The owner said on 2026-12-29 that the Chief of Staff merges, not the owner.
   `[changes] approval` is still `required`: the Chief of Staff gives that approval,
   after the review and the checks. Only the owner can change the setting.
