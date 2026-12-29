@@ -1,0 +1,14 @@
+{
+  "name": "@fourfold/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "fast-check": "^5.0.1"
+  }
+}
