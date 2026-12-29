@@ -1,0 +1,65 @@
+# Fourfold: design
+
+Each topic is **Decided** (by the owner), **Proposed** or **Open**. Build only on
+Decided and Proposed topics, and keep a Proposed one easy to change.
+
+## 1. Product
+
+- **Decided** (owner, 2026-12-29): a project of its own, with its own public
+  repository and its own factory. It is not a mode of Milestones.
+- **Decided**: original work only. Mechanics are free to use. Names, theme, art,
+  card list and all texts are our own.
+- **Open**: the name. "Fourfold" is a working name.
+- **Open**: the theme. It has to be a world of our own, with large things that
+  smaller things live on, above, below, left and right of.
+- **Proposed**: a web app for phone and computer, online, each player on their
+  own device.
+
+## 2. The game in short
+
+**Proposed**, all of it:
+
+- Each player builds a row of **base cards**. Every base has four sides: above,
+  below, left and right. A side takes one **guest card**, unless a card says
+  otherwise.
+- A guest card shows two guests, one on each half. You play one half; the other
+  half is covered.
+- On your turn you either draw two cards, from the pile or from the shared open
+  area, or play one card.
+- A card costs a number of other cards from your hand. They go to the open area,
+  where everybody can take them. Paying with matching cards gives a bonus.
+- The open area is cleared when it gets too full. The hand has a maximum.
+- Cards can give something at once, work for the rest of the game, or give points
+  at the end. Points mostly depend on what else is in your own row, sometimes on
+  who has the most of something.
+- The game ends when the last of a few end cards comes out of the lower part of
+  the pile.
+- Players take strict turns. Nobody has to act in the turn of somebody else, so
+  the game suits both live play and one turn at a time over days.
+
+**Open**: every number (hand size, limits, costs, points), the card list, what a
+card played face down costs, and what a turn with several effects looks like.
+
+## 3. First version
+
+- **Proposed**: 2 players, or one player against a bot.
+- **Proposed**: a deck of our own with about 20 species, instead of a full set.
+- **Proposed**: later: up to 5 players, more species.
+
+## 4. The table on a phone
+
+The largest risk of this project, so it comes first.
+
+- **Proposed**: before any rules are built, a clickable design shows a full game
+  on a phone of 360 px: your own row of 10 or more bases with guests on all
+  sides, the row of the other player, the open area, your hand, and paying for a
+  card.
+- **Proposed**: when that is not pleasant to use, the project stops there.
+
+## 5. Technique
+
+- **Open**: how much of Milestones is used again. It has accounts, friends,
+  invites, waiting rooms, reconnecting, notifications, a bot and a server on
+  Cloudflare. Options: copy the parts, share a package, or share the accounts.
+- **Open**: hosting. The free plan of Cloudflare counts per account, so a second
+  game shares its daily limits with Milestones when it uses the same account.
