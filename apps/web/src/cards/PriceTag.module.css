@@ -1,0 +1,50 @@
+.tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--line);
+  box-shadow:
+    0 0 0 1px #0b1a14,
+    inset 0 0 0 1px #ffffff40;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.tag svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
+.pine {
+  background: #2f6f73;
+}
+
+.alder {
+  background: #4d7038;
+}
+
+.rowan {
+  background: #a8322a;
+}
+
+.hornbeam {
+  background: #c3c878;
+  color: #16302a;
+}
+
+.aspen {
+  background: #d9a531;
+  color: #3a2300;
+}
+
+.yew {
+  background: #1d2f29;
+}

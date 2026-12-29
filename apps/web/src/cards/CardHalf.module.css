@@ -1,0 +1,75 @@
+.half {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 4px 8px;
+  align-content: start;
+  width: 100%;
+  min-height: 96px;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+button.half {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.half img {
+  width: 52px;
+  height: 52px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.head b {
+  display: block;
+  font-size: 16px;
+  line-height: 1.1;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 5px;
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.text {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.bonus {
+  font-weight: 700;
+}
+
+.selected {
+  box-shadow: 0 0 0 3px var(--go);
+}
+
+.check {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--go);
+  color: var(--go-ink);
+  font-weight: 800;
+  line-height: 22px;
+  text-align: center;
+}
+
+.dimmed {
+  opacity: 0.55;
+}
