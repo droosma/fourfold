@@ -16,7 +16,11 @@ function hashSeed(seed: string): [number, number, number, number] {
   b = Math.imul(d ^ (b >>> 22), 2869860233);
   c = Math.imul(a ^ (c >>> 17), 951274213);
   d = Math.imul(b ^ (d >>> 19), 2716044179);
-  return [(a ^ b ^ c ^ d) >>> 0, (b ^ a) >>> 0, (c ^ a) >>> 0, (d ^ a) >>> 0];
+  a ^= b ^ c ^ d;
+  b ^= a;
+  c ^= a;
+  d ^= a;
+  return [a >>> 0, b >>> 0, c >>> 0, d >>> 0];
 }
 
 export function createRng(seed: string): Rng {

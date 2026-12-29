@@ -12,6 +12,12 @@ describe('createRng', () => {
     expect(take('forest', 100)).toEqual(take('forest', 100));
   });
 
+  it('keeps the first three numbers of the seed forest', () => {
+    expect(take('forest', 3)).toEqual([
+      0.9097244744189084, 0.11255060648545623, 0.1410880945622921,
+    ]);
+  });
+
   it('gives other numbers for another seed', () => {
     expect(take('forest', 100)).not.toEqual(take('meadow', 100));
   });
