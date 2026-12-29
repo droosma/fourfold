@@ -55,7 +55,8 @@ The largest risk of this project, so it comes first.
   on a phone of 360 px: your own row of 10 or more bases with guests on all
   sides, the row of the other player, the open area, your hand, and paying for a
   card.
-- **Proposed**: when that is not pleasant to use, the project stops there.
+- **Decided** (owner, 2026-12-29): the design is pleasant enough on a phone, so the
+  project goes on.
 - **Proposed**: the first design is `docs/design/phone-table.html`. Open it in a
   browser. The row is a grid of 4 trees wide, each guest is a small picture on its
   side of the tree, and a tap on a tree shows the full texts. Its species, numbers,
