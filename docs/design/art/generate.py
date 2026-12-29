@@ -32,7 +32,7 @@ PICTURES = {
     "g-siskin": GUEST.format("a male Eurasian siskin, small yellow-green finch with a black cap and streaked flanks, side view"),
     "g-raven": GUEST.format("the head and shoulders of a common raven, heavy black bill, glossy black feathers, against a lighter grey background"),
     "g-stork": GUEST.format("the head, neck and breast of a black stork, glossy black neck, long red bill, white belly"),
-    "g-mistletoe": GUEST.format("a sprig of European mistletoe with paired yellow-green leaves and white berries"),
+    "g-mistletoe": GUEST.format("European mistletoe, Viscum album: forked smooth green stems, each tip with exactly two narrow leathery green leaves with rounded ends in a V shape, and a small cluster of round white berries where the two leaves meet"),
     "g-toad": GUEST.format("a common toad, brown warty skin, copper eye, three-quarter view"),
     "g-slowworm": GUEST.format("a slow worm, a legless lizard like a small smooth bronze snake, its small head with a dark eye clearly visible and raised in front, long tapering body in a loose S curve on green moss"),
     "g-anemone": GUEST.format("one white wood anemone flower with six petals and yellow stamens"),
@@ -43,11 +43,11 @@ PICTURES = {
     "g-wildcat": GUEST.format("the face of a European wildcat, grey-brown striped fur, green eyes, front view"),
     "g-weasel": GUEST.format("a least weasel, chestnut back, white throat and belly, alert, looking at the camera"),
     "g-ivy": GUEST.format("common ivy, glossy dark green lobed leaves with pale veins, climbing on bark"),
-    "g-hawkmoth": GUEST.format("an elephant hawk-moth, olive and pink wings spread, seen from above on bark"),
+    "g-hawkmoth": GUEST.format("an elephant hawk-moth, Deilephila elpenor, at rest: streamlined triangle shape like a jet, narrow pointed forewings swept back, olive green with bright pink bands, furry pink and olive body, white legs, seen from above on dark bark"),
 }
 
 # The variant that was chosen, when it is not 42.
-SEEDS = {"g-slowworm": 7, "g-beetle": 7}
+SEEDS = {"g-slowworm": 7, "g-beetle": 7, "g-mistletoe": 1, "g-hawkmoth": 3}
 
 # The part of the picture that is kept, for guests that are small in it: left, top, right, bottom.
 CROP = {"g-nuthatch": (.15, .18, .93, .96), "g-siskin": (.2, .2, .98, .98),
