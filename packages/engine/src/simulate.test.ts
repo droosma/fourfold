@@ -42,7 +42,7 @@ describe('whole games', () => {
   );
 
   it(
-    'keep the cards, the hand limit and the floor limit after every action',
+    'keep the cards and the hand limit after every action, and the floor limit until the game ends',
     () => {
       const levels: BotLevel[] = ['easy', 'normal', 'hard'];
       for (let game = 0; game < 30; game++) {
@@ -62,7 +62,7 @@ describe('whole games', () => {
           for (const player of after.players) {
             expect(player.hand.length).toBeLessThanOrEqual(HAND_LIMIT);
           }
-          if (after.turn !== before.turn) expect(after.floor.length).toBeLessThan(FLOOR_LIMIT);
+          if (!after.result) expect(after.floor.length).toBeLessThan(FLOOR_LIMIT);
         });
       }
     },
