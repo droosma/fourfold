@@ -23,6 +23,8 @@ export type MatchBonus = { type: 'cards'; count: number } | { type: 'turn' };
 export type TreeSpecies = { price: number; draw: number; bonus: MatchBonus | null };
 export type GuestSpecies = TreeSpecies & { group: Group; sides: readonly Side[]; lasting: boolean };
 
+export const LASTING_PRICE = 2;
+
 const cards = (count: number): MatchBonus => ({ type: 'cards', count });
 const turn: MatchBonus = { type: 'turn' };
 const above: readonly Side[] = ['above'];

@@ -1,11 +1,10 @@
 import type { GameEvent } from './actions';
 import type { Card } from './cards';
 import { countGuest } from './forest';
-import { isMatch } from './moves';
+import { isMatch, speciesOf } from './moves';
 import { takeTop } from './pile';
 import type { PlayAction } from './play';
-import { GUESTS, TREES } from './species';
-import type { TreeSpecies } from './species';
+import { LASTING_PRICE } from './species';
 import { HAND_LIMIT, withPlayer } from './state';
 import type { GameState, PlayerIndex } from './state';
 
@@ -14,17 +13,6 @@ type Part = NonNullable<PlayAction['skip']>[number];
 export type EffectEvent =
   | { type: 'gained'; player: PlayerIndex; reason: Part; cards: Card[] | number }
   | { type: 'anotherTurn'; player: PlayerIndex };
-
-type Played = TreeSpecies & { lasting: boolean };
-
-const LASTING_PRICE = 2;
-
-function faceOf({ card, as }: PlayedCard): Played | null {
-  if (as.type === 'bare') return null;
-  if (card.type === 'tree') return { ...TREES[card.kind], lasting: false };
-  if (as.type !== 'guest') return null;
-  return GUESTS[card.halves[as.half].kind];
-}
 
 function gain(
   state: GameState,
@@ -59,11 +47,11 @@ export function applyEffects(
   paid: readonly Card[],
   skip: readonly Part[],
 ): { state: GameState; events: GameEvent[]; anotherTurn: boolean } {
-  const face = faceOf(played);
+  const species = speciesOf(played.card, played.as);
   const events: GameEvent[] = [];
   let next = state;
   let anotherTurn = false;
-  if (!face) return { state: next, events, anotherTurn };
+  if (!species) return { state: next, events, anotherTurn };
 
   const give = (reason: Part, count: number) => {
     if (next.result || skip.includes(reason)) return;
@@ -72,16 +60,17 @@ export function applyEffects(
     events.push(...gained.events);
   };
 
-  give('effect', face.draw);
+  give('effect', species.draw);
 
-  if (face.price >= LASTING_PRICE) {
+  if (species.price >= LASTING_PRICE) {
     const morels = countGuest(state.players[player].forest, 'morel');
-    give('lasting', morels - Number(face.lasting));
+    const itself = 'lasting' in species && species.lasting;
+    give('lasting', morels - Number(itself));
   }
 
   const matched = isMatch(played.card, played.as, paid);
-  if (matched && face.bonus?.type === 'cards') give('bonus', face.bonus.count);
-  if (matched && face.bonus?.type === 'turn' && !next.result && !skip.includes('bonus')) {
+  if (matched && species.bonus?.type === 'cards') give('bonus', species.bonus.count);
+  if (matched && species.bonus?.type === 'turn' && !next.result && !skip.includes('bonus')) {
     anotherTurn = true;
     events.push({ type: 'anotherTurn', player });
   }

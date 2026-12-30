@@ -26,6 +26,7 @@ export function withPlayer(state: GameState, player: PlayerIndex, next: PlayerSt
 }
 
 export const HAND_LIMIT = 10;
+export const FLOOR_LIMIT = 10;
 
 const STARTER_HAND = 6;
 const OTHER_HAND = 7;

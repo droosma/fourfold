@@ -70,3 +70,10 @@ export function scoreForest(forest: Forest, others: readonly Forest[]): ForestSc
   const trees = forest.map((tree) => scoreTree({ tree, forest, others }));
   return { total: sum(trees.map((tree) => tree.total)), trees };
 }
+
+export function scoreSeat(forests: readonly Forest[], seat: number): ForestScore {
+  return scoreForest(
+    forests[seat]!,
+    forests.filter((_, other) => other !== seat),
+  );
+}

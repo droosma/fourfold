@@ -1,7 +1,7 @@
 import type { GameEvent } from './actions';
 import type { Card } from './cards';
 import type { PlacedTree } from './forest';
-import { scoreForest } from './scoring';
+import { scoreSeat } from './scoring';
 import type { ForestScore } from './scoring';
 import type { GameResult, GameState, PlayerIndex } from './state';
 
@@ -29,11 +29,6 @@ export type PlayerView = {
 
 export function viewFor(state: GameState, seat: PlayerIndex): PlayerView {
   const forests = state.players.map((player) => player.forest);
-  const scoreOf = (owner: PlayerIndex) =>
-    scoreForest(
-      forests[owner]!,
-      forests.filter((_, other) => other !== owner),
-    );
   const { hand, canSwap } = state.players[seat];
   return {
     seat,
@@ -42,7 +37,7 @@ export function viewFor(state: GameState, seat: PlayerIndex): PlayerView {
     step: state.step,
     hand,
     forest: forests[seat]!,
-    score: scoreOf(seat),
+    score: scoreSeat(forests, seat),
     canSwap,
     others: ([0, 1] as const)
       .filter((owner) => owner !== seat)
@@ -50,7 +45,7 @@ export function viewFor(state: GameState, seat: PlayerIndex): PlayerView {
         seat: owner,
         handCount: state.players[owner].hand.length,
         forest: forests[owner]!,
-        score: scoreOf(owner),
+        score: scoreSeat(forests, owner),
       })),
     floor: state.floor,
     pileCount: state.pile.length,
