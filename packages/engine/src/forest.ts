@@ -12,6 +12,17 @@ export type Forest = readonly PlacedTree[];
 
 export const SIDES: readonly Side[] = ['above', 'below', 'left', 'right'];
 
+export function growTree(
+  forest: Forest,
+  treeId: CardId,
+  side: Side,
+  guest: PlacedGuest,
+): PlacedTree[] {
+  return forest.map((tree) =>
+    tree.cardId === treeId ? { ...tree, guests: { ...tree.guests, [side]: guest } } : tree,
+  );
+}
+
 export function guestsOn(tree: PlacedTree): PlacedGuest[] {
   return SIDES.flatMap((side) => tree.guests[side] ?? []);
 }

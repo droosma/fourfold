@@ -87,6 +87,7 @@ const guestCases: GuestCase[] = [
   ],
   ['siskin', 'with 2 siskins', times(2, siskin), [1, 1]],
   ['siskin', 'with 3 siskins', times(3, siskin), [4, 4, 4]],
+  ['siskin', 'with 4 siskins', times(4, siskin), [4, 4, 4, 4]],
   ['raven', 'without a large animal', [tree('bare', { above: 'raven' })], [1]],
   [
     'raven',

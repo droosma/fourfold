@@ -1,6 +1,6 @@
 import type { BotLevel } from './bot';
 import type { PlayerIndex } from './state';
-import { scoreForest } from './scoring';
+import { scoreSeat } from './scoring';
 import { playGame } from './simulate';
 import { GUESTS, TREES } from './species';
 import type { GuestKind, TreeKind } from './species';
@@ -54,9 +54,10 @@ export function measureBalance(seeds: readonly string[], levels: [BotLevel, BotL
     else if (winners[0] === state.starter) starterWins++;
     winningForests += winners.length;
 
+    const forests = state.players.map((player) => player.forest);
     for (const seat of [0, 1] as PlayerIndex[]) {
       const { forest } = state.players[seat];
-      const score = scoreForest(forest, [state.players[seat === 0 ? 1 : 0].forest]);
+      const score = scoreSeat(forests, seat);
       scores.push(score.total);
       trees[seat] += forest.length;
       const present = new Set<Tally>();

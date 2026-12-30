@@ -2,7 +2,7 @@ import { colorsOf } from './cards';
 import type { Card, CardId } from './cards';
 import type { PlayAction } from './play';
 import { GUESTS, TREES } from './species';
-import type { Color, Side } from './species';
+import type { Color, GuestSpecies, Side, TreeSpecies } from './species';
 import type { PlayerView } from './view';
 
 function colorOf(card: Card, as: PlayAction['as']): Color | null {
@@ -11,14 +11,17 @@ function colorOf(card: Card, as: PlayAction['as']): Color | null {
   return null;
 }
 
+/** null for a bare tree, and when the card cannot be played in this way. */
+export function speciesOf(card: Card, as: PlayAction['as']): TreeSpecies | GuestSpecies | null {
+  if (as.type === 'tree' && card.type === 'tree') return TREES[card.kind];
+  if (as.type === 'guest' && card.type === 'guests') return GUESTS[card.halves[as.half].kind];
+  return null;
+}
+
 /** Infinity when the card cannot be played in this way. */
 export function priceOf(card: Card, as: PlayAction['as']): number {
   if (as.type === 'bare') return 0;
-  if (as.type === 'tree' && card.type === 'tree') return TREES[card.kind].price;
-  if (as.type === 'guest' && card.type === 'guests') {
-    return GUESTS[card.halves[as.half].kind].price;
-  }
-  return Infinity;
+  return speciesOf(card, as)?.price ?? Infinity;
 }
 
 export function openTrees(view: PlayerView, side: Side): CardId[] {

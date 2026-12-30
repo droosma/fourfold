@@ -2,12 +2,13 @@ import type { GameEvent } from './actions';
 import type { Card, CardId } from './cards';
 import { applyEffects } from './effects';
 import type { EffectEvent } from './effects';
+import { growTree } from './forest';
 import type { PlacedTree } from './forest';
 import { takeTop } from './pile';
 import { err, ok } from './result';
 import type { Result } from './result';
 import { GUESTS, TREES } from './species';
-import { withPlayer } from './state';
+import { FLOOR_LIMIT, withPlayer } from './state';
 import type { GameState, PlayerIndex } from './state';
 
 export type PlayAction = {
@@ -35,8 +36,6 @@ export type PlayEvent =
 
 type Placement = { forest: PlacedTree[]; price: number };
 
-const FLOOR_LIMIT = 10;
-
 function place(
   player: PlayerIndex,
   forest: PlacedTree[],
@@ -63,9 +62,8 @@ function place(
   if (!host) return err('unknown-tree');
   const { kind, side } = card.halves[as.half];
   if (host.guests[side]) return err('side-taken');
-  const grown: PlacedTree = { ...host, guests: { ...host.guests, [side]: { cardId, kind } } };
   return ok({
-    forest: forest.map((tree) => (tree === host ? grown : tree)),
+    forest: growTree(forest, host.cardId, side, { cardId, kind }),
     price: GUESTS[kind].price,
   });
 }

@@ -1,3 +1,4 @@
+import { GUESTS, TREES } from './species';
 import type { Color, GuestKind, Side, TreeKind } from './species';
 
 export type CardId = string;
@@ -7,10 +8,12 @@ export type GuestCard = { id: CardId; type: 'guests'; halves: readonly [GuestHal
 export type FrostCard = { id: CardId; type: 'frost' };
 export type Card = TreeCard | GuestCard;
 
-const COLORS: readonly Color[] = ['pine', 'alder', 'rowan', 'hornbeam', 'aspen', 'yew'];
-const ABOVE: readonly GuestKind[] = ['nuthatch', 'siskin', 'raven', 'stork', 'mistletoe'];
-const BELOW: readonly GuestKind[] = ['newt', 'slowworm', 'anemone', 'morel', 'beetle'];
-const BESIDE: readonly GuestKind[] = ['elk', 'bison', 'wildcat', 'weasel', 'ivy', 'hawkmoth'];
+const COLORS = Object.keys(TREES) as Color[];
+const guestsOnSide = (side: Side) =>
+  (Object.keys(GUESTS) as GuestKind[]).filter((kind) => GUESTS[kind].sides.includes(side));
+const ABOVE = guestsOnSide('above');
+const BELOW = guestsOnSide('below');
+const BESIDE = guestsOnSide('left');
 const TREES_PER_KIND = 5;
 const PARTNERS_PER_SIDE_GUEST = 4;
 const FROST_CARDS = 3;

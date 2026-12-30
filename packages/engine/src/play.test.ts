@@ -104,6 +104,14 @@ describe('play', () => {
     ]);
   });
 
+  it('empties a floor with more than 10 cards', () => {
+    const before = start([elk, ...spare], [host], { floor: trees.slice(0, 8) });
+    const { state, events } = apply(before, move(elk, asElk, spare.slice(0, 3)));
+
+    expect(state.floor).toEqual([]);
+    expect(events).toContainEqual({ type: 'floorCleared', count: 11 });
+  });
+
   it('counts the turned card for the floor limit', () => {
     const before = start([pine, ...spare], [], { floor: trees.slice(6, 14) });
     const { state, events } = apply(before, move(pine, asTree, spare.slice(0, 1)));

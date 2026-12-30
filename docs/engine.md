@@ -107,6 +107,7 @@ an error when the bot chooses an illegal action or a game has no end after 1000 
 | `GUESTS` | the same for each guest kind, and also `group`, `sides` and `lasting` |
 | `SIDES` | `above`, `below`, `left`, `right` |
 | `HAND_LIMIT` | the largest number of cards in a hand: 10 |
+| `FLOOR_LIMIT` | the number of cards that empties the forest floor: 10 |
 
 ## State
 

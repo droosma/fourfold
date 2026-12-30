@@ -1,20 +1,17 @@
 import type { Action } from './actions';
 import type { Card, CardId } from './cards';
-import { countGuest, SIDES } from './forest';
+import { countGuest, growTree, SIDES } from './forest';
 import type { Forest, PlacedTree } from './forest';
-import { isMatch, priceOf } from './moves';
+import { isMatch, priceOf, speciesOf } from './moves';
 import type { PlayAction } from './play';
 import { createRng, randomInt, shuffle } from './rng';
 import type { Rng } from './rng';
 import { scoreForest } from './scoring';
-import { GUESTS, TREES } from './species';
+import { GUESTS, LASTING_PRICE, TREES } from './species';
+import { FLOOR_LIMIT, HAND_LIMIT } from './state';
 import type { PlayerView } from './view';
 
 export type BotLevel = 'easy' | 'normal' | 'hard';
-
-const HAND_LIMIT = 10;
-const FLOOR_LIMIT = 10;
-const LASTING_PRICE = 2;
 
 const CARD_VALUE = 1.3;
 const TURN_VALUE = 3;
@@ -61,11 +58,7 @@ function facesOf(card: Card, forest: Forest): Face[] {
 function placed({ card, as }: Face, forest: Forest): PlacedTree[] {
   if (as.type === 'guest' && card.type === 'guests') {
     const { kind, side } = card.halves[as.half];
-    return forest.map((tree) =>
-      tree.cardId === as.treeId
-        ? { ...tree, guests: { ...tree.guests, [side]: { cardId: card.id, kind } } }
-        : tree,
-    );
+    return growTree(forest, as.treeId, side, { cardId: card.id, kind });
   }
   if (as.type === 'tree' && card.type === 'tree') {
     return [...forest, { cardId: card.id, kind: card.kind, guests: {} }];
@@ -88,14 +81,8 @@ function worthOf(card: Card, { forest, other }: Table): number {
   );
 }
 
-function faceRules({ card, as }: Face) {
-  if (as.type === 'tree' && card.type === 'tree') return TREES[card.kind];
-  if (as.type === 'guest' && card.type === 'guests') return GUESTS[card.halves[as.half].kind];
-  return null;
-}
-
 function extrasOf(face: Face, view: PlayerView, paid: readonly Card[]): number {
-  const rules = faceRules(face);
+  const rules = speciesOf(face.card, face.as);
   if (!rules) return 0;
   const matched = isMatch(face.card, face.as, paid);
   const bonusCards = matched && rules.bonus?.type === 'cards' ? rules.bonus.count : 0;
@@ -123,7 +110,7 @@ function paymentFor(
 
   const cheapest = [...others].sort((a, b) => keep.get(a.id)! - keep.get(b.id)!);
   const matching = cheapest.filter((held) => isMatch(face.card, face.as, [held]));
-  if (faceRules(face)?.bonus && price > 0 && matching.length >= price) {
+  if (speciesOf(face.card, face.as)?.bonus && price > 0 && matching.length >= price) {
     return matching.slice(0, price);
   }
   return cheapest.slice(0, price);
