@@ -4,9 +4,25 @@ A card game for phone and computer in which you build your own landscape: large
 cards in a row, with smaller cards tucked in on their four sides. "Fourfold" is
 a working name.
 
-**Status: design.** There is no game yet. The first step is a clickable design
-of the table on a phone. Read [DESIGN.md](DESIGN.md) for what is decided and
-[HANDOFF.md](HANDOFF.md) for where the work stands.
+**Status: first version in progress.** The rules engine and the bot work. You
+cannot play in the web app yet. Read [DESIGN.md](DESIGN.md) for what is decided,
+[HANDOFF.md](HANDOFF.md) for where the work stands,
+[docs/rules.md](docs/rules.md) for the rules and
+[docs/engine.md](docs/engine.md) for how to use the engine.
+
+## Install and check
+
+You need Node.js 24 (24.15 or later), or 26 or later.
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+CI runs the same commands.
 
 ## Balance report
 

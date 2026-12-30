@@ -28,7 +28,8 @@ colors, one for each kind of tree.
 
 1. Shuffle all cards without the frost cards. The player who starts gets 6 cards,
    the other player 7. A hand without a tree may be swapped once, in the first
-   turn of that player. The old hand leaves the game.
+   turn of that player. The old hand leaves the game. The swap does not use the
+   turn.
 2. The lowest third of the pile gets the frost cards: one on top of that third,
    the other two at random places in it.
 3. The **forest floor**, where the cards for both players lie open, starts empty.
