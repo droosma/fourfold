@@ -39,10 +39,10 @@ function open(start: Start): Session {
     const game = loadGame() ?? startedGame(loadLevel(), String(Date.now()));
     return { game, recent: [] };
   }
-  clearGame();
   return { game: startedGame(start.level, start.seed), recent: [] };
 }
 
+/** `start` is read once. A new game needs a new `key`. */
 export function useBotGame(start: Start): BotGame {
   const [session, setSession] = useState(() => open(start));
   const latest = useRef(session);
@@ -61,7 +61,10 @@ export function useBotGame(start: Start): BotGame {
     return null;
   }, []);
 
-  useEffect(() => saveGame(latest.current.game), []);
+  useEffect(() => {
+    if (start !== 'saved') clearGame();
+    saveGame(latest.current.game);
+  }, []);
 
   const { state, level } = session.game;
   const thinking = !state.result && state.current === BOT;

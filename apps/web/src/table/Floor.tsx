@@ -5,14 +5,20 @@ import { cardLabel } from '../cards/texts';
 import buttons from '../ui/Button.module.css';
 import styles from './Cards.module.css';
 
-type Props = { cards: readonly Card[]; onPress(cardId: CardId): void };
+type Props = { cards: readonly Card[]; focused?: CardId; onPress(cardId: CardId): void };
 
-export function Floor({ cards, onPress }: Props) {
+export function Floor({ cards, focused, onPress }: Props) {
   return (
     <section className={styles.floor} aria-label="Forest floor">
       {cards.length === 0 && <p className={styles.none}>Nothing on the forest floor</p>}
       {cards.map((card) => (
-        <SmallCard key={card.id} card={card} state="plain" onPress={() => onPress(card.id)} />
+        <SmallCard
+          key={card.id}
+          card={card}
+          state="plain"
+          autoFocus={card.id === focused}
+          onPress={() => onPress(card.id)}
+        />
       ))}
     </section>
   );

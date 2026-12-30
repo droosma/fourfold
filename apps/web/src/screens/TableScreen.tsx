@@ -21,6 +21,7 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
   const { view, thinking, recent, act } = game;
   const [tab, setTab] = useState(0);
   const [peeked, setPeeked] = useState<CardId | null>(null);
+  const [returnTo, setReturnTo] = useState<CardId | 'draw' | null>(null);
   const [openedTree, setOpenedTree] = useState<CardId | null>(null);
   const [looking, setLooking] = useState(false);
   const play = usePlay(view);
@@ -36,6 +37,13 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
   const drafted = view.result ? undefined : view.hand.find((held) => held.id === draft?.cardId);
   const showResult = view.result !== null && !looking;
   const target = targetOf();
+
+  if (peeked !== null && !card) closeFloorCard('draw');
+
+  function closeFloorCard(focus: CardId | 'draw' | null) {
+    setPeeked(null);
+    setReturnTo(focus);
+  }
 
   function targetOf() {
     if (tab !== 0 || drafted?.type !== 'guests' || typeof draft?.choice !== 'number') {
@@ -58,7 +66,8 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
   }
 
   function pressHand(id: CardId) {
-    setPeeked(null);
+    if (!play.open) return;
+    closeFloorCard(null);
     setTab(0);
     play.pressHand(id);
   }
@@ -109,20 +118,21 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
             canTake={canTake}
             onTake={() => {
               act({ type: 'draw', source: 'floor', cardId: card.id });
-              setPeeked(null);
+              closeFloorCard('draw');
             }}
-            onBack={() => setPeeked(null)}
+            onBack={() => closeFloorCard(card.id)}
           />
         ) : (
           <>
             <StatusBar
               view={view}
               thinking={thinking}
+              focusDraw={returnTo === 'draw' && openedTree === null && !showResult}
               onDraw={() => act({ type: 'draw', source: 'pile' })}
               onSwap={() => act({ type: 'swapHand' })}
               onResult={looking ? () => setLooking(false) : undefined}
             />
-            <Floor cards={view.floor} onPress={setPeeked} />
+            <Floor cards={view.floor} focused={returnTo ?? undefined} onPress={setPeeked} />
           </>
         )}
       </div>
@@ -141,6 +151,7 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
           view={view}
           onPlayAgain={onPlayAgain}
           onLook={() => {
+            closeFloorCard(null);
             setOpenedTree(null);
             setLooking(true);
           }}

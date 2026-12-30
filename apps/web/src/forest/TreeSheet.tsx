@@ -24,7 +24,7 @@ function Place({ tree, side, points }: { tree: PlacedTree; side: Side; points: n
   const text = GUEST_TEXT[guest.kind];
   return (
     <div className={place} role="group" aria-label={`${text.name} ${SIDE_TEXT[side]}`}>
-      <img src={guestArt[guest.kind]} alt="" />
+      <img src={guestArt[guest.kind]} alt="" data-kind={guest.kind} />
       <b>{text.name}</b>
       <span>{text.points}</span>
       <em>{pointsText(points)}</em>

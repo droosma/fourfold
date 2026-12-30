@@ -1,4 +1,4 @@
-import { isMatch, openTrees, priceOf } from '@fourfold/engine';
+import { GUESTS, isMatch, openTrees, priceOf, TREES } from '@fourfold/engine';
 import type { Action, Card, CardId, PlayerView, PlayAction, Side } from '@fourfold/engine';
 import { useState } from 'react';
 
@@ -23,6 +23,12 @@ export function priceFor(card: Card, choice: PlayDraft['choice']): number {
   return choice === null ? 0 : priceOf(card, asOf(choice, ''));
 }
 
+function hasBonus(card: Card, choice: PlayDraft['choice']): boolean {
+  if (choice === null || choice === 'bare') return false;
+  if (card.type === 'tree') return TREES[card.kind].bonus !== null;
+  return typeof choice === 'number' && GUESTS[card.halves[choice].kind].bonus !== null;
+}
+
 function missingFrom(view: PlayerView, card: Card, draft: PlayDraft): Missing | null {
   if (draft.choice === null) return 'half';
   const side = sideOf(card, draft.choice);
@@ -40,6 +46,8 @@ export function usePlay(view: PlayerView) {
   const card = view.hand.find((held) => held.id === draft?.cardId);
   const missing = draft && card ? missingFrom(view, card, draft) : null;
 
+  const payable = missing !== 'no-free-side' && missing !== 'too-few-cards';
+
   const keep = (next: PlayDraft) => setStored({ turn: view.turn, draft: next });
   const cancel = () => setStored(null);
 
@@ -47,7 +55,6 @@ export function usePlay(view: PlayerView) {
     const pressed = view.hand.find((held) => held.id === id);
     if (!open || !pressed) return;
     if (draft?.cardId === id) return cancel();
-    const payable = missing !== 'no-free-side' && missing !== 'too-few-cards';
     const price = draft && card && payable ? priceFor(card, draft.choice) : 0;
     if (!draft || price === 0) {
       const choice = pressed.type === 'tree' ? 'tree' : null;
@@ -76,15 +83,25 @@ export function usePlay(view: PlayerView) {
         }
       : null;
 
+  const match =
+    draft && card && draft.choice !== null && hasBonus(card, draft.choice)
+      ? isMatch(
+          card,
+          asOf(draft.choice, ''),
+          view.hand.filter((held) => draft.pay.includes(held.id)),
+        )
+      : null;
+
   const matches = (other: Card): boolean =>
     !!draft &&
     !!card &&
+    payable &&
     other.id !== card.id &&
     draft.choice !== null &&
     priceFor(card, draft.choice) > 0 &&
     isMatch(card, asOf(draft.choice, ''), [other]);
 
-  return { draft, missing, action, matches, pressHand, choose, pressTree, cancel };
+  return { open, draft, missing, action, match, matches, pressHand, choose, pressTree, cancel };
 }
 
 export type Play = ReturnType<typeof usePlay>;

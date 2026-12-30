@@ -112,6 +112,23 @@ describe('usePlay', () => {
     expect(play.result.current.action).toBeNull();
   });
 
+  it.each<[string, Partial<PlayerState>]>([
+    ['there are too few cards', { hand: [yew, card('tree-yew-2')] }],
+    [
+      'no tree has the side free',
+      {
+        hand: [card('guests-raven-newt'), card('tree-yew-2'), aspen],
+        forest: [{ ...host, guests: { above: { cardId: 'x', kind: 'siskin' } } }],
+      },
+    ],
+  ])('marks no match when %s', (_, player) => {
+    const play = start(stateWith(player));
+    const [first, ...others] = player.hand!;
+    play.hand(first!.id);
+    if (first!.type === 'guests') play.choose(0);
+    expect(others.some((other) => play.result.current.matches(other))).toBe(false);
+  });
+
   it('closes when the draft card is pressed again or cancelled', () => {
     const play = start();
     play.hand(yew.id);

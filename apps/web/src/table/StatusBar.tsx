@@ -1,11 +1,13 @@
 import { FLOOR_LIMIT, FROST_CARDS, HAND_LIMIT } from '@fourfold/engine';
 import type { PlayerView } from '@fourfold/engine';
+import { useEffect, useRef } from 'react';
 import buttons from '../ui/Button.module.css';
 import styles from './StatusBar.module.css';
 
 type Props = {
   view: PlayerView;
   thinking: boolean;
+  focusDraw?: boolean;
   onDraw(): void;
   onSwap(): void;
   onResult?(): void;
@@ -27,13 +29,21 @@ function Flake({ hit }: { hit: boolean }) {
   );
 }
 
-export function StatusBar({ view, thinking, onDraw, onSwap, onResult }: Props) {
+export function StatusBar({ view, thinking, focusDraw, onDraw, onSwap, onResult }: Props) {
   const { result, step, hand, floor, frost, pileCount, canSwap } = view;
   const mine = !result && !thinking;
+  const canDraw = mine && hand.length < HAND_LIMIT;
+  const line = useRef<HTMLParagraphElement>(null);
+  const draw = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (focusDraw) (draw.current?.disabled ? line : draw).current?.focus();
+  }, []);
+
   return (
     <div className={styles.bar}>
       <div className={styles.line}>
-        <p>
+        <p ref={line} tabIndex={-1}>
           {lineOf(view, thinking)}
           <small>
             {mine && step === 'second-draw'
@@ -62,10 +72,11 @@ export function StatusBar({ view, thinking, onDraw, onSwap, onResult }: Props) {
         ))}
       </span>
       <button
+        ref={draw}
         type="button"
         className={styles.draw}
         aria-label={`Draw from the pile, ${pileCount} cards left`}
-        disabled={!mine || hand.length >= HAND_LIMIT}
+        disabled={!canDraw}
         onClick={onDraw}
       >
         Draw <span>{pileCount}</span>

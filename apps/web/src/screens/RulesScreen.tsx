@@ -119,7 +119,7 @@ export function RulesScreen({ onBack }: { onBack(): void }) {
       <p>
         Some cards give you something at once or for the rest of the game. Each tree and each guest
         also has a color. When all the cards you paid with have that color, you get the match bonus
-        of the card. You may skip an effect or a bonus. Cards you get this way come from the pile.
+        of the card. Cards you get this way come from the pile.
       </p>
       <p>When the forest floor holds {FLOOR_LIMIT} cards after a play, it is cleared.</p>
 
