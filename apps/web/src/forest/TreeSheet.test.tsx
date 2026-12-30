@@ -91,4 +91,16 @@ describe('TreeSheet', () => {
     fireEvent.keyDown(button('Previous tree'), { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(button('Close'));
   });
+
+  it.each([
+    ['Tab', false, 'Previous tree'],
+    ['Shift+Tab', true, 'Close'],
+  ])('keeps the focus inside with %s from the sheet itself', (_, shiftKey, name) => {
+    show();
+    const dialog = screen.getByRole('dialog');
+    dialog.focus();
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(dialog, { key: 'Tab', shiftKey });
+    expect(document.activeElement).toBe(button(name));
+  });
 });

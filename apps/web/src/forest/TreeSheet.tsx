@@ -67,7 +67,6 @@ export function TreeSheet({ forest, score, treeId, onStep, onClose }: Props) {
       className={styles.backdrop}
       data-sign="backdrop"
       onClick={(event) => event.target === event.currentTarget && onClose()}
-      onKeyDown={onKeyDown}
     >
       <div
         className={styles.sheet}
@@ -75,6 +74,7 @@ export function TreeSheet({ forest, score, treeId, onStep, onClose }: Props) {
         aria-modal="true"
         aria-label={text.name}
         tabIndex={-1}
+        onKeyDown={onKeyDown}
       >
         <header className={styles.header}>
           <button
