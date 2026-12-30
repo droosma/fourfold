@@ -122,10 +122,57 @@ describe('normal bot', () => {
 describe('hard bot', () => {
   it('plays out its hand after the second frost card', () => {
     const mine = {
-      hand: [card('tree-alder-1'), card('guests-siskin-newt')],
-      forest: [tree('a', 'alder'), tree('b', 'alder')],
+      hand: [card('guests-nuthatch-beetle'), card('guests-siskin-newt')],
+      forest: [tree('a', 'alder'), tree('b', 'pine'), tree('c', 'yew')],
     };
     expect(choose('hard', mine, { frost: 0 }).action.type).toBe('draw');
     expect(choose('hard', mine, { frost: 2 }).action.type).toBe('play');
+  });
+
+  it('counts a gained card no higher than a paid card after the second frost card', () => {
+    const mine = {
+      hand: [card('tree-alder-1'), card('guests-siskin-newt')],
+      forest: [tree('a', 'alder'), tree('b', 'alder')],
+    };
+    expect(choose('hard', mine, { frost: 2 }).action.type).toBe('draw');
+  });
+
+  it('keeps a card that helps the other forest, unlike the normal bot', () => {
+    const played = card('guests-hawkmoth-wildcat');
+    const mine = {
+      hand: [played, card('tree-alder-5'), card('guests-mistletoe-beetle')],
+      forest: [tree('a', 'pine'), tree('b', 'pine')],
+    };
+    const theirs = [tree('c', 'pine'), tree('d', 'alder')];
+    const play = (level: BotLevel) => {
+      const state = gameWith({}, { 0: { canSwap: false, ...mine }, 1: { forest: theirs } });
+      return chooseAction(deepFreeze(viewFor(state, 0)), level, 'seed');
+    };
+    expect(play('normal')).toMatchObject({ cardId: played.id, pay: ['tree-alder-5'] });
+    expect(play('hard')).toMatchObject({ cardId: played.id, pay: ['guests-mistletoe-beetle'] });
+  });
+
+  it('chooses its play by the rest of the hand', () => {
+    const played = card('guests-siskin-anemone');
+    const forest = [tree('a', 'aspen'), tree('b', 'pine')];
+    const theirs = [tree('c', 'rowan'), tree('d', 'rowan')];
+    const play = (...rest: string[]) => {
+      const state = gameWith(
+        {},
+        {
+          0: { canSwap: false, forest, hand: [played, ...rest.map(card)] },
+          1: { forest: theirs },
+        },
+      );
+      return chooseAction(deepFreeze(viewFor(state, 0)), 'hard', 'seed');
+    };
+    expect(play('guests-bison-wildcat', 'tree-alder-2')).toMatchObject({
+      cardId: played.id,
+      as: { half: 0 },
+    });
+    expect(play('guests-weasel-elk', 'tree-rowan-2')).toMatchObject({
+      cardId: played.id,
+      as: { half: 1 },
+    });
   });
 });

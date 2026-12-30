@@ -1,11 +1,9 @@
-import { FLOOR_LIMIT, HAND_LIMIT } from '@fourfold/engine';
+import { FLOOR_LIMIT, FROST_CARDS, HAND_LIMIT } from '@fourfold/engine';
 import type { PlayerView } from '@fourfold/engine';
 import buttons from '../ui/Button.module.css';
 import styles from './StatusBar.module.css';
 
 type Props = { view: PlayerView; thinking: boolean; onDraw(): void; onSwap(): void };
-
-const FROST_CARDS = 3;
 
 function lineOf({ result, step, hand }: PlayerView, thinking: boolean): string {
   if (result) return 'The game is over';

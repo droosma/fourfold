@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { GUESTS, TREES, measureBalance, playGame, scoreForest } from './index';
 import type { BotLevel, PlacedTree } from './index';
 
-const SEEDS = ['balance-0', 'balance-1', 'balance-2', 'balance-3', 'balance-34'];
+const FIXED_SEEDS = ['balance-0', 'balance-1', 'balance-2', 'balance-3'];
+const SEARCH_LIMIT = 1000;
 const LEVELS: [BotLevel, BotLevel] = ['easy', 'easy'];
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -44,6 +45,14 @@ function playedGame(seed: string) {
   };
 }
 
+function drawnSeed() {
+  for (let game = FIXED_SEEDS.length; game < SEARCH_LIMIT; game++) {
+    const seed = `balance-${game}`;
+    if (playedGame(seed).draw) return seed;
+  }
+  throw new Error(`No drawn game in ${SEARCH_LIMIT} seeds`);
+}
+
 describe('measureBalance', () => {
   it('reports the end of the games that it plays', () => {
     const { state } = playGame('one', ['normal', 'normal']);
@@ -63,12 +72,13 @@ describe('measureBalance', () => {
   });
 
   it('reports the means, the shares and the percentiles of several games', () => {
-    const games = SEEDS.map(playedGame);
+    const seeds = [...FIXED_SEEDS, drawnSeed()];
+    const games = seeds.map(playedGame);
     const forests = games.flatMap((game) => game.forests);
     const winning = forests.filter((forest) => forest.won);
     const scores = forests.map((forest) => forest.score).sort((a, b) => a - b);
     const perGame = (key: 'turns' | 'trees' | 'guests') =>
-      [0, 1].map((seat) => sum(games.map((game) => game.forests[seat]![key])) / SEEDS.length);
+      [0, 1].map((seat) => sum(games.map((game) => game.forests[seat]![key])) / seeds.length);
     const species = [...Object.keys(TREES), ...Object.keys(GUESTS)].map((name) => {
       const points = forests
         .flatMap((forest) => forest.species)
@@ -79,24 +89,23 @@ describe('measureBalance', () => {
       );
       return {
         species: name,
-        played: points.length / SEEDS.length,
+        played: points.length / seeds.length,
         meanPoints: points.length === 0 ? 0 : sum(points) / points.length,
         inWinner: winningWith.length / winning.length,
       };
     });
     const draws = games.filter((game) => game.draw).length;
     const starterWins = games.filter((game) => game.starterWon).length;
-    expect(draws).toBeGreaterThan(0);
     expect(starterWins).toBeGreaterThan(0);
 
-    expect(measureBalance(SEEDS, LEVELS)).toEqual({
-      games: SEEDS.length,
+    expect(measureBalance(seeds, LEVELS)).toEqual({
+      games: seeds.length,
       turns: perGame('turns'),
       trees: perGame('trees'),
       guests: perGame('guests'),
       scores: { p10: scores[0], p50: scores[4], p90: scores[8] },
-      starterWins: starterWins / SEEDS.length,
-      draws: draws / SEEDS.length,
+      starterWins: starterWins / seeds.length,
+      draws: draws / seeds.length,
       species,
     });
   });

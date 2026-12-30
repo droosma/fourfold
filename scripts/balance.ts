@@ -4,18 +4,28 @@ import type { BotLevel } from '../packages/engine/src/index';
 
 const LEVELS: readonly BotLevel[] = ['easy', 'normal', 'hard'];
 
-const { values } = parseArgs({
-  options: {
-    games: { type: 'string', default: '500' },
-    level: { type: 'string', default: 'normal' },
-  },
-});
-const games = Number(values.games);
-const level = LEVELS.find((known) => known === values.level);
-if (!Number.isInteger(games) || games < 1 || !level) {
+function fail(): never {
   console.error(`Usage: npm run balance -- [--games <n>] [--level ${LEVELS.join('|')}]`);
   process.exit(1);
 }
+
+function options() {
+  try {
+    return parseArgs({
+      options: {
+        games: { type: 'string', default: '500' },
+        level: { type: 'string', default: 'normal' },
+      },
+    }).values;
+  } catch {
+    return fail();
+  }
+}
+
+const values = options();
+const games = Number(values.games);
+const level = LEVELS.find((known) => known === values.level);
+if (!Number.isInteger(games) || games < 1 || !level) fail();
 
 const seeds = Array.from({ length: games }, (_, game) => `balance-${game}`);
 const balance = measureBalance(seeds, [level, level]);

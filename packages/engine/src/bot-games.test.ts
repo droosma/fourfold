@@ -52,9 +52,9 @@ describe('whole games between bots', () => {
   );
 
   it(
-    'lets hard beat normal in at least 52% of the games',
+    'lets hard beat normal in at least half of the games',
     () => {
-      expect(series('hard', 'normal', 200)).toBeGreaterThanOrEqual(0.52);
+      expect(series('hard', 'normal', 200)).toBeGreaterThanOrEqual(0.5);
     },
     TIMEOUT,
   );

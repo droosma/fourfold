@@ -108,6 +108,7 @@ an error when the bot chooses an illegal action or a game has no end after 1000 
 | `SIDES` | `above`, `below`, `left`, `right` |
 | `HAND_LIMIT` | the largest number of cards in a hand: 10 |
 | `FLOOR_LIMIT` | the number of cards that empties the forest floor: 10 |
+| `FROST_CARDS` | the number of frost cards. The last one ends the game: 3 |
 
 ## State
 
@@ -156,7 +157,8 @@ parts that the player does not want: `effect`, `lasting` (the card from a morel)
 `bonus`.
 
 One turn is one `play`, or two `draw` actions. The turn ends after one draw when the
-hand is then full. `swapHand` comes before the turn.
+hand is then full. `swapHand` is only possible as the first action of
+the first turn of a player, and it does not use the turn.
 
 The engine checks the rules, not the shape of the input. A server must check that an
 action from a client has one of the shapes above before it calls `applyAction`.
