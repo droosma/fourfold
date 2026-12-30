@@ -1,4 +1,4 @@
-import { FLOOR_LIMIT, FROST_CARDS, HAND_LIMIT } from '@fourfold/engine';
+import { canDraw, FLOOR_LIMIT, FROST_CARDS, HAND_LIMIT } from '@fourfold/engine';
 import type { PlayerView } from '@fourfold/engine';
 import { useEffect, useRef } from 'react';
 import { cardCount } from '../cards/texts';
@@ -31,9 +31,8 @@ function Flake({ hit }: { hit: boolean }) {
 }
 
 export function StatusBar({ view, thinking, focusDraw, onDraw, onSwap, onResult }: Props) {
-  const { result, step, hand, floor, frost, pileCount, canSwap } = view;
+  const { result, step, floor, frost, pileCount, canSwap } = view;
   const mine = !result && !thinking;
-  const canDraw = mine && hand.length < HAND_LIMIT;
   const line = useRef<HTMLParagraphElement>(null);
   const draw = useRef<HTMLButtonElement>(null);
 
@@ -77,7 +76,7 @@ export function StatusBar({ view, thinking, focusDraw, onDraw, onSwap, onResult 
         type="button"
         className={styles.draw}
         aria-label={`Draw, ${cardCount(pileCount)} left in the pile`}
-        disabled={!canDraw}
+        disabled={!canDraw(view)}
         onClick={onDraw}
       >
         Draw <span>{pileCount}</span>
