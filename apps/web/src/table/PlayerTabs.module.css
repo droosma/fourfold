@@ -1,0 +1,47 @@
+.tabs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 4px;
+  padding: 4px 4px 0 8px;
+  background: var(--deep);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px 12px 0 0;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  line-height: 1.1;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tab[aria-pressed='true'] {
+  background: var(--table);
+  color: #fff;
+}
+
+.tab small {
+  display: block;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.tab b {
+  margin-left: auto;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home {
+  composes: button from '../ui/Button.module.css';
+  padding: 0;
+  font-size: 22px;
+}

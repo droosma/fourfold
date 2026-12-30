@@ -1,0 +1,32 @@
+.screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.title {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.message {
+  margin: 0;
+  color: var(--pale);
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.message:not(:empty) {
+  padding: 4px 8px;
+}
+
+.middle {
+  padding: 0 8px;
+}
