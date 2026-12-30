@@ -12,8 +12,9 @@
   "scripts": {
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "tsc -p scripts/tsconfig.json && npm run typecheck --workspaces --if-present",
     "test": "vitest run",
+    "balance": "tsx scripts/balance.ts",
     "build": "npm run build --workspaces --if-present"
   },
   "devDependencies": {
@@ -21,6 +22,7 @@
     "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
+    "tsx": "^4.23.18",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"
