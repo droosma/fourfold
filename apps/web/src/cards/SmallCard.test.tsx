@@ -25,8 +25,8 @@ describe('SmallCard', () => {
   });
 
   it.each([
-    ['guests-raven-morel', 'Raven above or morel below, prices 2 and 2'],
-    ['guests-elk-bison', 'Elk on the left or bison on the right, prices 3 and 2'],
+    ['guests-raven-morel', 'Raven above or morel below, prices 2, 2'],
+    ['guests-elk-bison', 'Elk on the left or bison on the right, prices 3, 2'],
     ['tree-pine-1', 'Scots pine, price 1'],
   ])('names the card %s', (id, name) => {
     show(id);
@@ -51,6 +51,14 @@ describe('SmallCard', () => {
     expect(applied).toEqual([layout]);
   });
 
+  it.each([
+    ['match', 'Scots pine, price 1, match'],
+    ['new', 'Scots pine, price 1, new'],
+  ] as const)('has the visible word of the state %s in its name', (state, name) => {
+    show('tree-pine-1', state);
+    expect(screen.getByRole('button', { name })).toBeDefined();
+  });
+
   it('reports a press', () => {
     const { button, onPress } = show('tree-yew-1');
     fireEvent.click(button);
@@ -61,8 +69,8 @@ describe('SmallCard', () => {
     ['plain', '', false, 'false', 'color yew'],
     ['selected', '', true, 'true', 'color yew, selected'],
     ['paying', '✓', false, 'true', 'color yew, used to pay'],
-    ['match', 'Match', false, 'false', 'color yew, match'],
-    ['new', 'New', false, 'false', 'color yew, new'],
+    ['match', ' Match', false, 'false', 'color yew'],
+    ['new', ' New', false, 'false', 'color yew'],
   ] as const)('marks the state %s besides color', (state, mark, framed, pressed, description) => {
     const { button, container } = show('tree-yew-1', state);
     expect(button.textContent).toBe(`2${mark}`);

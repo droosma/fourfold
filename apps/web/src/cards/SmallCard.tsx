@@ -1,5 +1,6 @@
 import { colorsOf, GUESTS, TREES } from '@fourfold/engine';
 import type { Card } from '@fourfold/engine';
+import { Fragment } from 'react';
 import { guestArt, treeArt } from '../art';
 import { PriceTag } from './PriceTag';
 import styles from './SmallCard.module.css';
@@ -32,12 +33,15 @@ function Faces({ card }: { card: Card }) {
           color: half.color,
         }));
   return faces.map((face, i) => (
-    <span key={i} className={styles.face}>
-      <img src={face.art} alt="" />
-      <span className={styles.price}>
-        <PriceTag price={face.price} color={face.color} />
+    <Fragment key={i}>
+      {i > 0 && ' '}
+      <span className={styles.face}>
+        <img src={face.art} alt="" />
+        <span className={styles.price}>
+          <PriceTag price={face.price} color={face.color} />
+        </span>
       </span>
-    </span>
+    </Fragment>
   ));
 }
 
@@ -48,14 +52,16 @@ function layoutOf(card: Card) {
 
 export function SmallCard({ card, state, autoFocus, onPress }: Props) {
   const pressed = state === 'selected' || state === 'paying';
+  const shown = state === 'match' || state === 'new';
+  const word = STATE_WORDS[state];
   return (
     <button
       type="button"
       className={[styles.card, layoutOf(card), state !== 'plain' && styles[state]]
         .filter(Boolean)
         .join(' ')}
-      aria-label={cardLabel(card)}
-      aria-description={[colorWords(card), STATE_WORDS[state]].filter(Boolean).join(', ')}
+      aria-label={shown ? `${cardLabel(card)}, ${word}` : cardLabel(card)}
+      aria-description={[colorWords(card), !shown && word].filter(Boolean).join(', ')}
       aria-pressed={pressed}
       autoFocus={autoFocus}
       onClick={onPress}
@@ -63,8 +69,8 @@ export function SmallCard({ card, state, autoFocus, onPress }: Props) {
       <Faces card={card} />
       {state === 'selected' && <span className={styles.frame} data-sign="frame" />}
       {state === 'paying' && <span className={styles.check}>✓</span>}
-      {state === 'match' && <span className={styles.label}>Match</span>}
-      {state === 'new' && <span className={styles.label}>New</span>}
+      {shown && ' '}
+      {shown && <span className={styles.label}>{state === 'match' ? 'Match' : 'New'}</span>}
     </button>
   );
 }

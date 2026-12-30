@@ -11,6 +11,7 @@ import type { Action, ActionError, GameEvent, PlayerIndex, PlayerView } from '@f
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadLevel } from '../botLevel';
 import type { BotLevel } from '../botLevel';
+import { newSeed } from './newSeed';
 import { clearGame, loadGame, saveGame } from './savedGame';
 import type { SavedGame } from './savedGame';
 
@@ -36,7 +37,7 @@ function startedGame(level: BotLevel, seed: string): SavedGame {
 
 function open(start: Start): Session {
   if (start === 'saved') {
-    const game = loadGame() ?? startedGame(loadLevel(), String(Date.now()));
+    const game = loadGame() ?? startedGame(loadLevel(), newSeed());
     return { game, recent: [] };
   }
   return { game: startedGame(start.level, start.seed), recent: [] };

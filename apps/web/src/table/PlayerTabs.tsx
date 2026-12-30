@@ -20,15 +20,15 @@ export function PlayerTabs({ players, chosen, onChoose, onHome }: Props) {
           type="button"
           className={styles.tab}
           aria-pressed={index === chosen}
-          aria-label={`${name}, ${counted(trees, 'tree')}, ${counted(cards, 'card')} in hand, ${counted(points, 'point')}`}
+          aria-label={`${name}, ${counted(trees, 'tree')}, ${counted(cards, 'card')}, ${counted(points, 'point')}`}
           onClick={() => onChoose(index)}
         >
           <span>
-            {name}
+            {name}{' '}
             <small>
               {counted(trees, 'tree')}, {counted(cards, 'card')}
             </small>
-          </span>
+          </span>{' '}
           <b>{points}</b>
         </button>
       ))}

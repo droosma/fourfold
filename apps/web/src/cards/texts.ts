@@ -75,6 +75,6 @@ export function cardLabel(card: Card): string {
   return (
     `${GUEST_TEXT[first.kind].name} ${SIDE_TEXT[first.side]} or ` +
     `${lowerFirst(GUEST_TEXT[second.kind].name)} ${SIDE_TEXT[second.side]}, ` +
-    `prices ${GUESTS[first.kind].price} and ${GUESTS[second.kind].price}`
+    `prices ${GUESTS[first.kind].price}, ${GUESTS[second.kind].price}`
   );
 }

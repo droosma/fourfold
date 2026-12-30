@@ -24,6 +24,13 @@ npm run build
 
 CI runs the same commands.
 
+## Browser test
+
+`npm run e2e` starts the dev server and plays a full game in Chromium on a
+screen of 360 x 640 px. Install the browser one time with
+`npx playwright install chromium`. In development only, `?seed=<text>` in the
+address gives the same game each time.
+
 ## Balance report
 
 `npm run balance` lets the bot play whole games against itself and shows the
