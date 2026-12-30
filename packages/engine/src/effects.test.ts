@@ -112,7 +112,7 @@ describe('applyEffects', () => {
     expect(gainsOf(result)).toEqual([['lasting', 1]]);
   });
 
-  it('gives the effect, the lasting effect and the bonus in this order', () => {
+  it('gives the lasting effect before the bonus', () => {
     const paid = matching(colorOf('bison')).slice(0, 2);
     const bison = applyEffects(start(morels('first')), 0, asGuest('bison'), paid, []);
     expect(gainsOf(bison)).toEqual([

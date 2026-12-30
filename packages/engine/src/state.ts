@@ -25,6 +25,8 @@ export function withPlayer(state: GameState, player: PlayerIndex, next: PlayerSt
   return { ...state, players: player === 0 ? [next, second] : [first, next] };
 }
 
+export const HAND_LIMIT = 10;
+
 const STARTER_HAND = 6;
 const OTHER_HAND = 7;
 

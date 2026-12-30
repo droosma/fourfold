@@ -4,7 +4,7 @@ import { play } from './play';
 import type { PlayAction, PlayError, PlayEvent } from './play';
 import { err, ok } from './result';
 import type { Result } from './result';
-import { withPlayer } from './state';
+import { HAND_LIMIT, withPlayer } from './state';
 import type { GameResult, GameState, PlayerIndex } from './state';
 
 export type DrawAction =
@@ -21,8 +21,6 @@ export type GameEvent =
   | { type: 'gameEnded'; result: GameResult };
 
 type Outcome = { state: GameState; events: GameEvent[] };
-
-const HAND_LIMIT = 10;
 
 function endTurn(state: GameState, anotherTurn = false): Outcome {
   const player = state.current;
