@@ -6,7 +6,7 @@ made for a phone. It uses React and Vite, and gets all rules and the bot from
 
 ## Run it
 
-Install first: see [README.md](../README.md#install-and-check).
+Install first: see [README.md](../README.md#play).
 
 ```sh
 npm run dev -w apps/web               # this computer only

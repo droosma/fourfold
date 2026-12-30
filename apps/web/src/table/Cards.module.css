@@ -51,9 +51,3 @@
 .take {
   composes: go from '../ui/Button.module.css';
 }
-
-.take:disabled {
-  background: var(--line);
-  color: var(--soft);
-  cursor: default;
-}

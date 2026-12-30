@@ -1,6 +1,6 @@
 import { HAND_LIMIT, openTrees } from '@fourfold/engine';
 import type { Card, CardId } from '@fourfold/engine';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ForestGrid } from '../forest/ForestGrid';
 import { TreeSheet } from '../forest/TreeSheet';
 import type { BotGame } from '../game/useBotGame';
@@ -39,6 +39,10 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
   const target = targetOf();
 
   if (peeked !== null && !card) closeFloorCard('draw');
+
+  useEffect(() => {
+    if (!card && !drafted) setReturnTo(null);
+  }, [card, drafted]);
 
   function closeFloorCard(focus: CardId | 'draw' | null) {
     setPeeked(null);

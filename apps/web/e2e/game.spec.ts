@@ -20,7 +20,7 @@ const panelOf = (page: Page) => page.getByRole('region', { name: /^Play / });
 const result = (page: Page) =>
   page.getByRole('dialog', { name: /^(You win|The bot wins|A draw)$/ });
 const drawPile = (page: Page) =>
-  page.getByRole('button', { name: /^Draw \d+, cards left in the pile$/ });
+  page.getByRole('button', { name: /^Draw, \d+ cards left in the pile$/ });
 const myTurn = (page: Page) =>
   page.getByText(/^(Draw 2 cards or play 1|Hand is full: play a card)/);
 const secondDraw = (page: Page) => page.getByText(/^Draw 1 more card/);

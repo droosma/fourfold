@@ -1,6 +1,6 @@
-import { createDeck } from '@fourfold/engine';
+import { createDeck, FROST_CARDS } from '@fourfold/engine';
 import type { CardId, GameEvent, PlayerIndex } from '@fourfold/engine';
-import { GUEST_TEXT, SIDE_TEXT, TREE_TEXT } from '../cards/texts';
+import { cardCount, GUEST_TEXT, SIDE_TEXT, TREE_TEXT } from '../cards/texts';
 
 const CARDS = new Map(createDeck().cards.map((card) => [card.id, card]));
 
@@ -21,8 +21,6 @@ function takenName(cardId: CardId): string {
   return card.halves.map((half) => GUEST_TEXT[half.kind].name).join(' / ');
 }
 
-const cardCount = (count: number) => (count === 1 ? '1 card' : `${count} cards`);
-
 function sentenceOf(event: GameEvent): string | null {
   switch (event.type) {
     case 'handSwapped':
@@ -36,7 +34,7 @@ function sentenceOf(event: GameEvent): string | null {
     case 'anotherTurn':
       return 'The bot gets another turn';
     case 'frost':
-      return `Frost card ${event.count} of 3`;
+      return `Frost card ${event.count} of ${FROST_CARDS}`;
     case 'floorCleared':
       return 'The forest floor was swept clean';
     default:

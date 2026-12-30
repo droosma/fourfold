@@ -1,4 +1,4 @@
-import { GUESTS, isMatch, openTrees, priceOf, TREES } from '@fourfold/engine';
+import { canAfford, GUESTS, isMatch, openTrees, priceOf, TREES } from '@fourfold/engine';
 import type { Action, Card, CardId, PlayerView, PlayAction, Side } from '@fourfold/engine';
 import { useState } from 'react';
 
@@ -33,10 +33,9 @@ function missingFrom(view: PlayerView, card: Card, draft: PlayDraft): Missing | 
   if (draft.choice === null) return 'half';
   const side = sideOf(card, draft.choice);
   if (side && openTrees(view, side).length === 0) return 'no-free-side';
-  const price = priceFor(card, draft.choice);
-  if (price > view.hand.length - 1) return 'too-few-cards';
+  if (!canAfford(view, card, asOf(draft.choice, ''))) return 'too-few-cards';
   if (side && draft.treeId === null) return 'tree';
-  return draft.pay.length < price ? 'payment' : null;
+  return draft.pay.length < priceFor(card, draft.choice) ? 'payment' : null;
 }
 
 export function usePlay(view: PlayerView) {

@@ -75,7 +75,7 @@ export function StatusBar({ view, thinking, focusDraw, onDraw, onSwap, onResult 
         ref={draw}
         type="button"
         className={styles.draw}
-        aria-label={`Draw ${pileCount}, cards left in the pile`}
+        aria-label={`Draw, ${pileCount} cards left in the pile`}
         disabled={!canDraw}
         onClick={onDraw}
       >
