@@ -81,7 +81,7 @@ function worthOf(card: Card, { forest, other }: Table): number {
   );
 }
 
-function extrasOf(face: Face, view: PlayerView, paid: readonly Card[]): number {
+function extrasOf(face: Face, view: PlayerView, paid: readonly Card[], cardValue: number): number {
   const rules = speciesOf(face.card, face.as);
   if (!rules) return 0;
   const matched = isMatch(face.card, face.as, paid);
@@ -93,7 +93,7 @@ function extrasOf(face: Face, view: PlayerView, paid: readonly Card[]): number {
   const { card, as } = face;
   const isMorel =
     as.type === 'guest' && card.type === 'guests' && card.halves[as.half].kind === 'morel';
-  return gained * CARD_VALUE + turn + (isMorel && view.frost === 0 ? MOREL_VALUE : 0);
+  return gained * cardValue + turn + (isMorel && view.frost === 0 ? MOREL_VALUE : 0);
 }
 
 function paymentFor(
@@ -148,7 +148,7 @@ function candidatesFor(view: PlayerView, level: BotLevel, rng: Rng): Candidate[]
         view.score.total -
         (scoreOf(other, after) - otherScore) -
         paid.length * cardValue +
-        extrasOf(face, view, paid) +
+        extrasOf(face, view, paid, cardValue) +
         (after.length > view.forest.length ? newTreeValue(view.forest) : 0) -
         gift * GIFT_WEIGHT;
       return [{ ...face, after, paid, value }];

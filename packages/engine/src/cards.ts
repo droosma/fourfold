@@ -8,6 +8,7 @@ export type GuestCard = { id: CardId; type: 'guests'; halves: readonly [GuestHal
 export type FrostCard = { id: CardId; type: 'frost' };
 export type Card = TreeCard | GuestCard;
 
+export const FROST_CARDS = 3;
 const COLORS = Object.keys(TREES) as Color[];
 const guestsOnSide = (side: Side) =>
   (Object.keys(GUESTS) as GuestKind[]).filter((kind) => GUESTS[kind].sides.includes(side));
@@ -16,7 +17,6 @@ const BELOW = guestsOnSide('below');
 const BESIDE = guestsOnSide('left');
 const TREES_PER_KIND = 5;
 const PARTNERS_PER_SIDE_GUEST = 4;
-const FROST_CARDS = 3;
 
 type Pair = readonly [readonly [GuestKind, Side], readonly [GuestKind, Side]];
 

@@ -13,7 +13,7 @@ export type {
   TreeKind,
   TreeSpecies,
 } from './species';
-export { colorsOf, createDeck } from './cards';
+export { colorsOf, createDeck, FROST_CARDS } from './cards';
 export type { Card, CardId, FrostCard, GuestCard, GuestHalf, TreeCard } from './cards';
 export { countGroup, countGuest, isFull, SIDES } from './forest';
 export type { Forest, PlacedGuest, PlacedTree } from './forest';
