@@ -6,7 +6,7 @@ import { takeTop } from './pile';
 import type { PlayAction } from './play';
 import { GUESTS, TREES } from './species';
 import type { TreeSpecies } from './species';
-import { withPlayer } from './state';
+import { HAND_LIMIT, withPlayer } from './state';
 import type { GameState, PlayerIndex } from './state';
 
 export type PlayedCard = { card: Card; as: PlayAction['as'] };
@@ -17,7 +17,6 @@ export type EffectEvent =
 
 type Played = TreeSpecies & { lasting: boolean };
 
-const HAND_LIMIT = 10;
 const LASTING_PRICE = 2;
 
 function faceOf({ card, as }: PlayedCard): Played | null {
