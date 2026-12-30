@@ -1,13 +1,16 @@
-import { HAND_LIMIT } from '@fourfold/engine';
-import type { CardId } from '@fourfold/engine';
+import { HAND_LIMIT, openTrees } from '@fourfold/engine';
+import type { Card, CardId } from '@fourfold/engine';
 import { useState } from 'react';
 import { ForestGrid } from '../forest/ForestGrid';
 import type { BotGame } from '../game/useBotGame';
+import type { SmallCardState } from '../cards/SmallCard';
 import { botMessage } from '../table/botMessage';
 import { Floor, FloorCard } from '../table/Floor';
 import { Hand } from '../table/Hand';
 import { PlayerTabs } from '../table/PlayerTabs';
+import { PlayPanel } from '../table/PlayPanel';
 import { StatusBar } from '../table/StatusBar';
+import { usePlay } from '../table/usePlay';
 import styles from './TableScreen.module.css';
 
 type TableProps = { game: BotGame; onHome(): void };
@@ -16,6 +19,8 @@ export function TableScreen({ game, onHome }: TableProps) {
   const { view, thinking, recent, act } = game;
   const [tab, setTab] = useState(0);
   const [peeked, setPeeked] = useState<CardId | null>(null);
+  const play = usePlay(view);
+  const { draft } = play;
   const bot = view.others[0]!;
   const forests = [
     { name: 'You', forest: view.forest, score: view.score, cards: view.hand.length },
@@ -24,6 +29,28 @@ export function TableScreen({ game, onHome }: TableProps) {
   const shown = forests[tab]!;
   const card = view.floor.find((open) => open.id === peeked);
   const canTake = !view.result && !thinking && view.hand.length < HAND_LIMIT;
+  const drafted = view.hand.find((held) => held.id === draft?.cardId);
+  const target = targetOf();
+
+  function targetOf() {
+    if (tab !== 0 || drafted?.type !== 'guests' || typeof draft?.choice !== 'number') {
+      return undefined;
+    }
+    const { kind, side } = drafted.halves[draft.choice];
+    return { side, kind, open: openTrees(view, side), chosen: draft.treeId };
+  }
+
+  function stateOf(held: Card): SmallCardState {
+    if (held.id === draft?.cardId) return 'selected';
+    if (draft?.pay.includes(held.id)) return 'paying';
+    return play.matches(held) ? 'match' : 'plain';
+  }
+
+  function pressHand(id: CardId) {
+    setPeeked(null);
+    setTab(0);
+    play.pressHand(id);
+  }
 
   return (
     <div className={styles.screen}>
@@ -43,13 +70,29 @@ export function TableScreen({ game, onHome }: TableProps) {
         forest={shown.forest}
         score={shown.score}
         empty={tab === 0 ? undefined : 'The bot has no trees yet.'}
-        onPress={() => {}}
+        target={target}
+        onPress={play.pressTree}
       />
       <p className={styles.message} role="status">
         {botMessage(recent, bot.seat)}
       </p>
       <div className={styles.middle}>
-        {card ? (
+        {drafted ? (
+          <PlayPanel
+            card={drafted}
+            play={{
+              ...play,
+              choose: (choice) => {
+                setTab(0);
+                play.choose(choice);
+              },
+            }}
+            onPlay={(action) => {
+              act(action);
+              play.cancel();
+            }}
+          />
+        ) : card ? (
           <FloorCard
             card={card}
             canTake={canTake}
@@ -71,7 +114,7 @@ export function TableScreen({ game, onHome }: TableProps) {
           </>
         )}
       </div>
-      <Hand cards={view.hand} />
+      <Hand cards={view.hand} stateOf={stateOf} onPress={pressHand} />
     </div>
   );
 }
