@@ -48,6 +48,21 @@ describe('botMessage', () => {
       ],
       'Frost card 2 of 3.',
     ],
+    [
+      'the cards of an effect and a bonus of the player in one sentence, and another turn',
+      [
+        { type: 'gained', player: 0, reason: 'effect', cards: [alder] },
+        { type: 'frost', count: 1 },
+        { type: 'gained', player: 0, reason: 'bonus', cards: [morel] },
+        { type: 'anotherTurn', player: 0 },
+      ],
+      'You got 2 cards. Frost card 1 of 3. You get another turn.',
+    ],
+    [
+      'the card of an effect of the player before the turn of the bot',
+      [{ type: 'gained', player: 0, reason: 'effect', cards: [alder] }, pileDraw],
+      'You got 1 card. The bot drew 1 card from the pile.',
+    ],
   ])('tells of %s', (_, events, message) => {
     expect(botMessage(events, 1).toLowerCase()).toBe(message.toLowerCase());
   });

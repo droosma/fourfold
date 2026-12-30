@@ -346,6 +346,78 @@ describe('TableScreen', () => {
     });
   });
 
+  describe('marking what changed', () => {
+    const tree = (cardId: string, kind: 'alder' | 'yew' | 'bare') => ({ cardId, kind, guests: {} });
+    const mine = [tree('a', 'alder'), tree('bare-0-1', 'bare')];
+    const theirs = [tree('y', 'yew'), tree('bare-1-1', 'bare')];
+    const forests: Changes = { player: { forest: mine }, bot: { forest: theirs } };
+    const played = (
+      player: 0 | 1,
+      as: Extract<GameEvent, { type: 'played' }>['as'],
+    ): GameEvent => ({ type: 'played', player, cardId: null, as, paid: [] });
+    const changed = () =>
+      within(screen.getByRole('region', { name: 'Forest' }))
+        .queryAllByRole('button')
+        .filter((tile) => tile.getAttribute('aria-description') === 'changed last')
+        .map((tile) => tile.ariaLabel!.split(',')[0]);
+    const marked = () =>
+      within(handRegion())
+        .queryAllByRole('button', { name: /, new$/ })
+        .map((b) => b.ariaLabel);
+    const newLabel = (card: (typeof deck)[number]) => `${cardLabel(card)}, new`;
+
+    it.each<[string, GameEvent[], string[], string[]]>([
+      ['a guest of the bot', [played(1, { type: 'guest', half: 0, treeId: 'y' })], [], ['Yew']],
+      ['a bare tree of the bot', [played(1, { type: 'bare' })], [], ['Bare tree']],
+      [
+        'a guest of the player',
+        [played(0, { type: 'guest', half: 0, treeId: 'a' })],
+        ['Alder'],
+        [],
+      ],
+      ['a bare tree of the player', [played(0, { type: 'bare' })], ['Bare tree'], []],
+      [
+        'the last play only',
+        [played(0, { type: 'bare' }), played(1, { type: 'guest', half: 0, treeId: 'y' })],
+        [],
+        ['Yew'],
+      ],
+    ])('marks the tree of %s', (_, recent, own, bots) => {
+      show(forests, { recent });
+      expect(changed()).toEqual(own);
+      press(/^Bot/);
+      expect(changed()).toEqual(bots);
+    });
+
+    it('marks drawn and gained cards until the next action', () => {
+      const recent: GameEvent[] = [
+        { type: 'drew', player: 0, source: 'pile', card: hand[1]! },
+        { type: 'gained', player: 0, reason: 'bonus', cards: [hand[3]!] },
+        { type: 'drew', player: 1, source: 'floor', card: hand[4]! },
+      ];
+      const { update } = show({}, { recent });
+      expect(marked()).toEqual([newLabel(hand[1]!), newLabel(hand[3]!)]);
+      update({}, { recent: [{ type: 'drew', player: 0, source: 'pile', card: hand[5]! }] });
+      expect(marked()).toEqual([newLabel(hand[5]!)]);
+    });
+
+    it('takes the label away while the player plays a card', () => {
+      const yew = cardById('tree-yew-1');
+      const one = cardById('tree-yew-2');
+      const other = cardById('tree-pine-1');
+      const recent: GameEvent[] = [
+        { type: 'gained', player: 0, reason: 'effect', cards: [yew, one, other] },
+      ];
+      show({ player: { hand: [yew, one, other] } }, { recent });
+      expect(marked()).toHaveLength(3);
+      fireEvent.click(within(handRegion()).getAllByRole('button')[0]!);
+      expect(marked()).toEqual([]);
+      expect(within(handRegion()).getAllByText('Match')).toHaveLength(1);
+      press('Cancel');
+      expect(marked()).toHaveLength(3);
+    });
+  });
+
   describe('looking at a tree', () => {
     const forest: PlayerState['forest'] = [
       {
