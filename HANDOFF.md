@@ -1,14 +1,17 @@
 # Handoff
 
-State on 2026-12-29: the design of the table and the rules are approved. The owner
+State on 2026-12-30: the design of the table and the rules are approved. The owner
 said to start building and is away: the Chief of Staff decides and merges. The plan
 is `.factory/plans/first-version.toml`, and its work items are on GitHub.
 
+The first version is built: the engine ([docs/engine.md](docs/engine.md)) and the web
+app with a game against the bot ([docs/web.md](docs/web.md)). Nothing is deployed.
+
 ## Next steps
 
-1. The factory builds the first version: the engine, then the web app with a game
-   against the bot. Nothing is deployed.
-2. The owner plays it. Then the numbers of the cards are changed where needed.
+1. Audit the web app (work item #31).
+2. The owner plays it ([README.md](README.md#play)). Then the numbers of the cards
+   are changed where needed.
 3. Agree on the name with the owner.
 4. Online play, with the parts copied from Milestones ([DESIGN.md](DESIGN.md),
    section 5). The owner has to create the accounts and settings for it.

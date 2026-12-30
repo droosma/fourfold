@@ -1,0 +1,98 @@
+# The web app
+
+`apps/web` (`@fourfold/web`) is the game in the browser: one player against the bot,
+made for a phone. It uses React and Vite, and gets all rules and the bot from
+[the engine](engine.md). It has no server and needs no account.
+
+## Run it
+
+Install first: see [README.md](../README.md#install-and-check).
+
+```sh
+npm run dev -w apps/web               # this computer only
+npm run dev -w apps/web -- --host     # also other devices in your network
+```
+
+`npm run build` writes the static files to `apps/web/dist`. `npm run preview -w
+apps/web` serves them. Nothing is deployed.
+
+## The screens
+
+The part of the address after `#` selects the screen.
+
+| Screen | Address | Content |
+| --- | --- | --- |
+| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Start a game**, **Continue** when there is a saved game, and **How to play** |
+| Game | `#/game` | the table |
+| How to play | `#/rules` | the rules in short, and each tree and guest |
+
+**Start a game** replaces the saved game. When you open `#/game` without a saved
+game, a new game starts.
+
+### The table
+
+From top to bottom:
+
+- One tab for you and one for the bot, with trees, cards and points. A tab shows
+  the forest of that player. The house button goes home.
+- The forest: a grid of trees with a small picture for each guest.
+- A line that tells what the bot did.
+- Your turn, the frost cards, the **Draw** button and the forest floor. A first
+  hand without a tree also gets **Swap this hand**.
+- Your hand.
+
+These parts open on top of the table or in its middle:
+
+- **Play panel**: tap a card in your hand. Pick a half, tap a tree for a guest, tap
+  the cards that pay, then **Play**. **Face down** plays the card as a bare tree.
+- **Floor card**: tap a card on the forest floor to read it and to take it.
+- **Tree sheet**: tap a tree in the forest to read its texts and points. The arrows
+  go to the other trees.
+- **Result**: shows at the end of a game, with the points of both players, **Play
+  again** at the same level, **Look at the forests** and **Home**.
+
+## The parts
+
+All folders are in `apps/web/src`.
+
+| Path | Content |
+| --- | --- |
+| `main.tsx`, `App.tsx` | the start and the choice of the screen |
+| `screens/` | the home, table, result and rules screens |
+| `table/` | the parts of the table, and `usePlay`, which holds the card that you are about to play |
+| `forest/` | the grid of trees and the tree sheet |
+| `cards/` | the cards and the texts of the species |
+| `game/` | the game against the bot (`useBotGame`), the saved game and the seed |
+| `botLevel.ts` | the level of the bot |
+| `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
+| `art/` | the pictures |
+
+## Where a game is saved
+
+The game is in the local storage of the browser:
+
+| Key | Content |
+| --- | --- |
+| `fourfold.game` | the level of the bot and the full state of one game |
+| `fourfold.level` | the level that you chose last |
+
+The app saves after each action, so you can close the page and continue later. A
+finished game stays saved until you start a new one.
+
+The storage belongs to one browser and one address. A phone and a computer do not
+share a game. `localhost` and the network address of the same computer do not
+share one either.
+
+The app ignores a saved game that it cannot read, or that has another version
+(`version` in `game/savedGame.ts`). When the browser refuses the storage, you can
+play, but the game is not saved.
+
+## Tests
+
+- `npm test` runs the unit and screen tests, `apps/web/src/**/*.test.{ts,tsx}`, in
+  jsdom.
+- `npm run e2e` runs `apps/web/e2e` in Chromium: a full game on a small screen, and
+  a check for accessibility. See [README.md](../README.md#browser-test) to install
+  the browser.
+
+CI runs both.

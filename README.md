@@ -4,15 +4,39 @@ A card game for phone and computer in which you build your own landscape: large
 cards in a row, with smaller cards tucked in on their four sides. "Fourfold" is
 a working name.
 
-**Status: first version in progress.** The rules engine and the bot work. You
-cannot play in the web app yet. Read [DESIGN.md](DESIGN.md) for what is decided,
-[HANDOFF.md](HANDOFF.md) for where the work stands,
-[docs/rules.md](docs/rules.md) for the rules and
-[docs/engine.md](docs/engine.md) for how to use the engine.
+**Status: first version.** You can play one game against the bot in the web app.
+Nothing is deployed, and there is no online play. Read [DESIGN.md](DESIGN.md) for
+what is decided, [HANDOFF.md](HANDOFF.md) for where the work stands,
+[docs/rules.md](docs/rules.md) for the rules,
+[docs/engine.md](docs/engine.md) for how to use the engine and
+[docs/web.md](docs/web.md) for the web app.
 
-## Install and check
+## Play
 
 You need Node.js 24 (24.15 or later), or 26 or later.
+
+```sh
+npm ci
+npm run dev -w apps/web
+```
+
+Open the `Local` address that the command shows (normally
+`http://localhost:5173`), choose the level of the bot and tap **Start a game**.
+
+### On a phone in the same network
+
+```sh
+npm run dev -w apps/web -- --host
+```
+
+On the phone, open a `Network` address that the command shows. When more than one
+shows, take the address of the network that the phone is in. When the page does
+not open, check that the firewall of the computer lets the phone reach the port.
+With WSL2, the Windows firewall and the network mode of WSL also apply.
+
+The server is for your own network only. Press Ctrl+C to stop it.
+
+## Install and check
 
 ```sh
 npm ci
