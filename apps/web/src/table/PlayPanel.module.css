@@ -29,9 +29,3 @@
 .play {
   composes: go from '../ui/Button.module.css';
 }
-
-.play:disabled {
-  background: var(--line);
-  color: var(--soft);
-  cursor: default;
-}

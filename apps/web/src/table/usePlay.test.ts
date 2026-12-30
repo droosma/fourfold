@@ -92,6 +92,21 @@ describe('usePlay', () => {
     expect(accepted(play)).toBe(true);
   });
 
+  it.each<[string, string, boolean]>([
+    ['a match', 'tree-hornbeam-2', true],
+    ['no match', 'tree-aspen-1', false],
+  ])('tells after the payment for a guest half that it is %s', (_, paid, match) => {
+    const stork = card('guests-stork-newt');
+    const play = start(stateWith({ hand: [stork, card('tree-hornbeam-1'), card(paid)] }));
+    play.hand(stork.id);
+    play.choose(0);
+    play.tree('host');
+    play.hand('tree-hornbeam-1');
+    play.hand(paid);
+    expect(play.result.current.missing).toBeNull();
+    expect(play.result.current.match).toBe(match);
+  });
+
   it('says that no tree has the side free', () => {
     const taken: PlacedTree = {
       ...host,

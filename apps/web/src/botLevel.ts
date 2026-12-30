@@ -1,4 +1,6 @@
-export type BotLevel = 'easy' | 'normal' | 'hard';
+import type { BotLevel } from '@fourfold/engine';
+
+export type { BotLevel };
 
 export const BOT_LEVELS: readonly BotLevel[] = ['easy', 'normal', 'hard'];
 

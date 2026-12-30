@@ -9,11 +9,10 @@ app with a game against the bot ([docs/web.md](docs/web.md)). Nothing is deploye
 
 ## Next steps
 
-1. Audit the web app (work item #31).
-2. The owner plays it ([README.md](README.md#play)). Then the numbers of the cards
+1. The owner plays it ([README.md](README.md#play)). Then the numbers of the cards
    are changed where needed.
-3. Agree on the name with the owner.
-4. Online play, with the parts copied from Milestones ([DESIGN.md](DESIGN.md),
+2. Agree on the name with the owner.
+3. Online play, with the parts copied from Milestones ([DESIGN.md](DESIGN.md),
    section 5). The owner has to create the accounts and settings for it.
 
 ## Known from the discussion

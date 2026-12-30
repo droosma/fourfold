@@ -49,7 +49,7 @@ const speciesOf = (kind: TreeKind | GuestKind) => (isTree(kind) ? TREES[kind] : 
 
 export const pointsText = (points: number) => (points === 1 ? '1 point' : `${points} points`);
 
-const cardCount = (count: number) => (count === 1 ? '1 card' : `${count} cards`);
+export const cardCount = (count: number) => (count === 1 ? '1 card' : `${count} cards`);
 
 export function effectText(kind: TreeKind | GuestKind): string | null {
   if (kind === 'morel') {

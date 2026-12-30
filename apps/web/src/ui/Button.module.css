@@ -17,3 +17,9 @@
   color: var(--go-ink);
   font-weight: 700;
 }
+
+.go:disabled {
+  background: var(--line);
+  color: var(--soft);
+  cursor: default;
+}
