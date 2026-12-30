@@ -2,6 +2,7 @@ import { HAND_LIMIT, openTrees } from '@fourfold/engine';
 import type { Card, CardId } from '@fourfold/engine';
 import { useState } from 'react';
 import { ForestGrid } from '../forest/ForestGrid';
+import { TreeSheet } from '../forest/TreeSheet';
 import type { BotGame } from '../game/useBotGame';
 import type { SmallCardState } from '../cards/SmallCard';
 import { botMessage } from '../table/botMessage';
@@ -19,6 +20,7 @@ export function TableScreen({ game, onHome }: TableProps) {
   const { view, thinking, recent, act } = game;
   const [tab, setTab] = useState(0);
   const [peeked, setPeeked] = useState<CardId | null>(null);
+  const [openedTree, setOpenedTree] = useState<CardId | null>(null);
   const play = usePlay(view);
   const { draft } = play;
   const bot = view.others[0]!;
@@ -46,6 +48,12 @@ export function TableScreen({ game, onHome }: TableProps) {
     return play.matches(held) ? 'match' : 'plain';
   }
 
+  function stepTree(delta: -1 | 1) {
+    const trees = shown.forest;
+    const index = trees.findIndex((tree) => tree.cardId === openedTree);
+    setOpenedTree(trees[(index + delta + trees.length) % trees.length]!.cardId);
+  }
+
   function pressHand(id: CardId) {
     setPeeked(null);
     setTab(0);
@@ -71,7 +79,7 @@ export function TableScreen({ game, onHome }: TableProps) {
         score={shown.score}
         empty={tab === 0 ? undefined : 'The bot has no trees yet.'}
         target={target}
-        onPress={play.pressTree}
+        onPress={target ? play.pressTree : setOpenedTree}
       />
       <p className={styles.message} role="status">
         {botMessage(recent, bot.seat)}
@@ -115,6 +123,15 @@ export function TableScreen({ game, onHome }: TableProps) {
         )}
       </div>
       <Hand cards={view.hand} stateOf={stateOf} onPress={pressHand} />
+      {openedTree !== null && (
+        <TreeSheet
+          forest={shown.forest}
+          score={shown.score}
+          treeId={openedTree}
+          onStep={stepTree}
+          onClose={() => setOpenedTree(null)}
+        />
+      )}
     </div>
   );
 }

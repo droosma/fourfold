@@ -1,7 +1,7 @@
 import { GUESTS, SIDES } from '@fourfold/engine';
 import type { CardId, Group, GuestKind, PlacedTree, Side } from '@fourfold/engine';
 import { guestArt, treeArt } from '../art';
-import { GUEST_TEXT, SIDE_TEXT, TREE_TEXT } from '../cards/texts';
+import { GUEST_TEXT, pointsText, SIDE_TEXT, TREE_TEXT } from '../cards/texts';
 import styles from './TreeTile.module.css';
 
 export type TileTarget = { side: Side; kind: GuestKind; open: boolean; chosen: boolean };
@@ -31,7 +31,7 @@ function tileLabel(tree: PlacedTree, points: number): string {
   });
   return [
     TREE_TEXT[tree.kind].name,
-    points === 1 ? '1 point' : `${points} points`,
+    pointsText(points),
     ...(guests.length > 0 ? guests : ['no guests']),
   ].join(', ');
 }
@@ -77,7 +77,10 @@ export function TreeTile({ tree, points, target, fresh, onPress }: Props) {
       aria-description={fresh && !target ? 'changed last' : undefined}
       aria-pressed={target?.open ? target.chosen : undefined}
       disabled={target && !target.open}
-      onClick={() => onPress(tree.cardId)}
+      onClick={(event) => {
+        event.currentTarget.focus();
+        onPress(tree.cardId);
+      }}
     >
       <img className={styles.picture} src={treeArt[tree.kind]} alt="" />
       {SIDES.map((side) => (
