@@ -148,4 +148,84 @@ describe('TableScreen', () => {
     press('Home');
     expect(onHome).toHaveBeenCalledOnce();
   });
+
+  describe('playing a card', () => {
+    const cardOf = (id: string) => deck.find((c) => c.id === id)!;
+    const yew = cardOf('tree-yew-1');
+    const guest = cardOf('guests-raven-newt');
+    const one = cardOf('tree-yew-2');
+    const two = cardOf('tree-pine-1');
+    const player: Partial<PlayerState> = {
+      hand: [yew, guest, one, two],
+      forest: [{ cardId: 'host', kind: 'alder', guests: {} }],
+    };
+    const inHand = (card: (typeof deck)[number]) =>
+      fireEvent.click(
+        within(handRegion()).getAllByRole('button')[player.hand!.indexOf(card as never)]!,
+      );
+    const playButton = () => button('Play');
+
+    it('plays a tree that is paid for, and marks the cards that match', () => {
+      const { act } = show({ player });
+      inHand(yew);
+      expect(screen.queryByRole('region', { name: 'Forest floor' })).toBeNull();
+      expect(screen.getByText('Match: another turn')).toBeDefined();
+      expect(screen.getByText('Pay: tap 2 cards in your hand')).toBeDefined();
+      expect(within(handRegion()).getAllByText('Match').length).toBeGreaterThan(0);
+      expect(playButton().disabled).toBe(true);
+      inHand(one);
+      inHand(two);
+      press('Play');
+      expect(act).toHaveBeenCalledExactlyOnceWith({
+        type: 'play',
+        cardId: yew.id,
+        as: { type: 'tree' },
+        pay: [one.id, two.id],
+      });
+      expect(screen.getByRole('region', { name: 'Forest floor' })).toBeDefined();
+    });
+
+    it('plays a guest on a tree of the own forest', () => {
+      const { act } = show({ player });
+      inHand(guest);
+      press(/^Bot/);
+      press(/^Alpine newt/);
+      press(/^Alder/);
+      inHand(one);
+      press('Play');
+      expect(act).toHaveBeenCalledExactlyOnceWith({
+        type: 'play',
+        cardId: guest.id,
+        as: { type: 'guest', half: 1, treeId: 'host' },
+        pay: [one.id],
+      });
+    });
+
+    it('plays a card face down', () => {
+      const { act } = show({ player });
+      inHand(guest);
+      press('Face down');
+      press('Play');
+      expect(act).toHaveBeenCalledExactlyOnceWith({
+        type: 'play',
+        cardId: guest.id,
+        as: { type: 'bare' },
+        pay: [],
+      });
+    });
+
+    it.each([
+      ['Cancel', () => press('Cancel')],
+      ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
+    ])('leaves the hand as it was after %s', (_, leave) => {
+      const { act } = show({ player });
+      const before = handRegion().innerHTML;
+      inHand(yew);
+      inHand(one);
+      leave();
+      expect(handRegion().innerHTML).toBe(before);
+      expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+      expect(act).not.toHaveBeenCalled();
+    });
+  });
 });
