@@ -1,0 +1,151 @@
+import { createDeck, newGame, viewFor } from '@fourfold/engine';
+import type { GameEvent, GameState, PlayerState } from '@fourfold/engine';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { cardById } from '../cards/testCards';
+import { cardLabel } from '../cards/texts';
+import type { BotGame } from '../game/useBotGame';
+import { TableScreen } from './TableScreen';
+
+const deck = createDeck().cards;
+const elk = deck.find((c) => c.type === 'guests' && c.halves[0].kind === 'elk')!;
+const hand = deck.slice(0, 6);
+const open = [deck[40]!, deck[60]!];
+
+type Changes = Partial<GameState> & { player?: Partial<PlayerState>; bot?: Partial<PlayerState> };
+
+function show({ player, bot, ...changes }: Changes = {}, game: Partial<BotGame> = {}) {
+  const base = newGame('table', 0);
+  const state: GameState = {
+    ...base,
+    floor: open,
+    players: [
+      { hand, forest: [], canSwap: false, ...player },
+      { hand: deck.slice(10, 17), forest: [], canSwap: false, ...bot },
+    ],
+    ...changes,
+  };
+  const props = {
+    game: {
+      view: viewFor(state, 0),
+      level: 'normal' as const,
+      thinking: false,
+      recent: [],
+      act: vi.fn(() => null),
+      ...game,
+    },
+    onHome: vi.fn(),
+  };
+  return { ...props, act: props.game.act, ...render(<TableScreen {...props} />) };
+}
+
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
+const press = (name: string | RegExp) => fireEvent.click(button(name));
+const drawButton = () => button(/^Draw from the pile/);
+const handRegion = () => screen.getByRole('region', { name: 'Your hand' });
+
+describe('TableScreen', () => {
+  it('shows both players, the forest floor, the hand and the cards left', () => {
+    show();
+    expect(button('You, 0 trees, 6 cards in hand, 0 points')).toBeDefined();
+    expect(button('Bot, 0 trees, 7 cards in hand, 0 points')).toBeDefined();
+    const floor = screen.getByRole('region', { name: 'Forest floor' });
+    expect(within(floor).getAllByRole('button')).toHaveLength(2);
+    expect(within(handRegion()).getAllByRole('button')).toHaveLength(6);
+    expect(screen.getByRole('img', { name: '0 of 3 frost cards' })).toBeDefined();
+    expect(screen.getByText('Draw 2 cards or play 1')).toBeDefined();
+    expect(drawButton().textContent).toBe(`Draw ${newGame('table', 0).pile.length}`);
+  });
+
+  it('draws from the pile', () => {
+    const { act } = show();
+    press(/^Draw from the pile/);
+    expect(act).toHaveBeenCalledExactlyOnceWith({ type: 'draw', source: 'pile' });
+  });
+
+  it('shows a floor card large and takes it', () => {
+    const { act } = show();
+    press(cardLabel(open[1]!));
+    expect(screen.queryByRole('button', { name: /^Draw from the pile/ })).toBeNull();
+    press('Take this card');
+    expect(act).toHaveBeenCalledExactlyOnceWith({
+      type: 'draw',
+      source: 'floor',
+      cardId: open[1]!.id,
+    });
+    expect(drawButton()).toBeDefined();
+  });
+
+  it('goes back from a floor card without an action', () => {
+    const { act } = show();
+    press(cardLabel(open[0]!));
+    press('Back');
+    expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull();
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it('asks for the second card after one draw', () => {
+    show({ step: 'second-draw' });
+    expect(screen.getByText('Draw 1 more card')).toBeDefined();
+  });
+
+  it.each<[string, Changes, Partial<BotGame>]>([
+    ['with 10 cards', { player: { hand: deck.slice(0, 10) } }, {}],
+    ['during the turn of the bot', { current: 1 }, { thinking: true }],
+    ['after the end', { result: { scores: [0, 0], winners: [0, 1] } }, {}],
+  ])('does not let the player draw %s', (_, changes, game) => {
+    show(changes, game);
+    expect(drawButton().disabled).toBe(true);
+    press(cardLabel(open[0]!));
+    expect(button('Take this card').disabled).toBe(true);
+  });
+
+  it('shows the forest of the bot and never its hand', () => {
+    show({ bot: { forest: [{ cardId: 't', kind: 'yew', guests: {} }] } });
+    press(/^Bot/);
+    const forest = screen.getByRole('region', { name: 'Forest' });
+    expect(within(forest).getByRole('button', { name: /^Yew/ })).toBeDefined();
+    expect(
+      within(handRegion())
+        .getAllByRole('button')
+        .map((b) => b.ariaLabel),
+    ).toEqual(hand.map((card) => cardLabel(cardById(card.id))));
+  });
+
+  it('says that the bot has no trees yet', () => {
+    show();
+    press(/^Bot/);
+    expect(screen.getByText('The bot has no trees yet.')).toBeDefined();
+  });
+
+  it('offers to swap the hand only when that is allowed', () => {
+    const without = show();
+    expect(screen.queryByRole('button', { name: 'Swap this hand' })).toBeNull();
+    without.unmount();
+
+    const { act } = show({ player: { canSwap: true } });
+    press('Swap this hand');
+    expect(act).toHaveBeenCalledExactlyOnceWith({ type: 'swapHand' });
+  });
+
+  it('names what the bot played in a live region', () => {
+    const recent: GameEvent[] = [
+      { type: 'drew', player: 0, source: 'pile', card: hand[0]! },
+      {
+        type: 'played',
+        player: 1,
+        cardId: elk.id,
+        as: { type: 'guest', half: 0, treeId: 't' },
+        paid: [],
+      },
+    ];
+    show({}, { recent });
+    expect(screen.getByRole('status').textContent).toBe('The bot played Elk on the left.');
+  });
+
+  it('goes home', () => {
+    const { onHome } = show();
+    press('Home');
+    expect(onHome).toHaveBeenCalledOnce();
+  });
+});

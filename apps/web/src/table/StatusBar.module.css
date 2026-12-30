@@ -1,0 +1,56 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.line {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.line p {
+  flex: 1 1 130px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.line small {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.frost {
+  display: flex;
+  gap: 2px;
+}
+
+.frost svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: #5f8f80;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.frost .hit {
+  stroke: #dff4ff;
+}
+
+.draw {
+  composes: go from '../ui/Button.module.css';
+  white-space: nowrap;
+}
+
+.draw:disabled {
+  background: var(--line);
+  color: var(--soft);
+  cursor: default;
+}
