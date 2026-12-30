@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { loadGame } from './game/savedGame';
 import { useBotGame } from './game/useBotGame';
+import type { BotLevel } from './botLevel';
 import { HomeScreen } from './screens/HomeScreen';
 import { TableScreen } from './screens/TableScreen';
 import { AppFrame } from './ui/AppFrame';
-import { EmptyPage } from './ui/EmptyPage';
+import { RulesScreen } from './screens/RulesScreen';
 
 export type Route = 'home' | 'game' | 'rules';
 
@@ -25,17 +26,25 @@ function go(route: Route) {
   window.location.hash = HASHES[route];
 }
 
-type GameProps = { start: Parameters<typeof useBotGame>[0]; onStarted(): void; onHome(): void };
+type GameProps = {
+  start: Parameters<typeof useBotGame>[0];
+  onStarted(): void;
+  onHome(): void;
+  onPlayAgain(level: BotLevel): void;
+};
 
-function Game({ start, onStarted, onHome }: GameProps) {
+function Game({ start, onStarted, onHome, onPlayAgain }: GameProps) {
   const game = useBotGame(start);
   useEffect(onStarted, [onStarted]);
-  return <TableScreen game={game} onHome={onHome} />;
+  return <TableScreen game={game} onHome={onHome} onPlayAgain={() => onPlayAgain(game.level)} />;
 }
+
+const newStart = (level: BotLevel) => ({ level, seed: String(Date.now()) });
 
 export function App() {
   const route = useSyncExternalStore(subscribe, () => routeOf(window.location.hash));
   const [start, setStart] = useState<GameProps['start']>('saved');
+  const [round, setRound] = useState(0);
   const resume = useCallback(() => setStart('saved'), []);
   return (
     <AppFrame>
@@ -43,15 +52,26 @@ export function App() {
         <HomeScreen
           saved={loadGame() !== null}
           onStart={(level) => {
-            setStart({ level, seed: String(Date.now()) });
+            setStart(newStart(level));
             go('game');
           }}
           onContinue={() => go('game')}
           onRules={() => go('rules')}
         />
       )}
-      {route === 'game' && <Game start={start} onStarted={resume} onHome={() => go('home')} />}
-      {route === 'rules' && <EmptyPage title="How to play" onBack={() => go('home')} />}
+      {route === 'game' && (
+        <Game
+          key={round}
+          start={start}
+          onStarted={resume}
+          onHome={() => go('home')}
+          onPlayAgain={(level) => {
+            setStart(newStart(level));
+            setRound(round + 1);
+          }}
+        />
+      )}
+      {route === 'rules' && <RulesScreen onBack={() => go('home')} />}
     </AppFrame>
   );
 }

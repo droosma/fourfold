@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from './App';
-import { loadGame } from './game/savedGame';
+import { loadGame, saveGame } from './game/savedGame';
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -29,6 +29,24 @@ describe('App', () => {
     expect(window.location.hash).toBe(hash);
     press(back);
     expect(await heading('Fourfold')).toBeDefined();
+  });
+
+  it('plays again at the same level with a new game', async () => {
+    render(<App />);
+    press('Hard');
+    press('Start a game');
+    await heading('Game');
+    const { state, level } = loadGame()!;
+    saveGame({ version: 1, level, state: { ...state, result: { scores: [0, 0], winners: [0] } } });
+    press('Home');
+    await heading('Fourfold');
+    press('Continue');
+    await heading('Game');
+    vi.spyOn(Date, 'now').mockReturnValue(42);
+    onTestFinished(() => void vi.restoreAllMocks());
+    press('Play again');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(loadGame()).toMatchObject({ level: 'hard', state: { seed: '42', result: null } });
   });
 
   it('continues the same game after a visit of the home screen', async () => {

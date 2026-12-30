@@ -12,15 +12,17 @@ import { PlayerTabs } from '../table/PlayerTabs';
 import { PlayPanel } from '../table/PlayPanel';
 import { StatusBar } from '../table/StatusBar';
 import { usePlay } from '../table/usePlay';
+import { ResultSheet } from './ResultSheet';
 import styles from './TableScreen.module.css';
 
-type TableProps = { game: BotGame; onHome(): void };
+type TableProps = { game: BotGame; onHome(): void; onPlayAgain(): void };
 
-export function TableScreen({ game, onHome }: TableProps) {
+export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
   const { view, thinking, recent, act } = game;
   const [tab, setTab] = useState(0);
   const [peeked, setPeeked] = useState<CardId | null>(null);
   const [openedTree, setOpenedTree] = useState<CardId | null>(null);
+  const [looking, setLooking] = useState(false);
   const play = usePlay(view);
   const { draft } = play;
   const bot = view.others[0]!;
@@ -31,7 +33,8 @@ export function TableScreen({ game, onHome }: TableProps) {
   const shown = forests[tab]!;
   const card = view.floor.find((open) => open.id === peeked);
   const canTake = !view.result && !thinking && view.hand.length < HAND_LIMIT;
-  const drafted = view.hand.find((held) => held.id === draft?.cardId);
+  const drafted = view.result ? undefined : view.hand.find((held) => held.id === draft?.cardId);
+  const showResult = view.result !== null && !looking;
   const target = targetOf();
 
   function targetOf() {
@@ -117,19 +120,31 @@ export function TableScreen({ game, onHome }: TableProps) {
               thinking={thinking}
               onDraw={() => act({ type: 'draw', source: 'pile' })}
               onSwap={() => act({ type: 'swapHand' })}
+              onResult={looking ? () => setLooking(false) : undefined}
             />
             <Floor cards={view.floor} onPress={setPeeked} />
           </>
         )}
       </div>
       <Hand cards={view.hand} stateOf={stateOf} onPress={pressHand} />
-      {openedTree !== null && (
+      {openedTree !== null && !showResult && (
         <TreeSheet
           forest={shown.forest}
           score={shown.score}
           treeId={openedTree}
           onStep={stepTree}
           onClose={() => setOpenedTree(null)}
+        />
+      )}
+      {showResult && (
+        <ResultSheet
+          view={view}
+          onPlayAgain={onPlayAgain}
+          onLook={() => {
+            setOpenedTree(null);
+            setLooking(true);
+          }}
+          onHome={onHome}
         />
       )}
     </div>
