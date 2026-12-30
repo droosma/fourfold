@@ -25,6 +25,8 @@ Open the `Local` address that the command shows (normally
 
 ### On a phone in the same network
 
+Stop a server that already runs: only one can run at a time. Then run:
+
 ```sh
 npm run dev -w apps/web -- --host
 ```
