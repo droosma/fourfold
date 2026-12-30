@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import { guestArt, treeArt } from '../art';
 import { GUEST_TEXT, pointsText, SIDE_TEXT, TREE_TEXT } from '../cards/texts';
+import { keepFocusInside } from '../ui/keepFocusInside';
 import styles from './TreeSheet.module.css';
 
 type Props = {
@@ -29,15 +30,6 @@ function Place({ tree, side, points }: { tree: PlacedTree; side: Side; points: n
       <em>{pointsText(points)}</em>
     </div>
   );
-}
-
-function keepFocusInside(event: KeyboardEvent<HTMLElement>) {
-  const buttons = [...event.currentTarget.querySelectorAll('button')];
-  const edge = event.shiftKey ? buttons[0] : buttons.at(-1);
-  const other = event.shiftKey ? buttons.at(-1) : buttons[0];
-  if (document.activeElement !== edge && document.activeElement !== event.currentTarget) return;
-  event.preventDefault();
-  other?.focus();
 }
 
 export function TreeSheet({ forest, score, treeId, onStep, onClose }: Props) {

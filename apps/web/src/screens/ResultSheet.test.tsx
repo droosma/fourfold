@@ -1,0 +1,80 @@
+import { newGame, scoreForest, viewFor } from '@fourfold/engine';
+import type { PlacedTree, PlayerIndex, PlayerView } from '@fourfold/engine';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { ResultSheet } from './ResultSheet';
+
+const forest: PlacedTree[] = [
+  {
+    cardId: 'first',
+    kind: 'hornbeam',
+    guests: {
+      above: { cardId: 'g1', kind: 'mistletoe' },
+      below: { cardId: 'g2', kind: 'morel' },
+      left: { cardId: 'g3', kind: 'elk' },
+      right: { cardId: 'g4', kind: 'hawkmoth' },
+    },
+  },
+  { cardId: 'last', kind: 'alder', guests: { below: { cardId: 'g5', kind: 'newt' } } },
+];
+
+function show(winners: PlayerIndex[]) {
+  const score = scoreForest(forest, [[]]);
+  const base = viewFor(newGame('result', 0), 0);
+  const view: PlayerView = {
+    ...base,
+    forest,
+    score,
+    result: { scores: [score.total, 0], winners },
+  };
+  const props = { view, onPlayAgain: vi.fn(), onLook: vi.fn(), onHome: vi.fn() };
+  render(<ResultSheet {...props} />);
+  return { ...props, total: score.total };
+}
+
+const player = (name: string) => screen.getByRole('region', { name });
+const points = (name: string) =>
+  within(player(name))
+    .getAllByRole('listitem')
+    .map((item) => [item.firstChild!.textContent, Number(item.querySelector('b')!.textContent)]);
+
+describe('ResultSheet', () => {
+  it.each<[PlayerIndex[], string]>([
+    [[0], 'You win'],
+    [[1], 'The bot wins'],
+    [[0, 1], 'A draw'],
+  ])('has for the winners %j the title "%s"', (winners, title) => {
+    show(winners);
+    expect(screen.getByRole('dialog', { name: title })).toBeDefined();
+  });
+
+  it('splits the points into parts that add up to the total', () => {
+    const { total } = show([0]);
+    expect(points('You')).toEqual([
+      ['Trees', 9],
+      ['Animals', 14],
+      ['Plants', 4],
+      ['Fungi', 1],
+    ]);
+    expect(total).toBe(28);
+    expect(within(player('You')).getByRole('heading').textContent).toBe('You 28 points');
+    expect(within(player('Bot')).getByRole('heading').textContent).toBe('Bot 0 points');
+  });
+
+  it.each(['Play again', 'Look at the forests', 'Home'] as const)('offers "%s"', (name) => {
+    const props = show([0]);
+    fireEvent.click(screen.getByRole('button', { name }));
+    const called = {
+      'Play again': props.onPlayAgain,
+      'Look at the forests': props.onLook,
+      Home: props.onHome,
+    }[name];
+    expect(called).toHaveBeenCalledOnce();
+  });
+
+  it('closes on Escape', () => {
+    const { onLook } = show([0]);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(onLook).toHaveBeenCalledOnce();
+  });
+});

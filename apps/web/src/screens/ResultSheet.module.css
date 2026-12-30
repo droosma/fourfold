@@ -1,0 +1,61 @@
+.backdrop {
+  composes: backdrop from '../ui/Sheet.module.css';
+}
+
+.sheet {
+  composes: sheet from '../ui/Sheet.module.css';
+}
+
+.title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.player h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0 4px;
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.player ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.player li b {
+  text-align: right;
+}
+
+.track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #0000001a;
+}
+
+.track span {
+  display: block;
+  height: 100%;
+  background: var(--line);
+}
+
+.actions {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}

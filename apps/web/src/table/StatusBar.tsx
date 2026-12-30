@@ -3,7 +3,13 @@ import type { PlayerView } from '@fourfold/engine';
 import buttons from '../ui/Button.module.css';
 import styles from './StatusBar.module.css';
 
-type Props = { view: PlayerView; thinking: boolean; onDraw(): void; onSwap(): void };
+type Props = {
+  view: PlayerView;
+  thinking: boolean;
+  onDraw(): void;
+  onSwap(): void;
+  onResult?(): void;
+};
 
 function lineOf({ result, step, hand }: PlayerView, thinking: boolean): string {
   if (result) return 'The game is over';
@@ -21,7 +27,7 @@ function Flake({ hit }: { hit: boolean }) {
   );
 }
 
-export function StatusBar({ view, thinking, onDraw, onSwap }: Props) {
+export function StatusBar({ view, thinking, onDraw, onSwap, onResult }: Props) {
   const { result, step, hand, floor, frost, pileCount, canSwap } = view;
   const mine = !result && !thinking;
   return (
@@ -38,6 +44,11 @@ export function StatusBar({ view, thinking, onDraw, onSwap }: Props) {
         {mine && canSwap && (
           <button type="button" className={buttons.button} onClick={onSwap}>
             Swap this hand
+          </button>
+        )}
+        {onResult && (
+          <button type="button" className={buttons.button} onClick={onResult} autoFocus>
+            Show the result
           </button>
         )}
       </div>

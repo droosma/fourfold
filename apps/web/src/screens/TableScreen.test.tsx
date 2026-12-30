@@ -35,6 +35,7 @@ function show({ player, bot, ...changes }: Changes = {}, game: Partial<BotGame> 
       ...game,
     },
     onHome: vi.fn(),
+    onPlayAgain: vi.fn(),
   };
   return { ...props, act: props.game.act, ...render(<TableScreen {...props} />) };
 }
@@ -95,6 +96,7 @@ describe('TableScreen', () => {
     ['after the end', { result: { scores: [0, 0], winners: [0, 1] } }, {}],
   ])('does not let the player draw %s', (_, changes, game) => {
     show(changes, game);
+    if (changes.result) press('Look at the forests');
     expect(drawButton().disabled).toBe(true);
     press(cardLabel(open[0]!));
     expect(button('Take this card').disabled).toBe(true);
@@ -147,6 +149,17 @@ describe('TableScreen', () => {
     const { onHome } = show();
     press('Home');
     expect(onHome).toHaveBeenCalledOnce();
+  });
+
+  it('closes the result to show the forests and opens it again', () => {
+    show({ result: { scores: [0, 0], winners: [0, 1] } });
+    expect(screen.getByRole('dialog', { name: 'A draw' })).toBeDefined();
+    press('Look at the forests');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(button('Show the result'));
+    press('Show the result');
+    expect(screen.getByRole('dialog', { name: 'A draw' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Show the result' })).toBeNull();
   });
 
   describe('playing a card', () => {
