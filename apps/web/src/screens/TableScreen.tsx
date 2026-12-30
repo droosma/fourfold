@@ -1,4 +1,4 @@
-import { HAND_LIMIT, openTrees } from '@fourfold/engine';
+import { canDraw, openTrees } from '@fourfold/engine';
 import type { Card, CardId } from '@fourfold/engine';
 import { useEffect, useState } from 'react';
 import { ForestGrid } from '../forest/ForestGrid';
@@ -35,7 +35,6 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
   const shown = forests[tab]!;
   const got = newCards(recent, view.seat);
   const card = view.floor.find((open) => open.id === peeked);
-  const canTake = !view.result && !thinking && view.hand.length < HAND_LIMIT;
   const drafted = view.result ? undefined : view.hand.find((held) => held.id === draft?.cardId);
   const showResult = view.result !== null && !looking;
   const target = targetOf();
@@ -123,7 +122,7 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
         ) : card ? (
           <FloorCard
             card={card}
-            canTake={canTake}
+            canTake={canDraw(view)}
             onTake={() => {
               act({ type: 'draw', source: 'floor', cardId: card.id });
               closeFloorCard('draw');

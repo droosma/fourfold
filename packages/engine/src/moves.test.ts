@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { canAfford, isMatch, openTrees, priceOf, viewFor } from './index';
-import type { Card, PlacedTree, PlayAction } from './index';
+import {
+  applyAction,
+  canAfford,
+  canDraw,
+  chooseAction,
+  createRng,
+  HAND_LIMIT,
+  isMatch,
+  newGame,
+  openTrees,
+  priceOf,
+  viewFor,
+} from './index';
+import type { Action, Card, GameState, PlacedTree, PlayAction, PlayerIndex } from './index';
 import { gameWith, guests, trees } from './test-support';
 
 const hornbeam = trees.find((card) => card.kind === 'hornbeam')!;
@@ -36,6 +48,39 @@ describe('openTrees', () => {
 
     expect(openTrees(view, 'left')).toEqual(['free']);
     expect(openTrees(view, 'right')).toEqual(['taken', 'free']);
+  });
+});
+
+describe('canDraw', () => {
+  const fromPile: Action = { type: 'draw', source: 'pile' };
+
+  function agrees(state: GameState) {
+    for (const seat of [0, 1] as PlayerIndex[]) {
+      expect(canDraw(viewFor(state, seat))).toBe(applyAction(state, seat, fromPile).ok);
+    }
+  }
+
+  it('is true exactly when a draw from the pile is accepted, over random games', () => {
+    let fullHands = 0;
+    for (let game = 0; game < 20; game++) {
+      const seed = `draw-${game}`;
+      const rng = createRng(seed);
+      let state = newGame(seed, 0);
+      for (let actions = 0; !state.result; actions++) {
+        if (actions === 1000) throw new Error(`Game ${seed} has no end`);
+        agrees(state);
+        const player = state.current;
+        if (state.players[player].hand.length >= HAND_LIMIT) fullHands++;
+        const drawn = rng.next() < 0.7 ? applyAction(state, player, fromPile) : null;
+        const applied = drawn?.ok
+          ? drawn
+          : applyAction(state, player, chooseAction(viewFor(state, player), 'easy', seed));
+        if (!applied.ok) throw new Error(`Game ${seed}: ${applied.error}`);
+        state = applied.value.state;
+      }
+      agrees(state);
+    }
+    expect(fullHands).toBeGreaterThan(0);
   });
 });
 

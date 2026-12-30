@@ -98,7 +98,7 @@ play, but the game is not saved.
 - `npm test` runs the unit and screen tests, `apps/web/src/**/*.test.{ts,tsx}`, in
   jsdom.
 - `npm run e2e` runs `apps/web/e2e` in Chromium: a full game on each level of the
-  bot (Easy at 320 px wide, the others at 360 px), and a check for accessibility. See [README.md](../README.md#browser-test) to install
-  the browser.
+  bot (Easy at 320 px wide, the others at 360 px), and a check for accessibility.
+  See [README.md](../README.md#browser-test) to install the browser.
 
 CI runs both.

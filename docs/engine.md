@@ -90,6 +90,7 @@ the card anywhere. `card` is `null` when the game ends or the pile is empty.
 | --- | --- |
 | `priceOf(card, as)` | gives the price to play a card in this way. It gives `Infinity` when the card does not fit, for example a tree card as a guest |
 | `openTrees(view, side)` | gives the ids of your trees that have this side free |
+| `canDraw(view)` | tells if you can draw or take a card now: the game has no result, it is your turn and your hand is not full |
 | `canAfford(view, card, as)` | tells if the other cards in your hand are enough for the price. It does not check the free side |
 | `isMatch(card, as, paid)` | tells if all cards in `paid` have the color of the played card or half. It is `false` when `paid` is empty, and for a bare tree. It does not check that the card has a match bonus |
 | `chooseAction(view, level, seed)` | gives the next action of the bot |
