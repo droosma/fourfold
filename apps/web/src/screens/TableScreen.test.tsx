@@ -45,7 +45,7 @@ function show(changes: Changes = {}, game: Partial<BotGame> = {}) {
 
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
-const drawButton = () => button(/^Draw, \d+ cards left in the pile$/);
+const drawButton = () => button(/^Draw, \d+ cards? left in the pile$/);
 const handRegion = () => screen.getByRole('region', { name: 'Your hand' });
 
 describe('TableScreen', () => {
@@ -61,16 +61,23 @@ describe('TableScreen', () => {
     expect(drawButton().textContent).toBe(`Draw ${newGame('table', 0).pile.length}`);
   });
 
+  it('names a pile of one card in the singular', () => {
+    show({ pile: deck.slice(17, 18) });
+    expect(button('Draw, 1 card left in the pile')).toBeDefined();
+  });
+
   it('draws from the pile', () => {
     const { act } = show();
-    press(/^Draw, \d+ cards left in the pile$/);
+    press(/^Draw, \d+ cards? left in the pile$/);
     expect(act).toHaveBeenCalledExactlyOnceWith({ type: 'draw', source: 'pile' });
   });
 
   it('shows a floor card large and takes it', () => {
     const { act } = show();
     press(cardLabel(open[1]!));
-    expect(screen.queryByRole('button', { name: /^Draw, \d+ cards left in the pile$/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Draw, \d+ cards? left in the pile$/ }),
+    ).toBeNull();
     press('Take this card');
     expect(act).toHaveBeenCalledExactlyOnceWith({
       type: 'draw',

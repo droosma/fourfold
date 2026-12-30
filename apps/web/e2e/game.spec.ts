@@ -4,6 +4,13 @@ import type { Locator, Page, TestInfo } from '@playwright/test';
 
 const SEED = 'e2e';
 const BOT_STEP = 1000;
+const GAMES = [
+  { level: 'Easy', viewport: { width: 320, height: 568 } },
+  { level: 'Normal', viewport: { width: 360, height: 640 } },
+  { level: 'Hard', viewport: { width: 360, height: 640 } },
+];
+
+test.describe.configure({ mode: 'parallel' });
 
 function errorsOf(page: Page): string[] {
   const errors: string[] = [];
@@ -20,7 +27,7 @@ const panelOf = (page: Page) => page.getByRole('region', { name: /^Play / });
 const result = (page: Page) =>
   page.getByRole('dialog', { name: /^(You win|The bot wins|A draw)$/ });
 const drawPile = (page: Page) =>
-  page.getByRole('button', { name: /^Draw, \d+ cards left in the pile$/ });
+  page.getByRole('button', { name: /^Draw, \d+ cards? left in the pile$/ });
 const myTurn = (page: Page) =>
   page.getByText(/^(Draw 2 cards or play 1|Hand is full: play a card)/);
 const secondDraw = (page: Page) => page.getByText(/^Draw 1 more card/);
@@ -91,15 +98,12 @@ async function takeAction(page: Page) {
 }
 
 async function expectNoSidewaysScroll(page: Page) {
-  for (const width of [320, 360]) {
-    await page.setViewportSize({ width, height: 640 });
-    const overflow = await page.evaluate(() =>
-      [document.documentElement, document.querySelector('main')!].map(
-        (element) => element.scrollWidth - element.clientWidth,
-      ),
-    );
-    expect(overflow, `sideways scroll at ${width} px`).toEqual([0, 0]);
-  }
+  const overflow = await page.evaluate(() =>
+    [document.documentElement, document.querySelector('main')!].map(
+      (element) => element.scrollWidth - element.clientWidth,
+    ),
+  );
+  expect(overflow, `sideways scroll at ${page.viewportSize()!.width} px`).toEqual([0, 0]);
 }
 
 async function scoresOf(page: Page): Promise<(string | null)[]> {
@@ -125,33 +129,40 @@ async function startGame(page: Page) {
   await expect(page.getByRole('heading', { name: 'Game' })).toBeAttached();
 }
 
-test('plays a full game through the screen', async ({ page }, testInfo) => {
-  const errors = errorsOf(page);
-  await page.clock.install();
-  await page.goto(`/?seed=${SEED}`);
-  await startGame(page);
+for (const { level, viewport } of GAMES) {
+  test.describe(`at ${viewport.width} x ${viewport.height} px`, () => {
+    test.use({ viewport });
 
-  let reloaded = false;
-  for (let action = 0; ; action += 1) {
-    await waitForTurn(page);
-    if (await result(page).isVisible()) break;
-    await expectNoSidewaysScroll(page);
-    const scores = await scoresOf(page);
-    if (!reloaded && action >= 10 && !scores[0]!.endsWith(' 0 points')) {
-      await capture(page, testInfo, 'table');
-      await page.reload();
-      await waitForTurn(page);
-      expect(await scoresOf(page)).toEqual(scores);
-      reloaded = true;
-    }
-    await takeAction(page);
-  }
+    test(`plays a full game on ${level}`, async ({ page }, testInfo) => {
+      const errors = errorsOf(page);
+      await page.clock.install();
+      await page.goto(`/?seed=${SEED}`);
+      await page.getByRole('button', { name: level }).click();
+      await startGame(page);
 
-  expect(reloaded, 'the game was reloaded in the middle').toBe(true);
-  await expectNoSidewaysScroll(page);
-  await capture(page, testInfo, 'result');
-  expect(errors).toEqual([]);
-});
+      let reloaded = false;
+      for (let action = 0; ; action += 1) {
+        await waitForTurn(page);
+        if (await result(page).isVisible()) break;
+        await expectNoSidewaysScroll(page);
+        const scores = await scoresOf(page);
+        if (!reloaded && action >= 10 && !scores[0]!.endsWith(' 0 points')) {
+          await capture(page, testInfo, 'table');
+          await page.reload();
+          await waitForTurn(page);
+          expect(await scoresOf(page)).toEqual(scores);
+          reloaded = true;
+        }
+        await takeAction(page);
+      }
+
+      expect(reloaded, 'the game was reloaded in the middle').toBe(true);
+      await expectNoSidewaysScroll(page);
+      await capture(page, testInfo, 'result');
+      expect(errors).toEqual([]);
+    });
+  });
+}
 
 test('has no serious accessibility findings', async ({ page }, testInfo) => {
   const errors = errorsOf(page);
