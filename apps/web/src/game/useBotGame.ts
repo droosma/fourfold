@@ -53,9 +53,10 @@ export function useBotGame(start: Start): BotGame {
     const applied = applyAction(game.state, seat, action);
     if (!applied.ok) return applied.error;
     const events = eventsFor(applied.value.events, PLAYER);
+    const newTurn = seat === PLAYER && game.state.step === 'act';
     latest.current = {
       game: { ...game, state: applied.value.state },
-      recent: seat === PLAYER ? events : [...recent, ...events],
+      recent: newTurn ? events : [...recent, ...events],
     };
     saveGame(latest.current.game);
     setSession(latest.current);
