@@ -1,6 +1,7 @@
 import { FLOOR_LIMIT, FROST_CARDS, HAND_LIMIT } from '@fourfold/engine';
 import type { PlayerView } from '@fourfold/engine';
 import { useEffect, useRef } from 'react';
+import { cardCount } from '../cards/texts';
 import buttons from '../ui/Button.module.css';
 import styles from './StatusBar.module.css';
 
@@ -75,7 +76,7 @@ export function StatusBar({ view, thinking, focusDraw, onDraw, onSwap, onResult 
         ref={draw}
         type="button"
         className={styles.draw}
-        aria-label={`Draw, ${pileCount} cards left in the pile`}
+        aria-label={`Draw, ${cardCount(pileCount)} left in the pile`}
         disabled={!canDraw}
         onClick={onDraw}
       >

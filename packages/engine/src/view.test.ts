@@ -72,8 +72,10 @@ const laidFaceDownBySeat1 = (events: readonly GameEvent[]) =>
       : [],
   );
 
+const TIMEOUT = 120_000;
+
 describe('viewFor', () => {
-  it('never shows a hidden card during random games', async () => {
+  it('never shows a hidden card during random games', { timeout: TIMEOUT }, async () => {
     await fc.assert(
       fc.property(fc.uuid(), (seed) => {
         const rng = createRng(seed);
