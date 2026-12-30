@@ -228,4 +228,74 @@ describe('TableScreen', () => {
       expect(act).not.toHaveBeenCalled();
     });
   });
+
+  describe('looking at a tree', () => {
+    const forest: PlayerState['forest'] = [
+      {
+        cardId: 'first',
+        kind: 'aspen',
+        guests: {
+          above: { cardId: 'g1', kind: 'siskin' },
+          left: { cardId: 'g2', kind: 'newt' },
+          right: { cardId: 'g3', kind: 'elk' },
+        },
+      },
+      { cardId: 'last', kind: 'alder', guests: {} },
+    ];
+    const tile = () => button(/^Aspen, /);
+    const dialog = () => screen.queryByRole('dialog');
+
+    it('shows parts that add up to the points on the tile', () => {
+      show({ player: { forest } });
+      const onTile = Number(tile().textContent);
+      fireEvent.click(tile());
+      const parts = [
+        ...within(dialog()!)
+          .getAllByRole('group')
+          .map((place) => place.querySelector('em')!.textContent),
+        dialog()!.querySelector('p b')!.textContent,
+      ];
+      expect(parts).toHaveLength(4);
+      expect(parts.reduce((sum, part) => sum + parseInt(part, 10), 0)).toBe(onTile);
+    });
+
+    it('steps through the trees and around', () => {
+      show({ player: { forest } });
+      fireEvent.click(tile());
+      press('Next tree');
+      expect(screen.getByRole('dialog', { name: 'Alder' })).toBeDefined();
+      press('Next tree');
+      expect(screen.getByRole('dialog', { name: 'Aspen' })).toBeDefined();
+      press('Previous tree');
+      expect(screen.getByRole('dialog', { name: 'Alder' })).toBeDefined();
+    });
+
+    it.each<[string, () => void]>([
+      ['Escape', () => fireEvent.keyDown(document.activeElement!, { key: 'Escape' })],
+      ['a press outside', () => fireEvent.click(dialog()!.parentElement!)],
+    ])('closes on %s and gives the focus back to the tile', (_, leave) => {
+      show({ player: { forest } });
+      fireEvent.click(tile());
+      expect(dialog()!.contains(document.activeElement)).toBe(true);
+      leave();
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(tile());
+    });
+
+    it('shows a tree of the bot', () => {
+      show({ bot: { forest } });
+      press(/^Bot/);
+      fireEvent.click(tile());
+      expect(screen.getByRole('group', { name: 'Elk on the right' })).toBeDefined();
+    });
+
+    it('keeps the chosen card when Escape closes the sheet', () => {
+      show({ player: { forest, hand: [cardById('tree-yew-1')] } });
+      fireEvent.click(within(handRegion()).getByRole('button'));
+      fireEvent.click(tile());
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(dialog()).toBeNull();
+      expect(button('Play')).toBeDefined();
+    });
+  });
 });
