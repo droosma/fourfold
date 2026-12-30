@@ -15,7 +15,8 @@
     "typecheck": "tsc -p scripts/tsconfig.json && npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "balance": "tsx scripts/balance.ts",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "e2e": "npm run e2e -w apps/web"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

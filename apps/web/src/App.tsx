@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { loadGame } from './game/savedGame';
+import { newSeed } from './game/newSeed';
 import { useBotGame } from './game/useBotGame';
 import type { BotLevel } from './botLevel';
 import { HomeScreen } from './screens/HomeScreen';
@@ -39,7 +40,7 @@ function Game({ start, onStarted, onHome, onPlayAgain }: GameProps) {
   return <TableScreen game={game} onHome={onHome} onPlayAgain={() => onPlayAgain(game.level)} />;
 }
 
-const newStart = (level: BotLevel) => ({ level, seed: String(Date.now()) });
+const newStart = (level: BotLevel) => ({ level, seed: newSeed() });
 
 export function App() {
   const route = useSyncExternalStore(subscribe, () => routeOf(window.location.hash));
