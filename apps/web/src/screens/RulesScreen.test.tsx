@@ -23,6 +23,11 @@ describe('RulesScreen', () => {
     }
   });
 
+  it('does not offer to skip an effect or a bonus', () => {
+    const { container } = render(<RulesScreen onBack={vi.fn()} />);
+    expect(container.textContent).not.toContain('skip');
+  });
+
   it('goes back', () => {
     const onBack = vi.fn();
     render(<RulesScreen onBack={onBack} />);

@@ -9,7 +9,7 @@ import type { Play, PlayDraft } from './usePlay';
 
 type Props = { card: Card; play: Play; onPlay(action: Action): void };
 
-function lineOf(card: Card, draft: PlayDraft, missing: Play['missing']): string {
+function lineOf(card: Card, draft: PlayDraft, { missing, match }: Play): string {
   const side = sideOf(card, draft.choice);
   const price = priceFor(card, draft.choice);
   switch (missing) {
@@ -28,12 +28,14 @@ function lineOf(card: Card, draft: PlayDraft, missing: Play['missing']): string 
     }
     case null:
       if (draft.choice === 'bare') return 'Face down, as a bare tree';
-      return price > 0 ? 'Paid' : 'Free';
+      if (price === 0) return 'Free';
+      if (match === null) return 'Paid';
+      return match ? 'Paid with a match' : 'Paid, no match';
   }
 }
 
 export function PlayPanel({ card, play, onPlay }: Props) {
-  const { draft, missing, action, choose, cancel } = play;
+  const { draft, action, choose, cancel } = play;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -63,7 +65,7 @@ export function PlayPanel({ card, play, onPlay }: Props) {
         <button type="button" className={styles.cancel} aria-label="Cancel" onClick={cancel}>
           ✕
         </button>
-        <p aria-live="polite">{lineOf(card, draft, missing)}</p>
+        <p aria-live="polite">{lineOf(card, draft, play)}</p>
         <button
           type="button"
           className={styles.bare}

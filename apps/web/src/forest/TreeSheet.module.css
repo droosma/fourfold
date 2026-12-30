@@ -60,6 +60,15 @@
   height: 56px;
   border-radius: 4px;
   object-fit: cover;
+  object-position: 50% 25%;
+}
+
+.place img[data-kind='siskin'] {
+  object-position: 50% 0;
+}
+
+.place img[data-kind='elk'] {
+  object-position: 50% 60%;
 }
 
 .place b {

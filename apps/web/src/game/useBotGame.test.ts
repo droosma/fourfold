@@ -1,7 +1,8 @@
 import { chooseAction, createDeck, newGame } from '@fourfold/engine';
 import type { GameEvent, GameState } from '@fourfold/engine';
 import { act, renderHook } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { createElement, StrictMode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadGame, saveGame } from './savedGame';
 import { useBotGame } from './useBotGame';
@@ -175,6 +176,16 @@ describe('useBotGame', () => {
     render({ level: 'easy', seed: PLAYER_STARTS }).unmount();
     render({ level: 'hard', seed: BOT_STARTS });
     expect(loadGame()).toMatchObject({ level: 'hard', state: { seed: BOT_STARTS } });
+  });
+
+  it('keeps the saved game until the new one is on the screen', () => {
+    render({ level: 'easy', seed: PLAYER_STARTS }).unmount();
+    const Probe = () => {
+      useBotGame({ level: 'hard', seed: BOT_STARTS });
+      return null;
+    };
+    renderToString(createElement(Probe));
+    expect(loadGame()).toMatchObject({ level: 'easy' });
   });
 
   it('starts a game when there is none to go on with', () => {

@@ -7,7 +7,7 @@ import { cardLabel } from './texts';
 
 export type SmallCardState = 'plain' | 'selected' | 'paying' | 'match' | 'new';
 
-type Props = { card: Card; state: SmallCardState; onPress(): void };
+type Props = { card: Card; state: SmallCardState; autoFocus?: boolean; onPress(): void };
 
 const STATE_WORDS: Record<SmallCardState, string | null> = {
   plain: null,
@@ -46,7 +46,7 @@ function layoutOf(card: Card) {
   return card.halves[0].side === 'above' ? styles.upright : styles.sideways;
 }
 
-export function SmallCard({ card, state, onPress }: Props) {
+export function SmallCard({ card, state, autoFocus, onPress }: Props) {
   const pressed = state === 'selected' || state === 'paying';
   return (
     <button
@@ -57,6 +57,7 @@ export function SmallCard({ card, state, onPress }: Props) {
       aria-label={cardLabel(card)}
       aria-description={[colorWords(card), STATE_WORDS[state]].filter(Boolean).join(', ')}
       aria-pressed={pressed}
+      autoFocus={autoFocus}
       onClick={onPress}
     >
       <Faces card={card} />

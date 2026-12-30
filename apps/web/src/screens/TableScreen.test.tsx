@@ -14,7 +14,7 @@ const open = [deck[40]!, deck[60]!];
 
 type Changes = Partial<GameState> & { player?: Partial<PlayerState>; bot?: Partial<PlayerState> };
 
-function show({ player, bot, ...changes }: Changes = {}, game: Partial<BotGame> = {}) {
+function gameOf({ player, bot, ...changes }: Changes, game: Partial<BotGame>) {
   const base = newGame('table', 0);
   const state: GameState = {
     ...base,
@@ -25,19 +25,22 @@ function show({ player, bot, ...changes }: Changes = {}, game: Partial<BotGame> 
     ],
     ...changes,
   };
-  const props = {
-    game: {
-      view: viewFor(state, 0),
-      level: 'normal' as const,
-      thinking: false,
-      recent: [],
-      act: vi.fn(() => null),
-      ...game,
-    },
-    onHome: vi.fn(),
-    onPlayAgain: vi.fn(),
+  return {
+    view: viewFor(state, 0),
+    level: 'normal' as const,
+    thinking: false,
+    recent: [],
+    act: vi.fn(() => null),
+    ...game,
   };
-  return { ...props, act: props.game.act, ...render(<TableScreen {...props} />) };
+}
+
+function show(changes: Changes = {}, game: Partial<BotGame> = {}) {
+  const props = { game: gameOf(changes, game), onHome: vi.fn(), onPlayAgain: vi.fn() };
+  const view = render(<TableScreen {...props} />);
+  const update = (after: Changes, more: Partial<BotGame> = {}) =>
+    view.rerender(<TableScreen {...props} game={gameOf(after, more)} />);
+  return { ...props, act: props.game.act, update, ...view };
 }
 
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
@@ -162,6 +165,75 @@ describe('TableScreen', () => {
     expect(screen.queryByRole('button', { name: 'Show the result' })).toBeNull();
   });
 
+  describe('closing a floor card', () => {
+    it('gives the focus back to the pressed floor card', () => {
+      show();
+      press(cardLabel(open[1]!));
+      press('Back');
+      expect(document.activeElement).toBe(button(cardLabel(open[1]!)));
+    });
+
+    it('gives the focus to the draw button after the card was taken', () => {
+      show();
+      press(cardLabel(open[1]!));
+      press('Take this card');
+      expect(document.activeElement).toBe(drawButton());
+    });
+
+    it('gives the focus to the status line when the draw button is off', () => {
+      const { update } = show();
+      press(cardLabel(open[1]!));
+      update({ current: 1, floor: [open[0]!] }, { thinking: true });
+      expect(document.activeElement?.textContent).toContain('The bot is playing');
+    });
+
+    it('closes when the bot takes the card and stays closed when the card comes back', () => {
+      const { update } = show({ current: 1 }, { thinking: true });
+      press(cardLabel(open[1]!));
+      update({ current: 1, floor: [open[0]!] }, { thinking: true });
+      expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull();
+      update({});
+      expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull();
+      expect(button(cardLabel(open[1]!))).toBeDefined();
+    });
+
+    it.each<[string, Changes, Partial<BotGame>]>([
+      ['the bot plays', { current: 1 }, { thinking: true }],
+      ['the first draw is done', { step: 'second-draw' }, {}],
+    ])('keeps the card and the tab on a press on the hand while %s', (_, changes, game) => {
+      show(changes, game);
+      press(/^Bot/);
+      press(cardLabel(open[0]!));
+      fireEvent.click(within(handRegion()).getAllByRole('button')[0]!);
+      expect(button('Take this card')).toBeDefined();
+      expect(button(/^Bot/).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('closes on a look at the forests, so the result can be shown again', () => {
+      const { update } = show();
+      press(cardLabel(open[0]!));
+      update({ result: { scores: [0, 0], winners: [0, 1] } });
+      press('Look at the forests');
+      expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull();
+      expect(document.activeElement).toBe(button('Show the result'));
+    });
+  });
+
+  it('shows only the result when the game ends with a drafted card and an open tree', () => {
+    const player: Partial<PlayerState> = {
+      hand: [cardById('tree-yew-1')],
+      forest: [{ cardId: 'host', kind: 'alder', guests: {} }],
+    };
+    const { update } = show({ player });
+    fireEvent.click(within(handRegion()).getByRole('button'));
+    press(/^Alder/);
+    update({ player, result: { scores: [0, 0], winners: [0, 1] } });
+    expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'A draw' })]);
+    press('Look at the forests');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+  });
+
   describe('playing a card', () => {
     const cardOf = (id: string) => deck.find((c) => c.id === id)!;
     const yew = cardOf('tree-yew-1');
@@ -188,6 +260,7 @@ describe('TableScreen', () => {
       expect(playButton().disabled).toBe(true);
       inHand(one);
       inHand(two);
+      expect(screen.getByText(/^Paid/).textContent).toBe('Paid, no match');
       press('Play');
       expect(act).toHaveBeenCalledExactlyOnceWith({
         type: 'play',
@@ -196,6 +269,21 @@ describe('TableScreen', () => {
         pay: [one.id, two.id],
       });
       expect(screen.getByRole('region', { name: 'Forest floor' })).toBeDefined();
+    });
+
+    it('says that a payment is a match', () => {
+      const same = cardOf('tree-yew-3');
+      show({ player: { hand: [yew, one, same] } });
+      const cards = within(handRegion()).getAllByRole('button');
+      cards.forEach((card) => fireEvent.click(card));
+      expect(screen.getByText('Paid with a match')).toBeDefined();
+    });
+
+    it('says only that a card without a match bonus is paid', () => {
+      show({ player: { hand: [two, one] } });
+      const cards = within(handRegion()).getAllByRole('button');
+      cards.forEach((card) => fireEvent.click(card));
+      expect(screen.getByText('Paid')).toBeDefined();
     });
 
     it('plays a guest on a tree of the own forest', () => {
