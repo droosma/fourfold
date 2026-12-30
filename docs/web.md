@@ -36,10 +36,15 @@ From top to bottom:
 - One tab for you and one for the bot, with trees, cards and points. A tab shows
   the forest of that player. The house button goes home.
 - The forest: a grid of trees with a small picture for each guest.
-- A line that tells what the bot did.
+- A line that tells what the bot did, and what you got from an effect or a bonus.
 - Your turn, the frost cards, the **Draw** button and the forest floor. A first
   hand without a tree also gets **Swap this hand**.
 - Your hand.
+
+The table marks what changed. The tree that the last played card changed or added
+has an outline, on the tab of the player who played it. The cards that came into
+your hand with your last action have the label **New**. The label goes away while
+you play a card, and with your next action.
 
 These parts open on top of the table or in its middle:
 

@@ -8,6 +8,7 @@ import type { SmallCardState } from '../cards/SmallCard';
 import { botMessage } from '../table/botMessage';
 import { Floor, FloorCard } from '../table/Floor';
 import { Hand } from '../table/Hand';
+import { freshTree, newCards } from '../table/marks';
 import { PlayerTabs } from '../table/PlayerTabs';
 import { PlayPanel } from '../table/PlayPanel';
 import { StatusBar } from '../table/StatusBar';
@@ -32,6 +33,7 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
     { name: 'Bot', forest: bot.forest, score: bot.score, cards: bot.handCount },
   ];
   const shown = forests[tab]!;
+  const got = newCards(recent, view.seat);
   const card = view.floor.find((open) => open.id === peeked);
   const canTake = !view.result && !thinking && view.hand.length < HAND_LIMIT;
   const drafted = view.result ? undefined : view.hand.find((held) => held.id === draft?.cardId);
@@ -60,7 +62,8 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
   function stateOf(held: Card): SmallCardState {
     if (held.id === draft?.cardId) return 'selected';
     if (draft?.pay.includes(held.id)) return 'paying';
-    return play.matches(held) ? 'match' : 'plain';
+    if (play.matches(held)) return 'match';
+    return !draft && got.has(held.id) ? 'new' : 'plain';
   }
 
   function stepTree(delta: -1 | 1) {
@@ -95,6 +98,7 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
         score={shown.score}
         empty={tab === 0 ? undefined : 'The bot has no trees yet.'}
         target={target}
+        fresh={freshTree(recent, tab === 0 ? view.seat : bot.seat, shown.forest)}
         onPress={target ? play.pressTree : setOpenedTree}
       />
       <p className={styles.message} role="status">

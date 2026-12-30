@@ -21,6 +21,10 @@ function takenName(cardId: CardId): string {
   return card.halves.map((half) => GUEST_TEXT[half.kind].name).join(' / ');
 }
 
+function countOf({ cards }: Extract<GameEvent, { type: 'gained' }>): number {
+  return Array.isArray(cards) ? cards.length : cards;
+}
+
 function sentenceOf(event: GameEvent): string | null {
   switch (event.type) {
     case 'handSwapped':
@@ -30,7 +34,7 @@ function sentenceOf(event: GameEvent): string | null {
     case 'played':
       return `The bot played ${playedName(event)}`;
     case 'gained':
-      return `The bot got ${cardCount(Array.isArray(event.cards) ? event.cards.length : event.cards)}`;
+      return `The bot got ${cardCount(countOf(event))}`;
     case 'anotherTurn':
       return 'The bot gets another turn';
     case 'frost':
@@ -42,16 +46,31 @@ function sentenceOf(event: GameEvent): string | null {
   }
 }
 
-/** What the player has to know of the events: all that the bot did, and what happened to both. */
+/** What the player has to know of the events: all that the bot did, what the player got, and what happened to both. */
 export function botMessage(events: readonly GameEvent[], bot: PlayerIndex): string {
   const sentences: string[] = [];
   let fromPile = 0;
+  let got = events.reduce(
+    (sum, event) => (event.type === 'gained' && event.player !== bot ? sum + countOf(event) : sum),
+    0,
+  );
   const flush = () => {
     if (fromPile > 0) sentences.push(`The bot drew ${cardCount(fromPile)} from the pile`);
     fromPile = 0;
   };
   for (const event of events) {
-    if ('player' in event && event.player !== bot) continue;
+    if ('player' in event && event.player !== bot) {
+      if (event.type === 'gained' && got > 0) {
+        flush();
+        sentences.push(`You got ${cardCount(got)}`);
+        got = 0;
+      }
+      if (event.type === 'anotherTurn') {
+        flush();
+        sentences.push('You get another turn');
+      }
+      continue;
+    }
     if (event.type === 'drew' && event.source === 'pile') {
       fromPile += 1;
       continue;
