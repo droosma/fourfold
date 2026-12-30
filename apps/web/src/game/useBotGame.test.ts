@@ -101,6 +101,22 @@ describe('useBotGame', () => {
     );
   });
 
+  it('keeps both draws of a turn of the player until the next action of the player', () => {
+    const { result } = render({ level: 'normal', seed: PLAYER_STARTS });
+    const draw = () => act(() => void result.current.act({ type: 'draw', source: 'pile' }));
+    const draws = () =>
+      result.current.recent.filter((event) => event.type === 'drew' && event.player === 0);
+
+    draw();
+    expect(draws()).toHaveLength(1);
+    draw();
+    expect(draws()).toHaveLength(2);
+    while (result.current.thinking) wait();
+    expect(draws()).toHaveLength(2);
+    draw();
+    expect(draws()).toHaveLength(1);
+  });
+
   it('lets a bot with another turn act again', () => {
     const yews = createDeck().cards.filter((card) => card.type === 'tree' && card.kind === 'yew');
     const base = newGame(PLAYER_STARTS, 0);

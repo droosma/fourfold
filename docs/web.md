@@ -43,8 +43,9 @@ From top to bottom:
 
 The table marks what changed. The tree that the last played card changed or added
 has an outline, on the tab of the player who played it. The cards that came into
-your hand with your last action have the label **New**. The label goes away while
-you play a card, and with your next action.
+your hand with your last action have the label **New**. When you draw two cards in
+one turn, both have the label. The label goes away while you play a card, and with
+your first action of your next turn.
 
 These parts open on top of the table or in its middle:
 
