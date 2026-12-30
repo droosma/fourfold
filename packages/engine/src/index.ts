@@ -31,3 +31,7 @@ export { canAfford, isMatch, openTrees, priceOf } from './moves';
 export type { EffectEvent } from './effects';
 export { chooseAction } from './bot';
 export type { BotLevel } from './bot';
+export { playGame } from './simulate';
+export type { Step } from './simulate';
+export { measureBalance } from './balance';
+export type { Balance, SpeciesBalance } from './balance';
