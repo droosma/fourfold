@@ -47,6 +47,8 @@ export type InitBody = {
 
 export type EndInviteBody = { playerId: string };
 
+export type OpponentBody = { playerId: string };
+
 export type AnswerRematchBody = { playerId: string; accept: boolean };
 
 type Move = Extract<ClientMessage, { type: 'act' | 'resign' | 'claimTimeout' }>;
@@ -163,6 +165,9 @@ export class GameRoom extends DurableObject<Env> {
       return new Response(null, { status });
     }
     const { pathname } = new URL(request.url);
+    if (pathname === '/opponent') {
+      return this.opponentOf(await request.json<OpponentBody>());
+    }
     if (pathname === '/status') {
       const found = await getRoom(this.ctx.storage);
       return new Response(null, { status: found && !found.removalFailures ? 204 : 404 });
@@ -252,6 +257,15 @@ export class GameRoom extends DurableObject<Env> {
       await this.expire();
     });
     await this.followChange();
+  }
+
+  private async opponentOf({ playerId }: OpponentBody): Promise<Response> {
+    const room = await getRoom(this.ctx.storage);
+    const seat = ([0, 1] as const).find((index) => room?.seats[index].playerId === playerId);
+    if (seat === undefined || !(await getGame(this.ctx.storage))) {
+      return new Response(null, { status: 404 });
+    }
+    return Response.json({ opponentId: room!.seats[otherSeat(seat)].playerId });
   }
 
   private async endInvite(playerId: string): Promise<204 | 404 | 409> {

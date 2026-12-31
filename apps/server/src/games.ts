@@ -70,6 +70,22 @@ export async function saveGame(db: D1Database, game: FinishedGame): Promise<void
   ]);
 }
 
+export async function savedOpponent(
+  db: D1Database,
+  gameId: string,
+  playerId: string,
+): Promise<string | null | undefined> {
+  const row = await db
+    .prepare(
+      `SELECT theirs.player_id AS id FROM game_players mine
+       JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat != mine.seat
+       WHERE mine.game_id = ?1 AND mine.player_id = ?2`,
+    )
+    .bind(gameId, playerId)
+    .first<{ id: string | null }>();
+  return row ? row.id : undefined;
+}
+
 export async function readStatsCounts(db: D1Database, playerId: string): Promise<StatsCounts> {
   const statements = [
     `SELECT outcome, COUNT(*) AS games,

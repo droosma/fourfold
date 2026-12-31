@@ -40,9 +40,14 @@ curl http://localhost:5173/api/health
 | `POST /api/auth/signout` | 204: ends the session |
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt }` |
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
-| `DELETE /api/me` | 204: removes the player, the identities and the sessions, takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
+| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
 | `GET /api/me/games` | 200 `{ open, finished, rematches }`: the [open games](#open-games), the last [finished games](#finished-games) and the [rematch](#rematches) requests, with `Cache-Control: no-store` |
 | `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
+| `GET /api/me/friends` | 200 `{ friends, requests }`: the [friends](#friends) and the requests that wait for you, with `Cache-Control: no-store` |
+| `POST /api/me/friends/:id` | 204: accepts a [friend](#friends) request, 404 without one, 409 `{ error, player }` at a limit |
+| `DELETE /api/me/friends/:id` | 204: declines a request or ends a friendship, or 404 without either |
+| `GET /api/games/:id/friend` | 200 `{ friend }`: `friend`, `asked` or `none` for the other player of the game, or 404 |
+| `POST /api/games/:id/friend` | 200 `{ friend }`: `asked` or `friend`, 404 when you have no seat in a dealt game, 409 `{ error: 'player-gone' }`, or 409 `{ error, player }` at a limit |
 | `POST /api/games` with `{ pace? }` | 201 `{ gameId }`, 400 for a bad body, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
 | `POST /api/games/:id/rematch` | 200 `{ gameId }` of the [rematch](#rematches), 404 without a request to accept, 409 `{ error, player }` when a player cannot start, 503 `{ error: 'unavailable' }` when the database or the new room fails |
 | `DELETE /api/games/:id/rematch` | 204: declines a [rematch](#rematches) request, or 404 without one |
@@ -252,6 +257,23 @@ When the database or the new room fails after two votes, the votes stay and the
 room tries again after 5 seconds while a player is connected. When nobody is
 connected then, it tries again when a player joins the finished game.
 
+## Friends
+
+A player asks the other player of a game to be friends, from the deal on and also
+after the end. Two players are friends when one asks and the other accepts, or
+when both ask. A player who declines is not reported: for the player who asked,
+the request still reads as `asked` and cannot be sent again. The player who
+declined can ask, which makes both friends at once. Either friend can end a
+friendship, and then each can ask again.
+
+A player has at most 100 friends, 100 open requests sent and 100 requests that
+wait. The 409 has `error` (`too-many-friends` or `too-many-requests`) and
+`player` (`you` or `opponent`), who is at the limit.
+
+Each item of `friends` and `requests` has an `id` and a `name`. The id is that of
+the friendship: no reply has the id of a player. `friends` is by name, and
+`requests` has the newest first.
+
 ## Statistics
 
 `GET /api/me/stats` counts all saved games of the signed-in player. It takes no
@@ -313,6 +335,7 @@ are in `apps/server/migrations`.
 | `identities` | the Google or dev sign-in that belongs to a player |
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
 | `rematch_invites` | one row for each rematch request that waits: the finished game, who asks, who is asked, the pace and the times |
+| `friendships` | one row for each pair of players with a friend request or a friendship: who asked, who is asked, when, and `asked`, `friends` or `declined` |
 | `open_games` | one row for each player of an open game: the pace, the turn and the end of the turn |
 | `games` | one row for each [finished game](#finished-games): the pace, the times of the deal and of the end, who started and how it ended |
 | `game_players` | one row for each seat of a finished game: the player or nothing, `won`, `lost` or `draw`, and the summary as JSON |

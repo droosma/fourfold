@@ -16,6 +16,7 @@ const SENTENCE_OF_TABLE: Record<string, string> = {
   games: 'The result of each finished game',
   game_players: 'For each of its two players',
   rematch_invites: 'A rematch request that waits for an answer',
+  friendships: 'A friend request or a friendship',
 };
 
 const tablesOf = (sql: string) =>

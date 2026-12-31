@@ -2,6 +2,7 @@ import { NewGame } from '@fourfold/protocol';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
+import { answerFriend, getGameFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
@@ -165,6 +166,21 @@ export default {
     }
     if (request.method === 'GET' && pathname === '/api/me/stats') {
       return forPlayer(request, env, (player) => getMyStats(env, player));
+    }
+    if (request.method === 'GET' && pathname === '/api/me/friends') {
+      return forPlayer(request, env, (player) => getMyFriends(env, player));
+    }
+    const friendshipId = /^\/api\/me\/friends\/([^/]+)$/.exec(pathname)?.[1];
+    if ((request.method === 'POST' || request.method === 'DELETE') && friendshipId !== undefined) {
+      const accept = request.method === 'POST';
+      return forPlayer(request, env, (player) => answerFriend(env, friendshipId, player, accept));
+    }
+    const friendOf = /^\/api\/games\/([^/]+)\/friend$/.exec(pathname)?.[1];
+    if (request.method === 'GET' && friendOf !== undefined) {
+      return forPlayer(request, env, (player) => getGameFriend(env, friendOf, player));
+    }
+    if (request.method === 'POST' && friendOf !== undefined) {
+      return forPlayer(request, env, (player) => postGameFriend(env, friendOf, player));
     }
     if (request.method === 'POST' && pathname === '/api/games') {
       return forPlayer(request, env, (player) => createGame(request, env, player));
