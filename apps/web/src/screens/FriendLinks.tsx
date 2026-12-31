@@ -145,11 +145,12 @@ function LinkRow({ item, now, busy, onShare, onRename, onExtend, onStop }: RowPr
 type Props = { playerId: string; onSignedOut(): void };
 
 export function FriendLinks({ playerId, onSignedOut }: Props) {
-  const { links, now, reload } = useFriendLinks();
+  const { links, failed, now, reload } = useFriendLinks(playerId);
   const codes = savedLinkCodes(playerId);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const mounted = useMounted();
 
   function start() {
@@ -198,6 +199,7 @@ export function FriendLinks({ playerId, onSignedOut }: Props) {
   }
 
   async function stopAll() {
+    setAsking(false);
     const done = await change(stopFriendLinks, 'Could not stop your links. Try again.');
     if (done) setMessage('All your links are stopped.');
   }
@@ -209,6 +211,14 @@ export function FriendLinks({ playerId, onSignedOut }: Props) {
       </button>
       <p role="status">{message}</p>
       {shown && <p className={styles.url}>{shown}</p>}
+      {failed && (
+        <>
+          <p role="alert">Your links did not load.</p>
+          <button type="button" className={buttons.go} onClick={reload}>
+            Try again
+          </button>
+        </>
+      )}
       {links.length > 0 && (
         <section className={styles.links} aria-labelledby="links-title">
           <h2 id="links-title">Your links</h2>
@@ -251,15 +261,36 @@ export function FriendLinks({ playerId, onSignedOut }: Props) {
               );
             })}
           </ul>
-          {links.length > 1 && (
+          {links.length > 1 && !asking && (
             <button
               type="button"
               className={buttons.button}
               disabled={busy}
-              onClick={() => void stopAll()}
+              onClick={() => setAsking(true)}
             >
               Stop all links
             </button>
+          )}
+          {links.length > 1 && asking && (
+            <>
+              <p>Stop all links? Your friends stay your friends.</p>
+              <button
+                type="button"
+                className={buttons.button}
+                disabled={busy}
+                onClick={() => void stopAll()}
+              >
+                Stop links
+              </button>
+              <button
+                type="button"
+                className={buttons.go}
+                autoFocus
+                onClick={() => setAsking(false)}
+              >
+                Keep
+              </button>
+            </>
           )}
         </section>
       )}
