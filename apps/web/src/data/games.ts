@@ -14,6 +14,8 @@ const MADE_KEY = 'fourfold.made';
 const MADE_KEPT = 20;
 const REFRESH_MS = 60_000;
 
+export const TOO_MANY_GAMES = 'You have too many open games. Finish or cancel one first.';
+
 function madeGames(): string[] {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(MADE_KEY) ?? '[]');
@@ -79,7 +81,7 @@ export async function cancelGame(gameId: string): Promise<CancelResult> {
 
 type Loaded = { games: MyGames | null; failed: boolean; signedOut?: boolean };
 
-async function loadGames(): Promise<Loaded> {
+export async function loadGames(): Promise<Loaded> {
   try {
     const response = await apiFetch('/api/me/games');
     if (response.status === 401) {

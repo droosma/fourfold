@@ -56,7 +56,7 @@ The part of the address after `#` selects the screen.
 | --- | --- | --- |
 | Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile**, the open games, the [invites and rematch requests](#what-waits-for-you) and, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
-| New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`. See [start a game](#start-a-game) |
+| New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`, or a friend to invite. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
 | Online game | `#/game/<id>` | the table of a game against a person. See [an online game](#an-online-game) |
 | My games | `#/games` | the open and the finished games. See [my games](#my-games) |
@@ -135,7 +135,8 @@ moves. A reload shows the same line. See
 [`lastMoves`](server.md#reconnects).
 
 Before the table, the screen says that it opens the game or waits for the other
-player. The maker of the game sees [the link](#start-a-game) instead. When you
+player. The maker of the game sees [the link](#start-a-game) instead, or after an invite
+[the friend](#invite-a-friend). When you
 cannot join, it says why, and **Home** leads back: the game has two players, you
 have too many open games, the game is no longer there, or the game is open in
 another page.
@@ -200,7 +201,28 @@ that you can leave. When the
 server gives no answer to the request for a game, the app does not ask again: Home
 lists the game if it was made.
 
-Home lists the open games, with **Your turn** or **Their turn**. A game before the
+### Invite a friend
+
+A player who has friends can invite one instead of sharing a link, in two places:
+
+- **Play with someone** lists the friends below **Get a link**. A tap on a name
+  invites that friend to a game of the chosen kind.
+- **Play** next to a friend on [Friends](#friends) shows Live and Anytime. A tap on one
+  sends the invite.
+
+The waiting screen names the friend and shows the time that is left of the
+[invite](server.md#invites). **Cancel invite** takes it back. When the friend
+declines, the screen says that the friend cannot play now. When the time is over, it
+says that the friend did not answer. Both have a button that invites the friend again.
+
+When the two have an open invite already, the app opens that game and makes no second
+one. When the friend sent that invite, a line asks you to answer it first.
+
+The name of the friend is in this browser only. On another device, the waiting screen
+of the game shows the link, which only the invited friend can use.
+
+Home lists the open games, with **Your turn** or **Their turn**. A game with an invite shows **Waiting for** the name of the friend, with
+**Invite sent**. A game before the
 deal shows **Share the link** while nobody else has a seat, and else
 **Not started**. Tap a game to open it. When the list cannot load, Home says so.
 
@@ -213,7 +235,7 @@ and comes back.
   least time left comes first. A row has the other player, Live or Anytime and the time
   left. Tap a row to open the game.
 - A game that waits for its link also has **Share the link** and **Cancel game**, which
-  asks once.
+  asks once. A game with an invite names the friend and has only **Cancel invite**.
 - **Finished** has the last [finished games](server.md#finished-games): the result,
   both scores with your score first, and Live or Anytime. After a resignation or a
   timeout, the row also says who did it.
@@ -230,7 +252,8 @@ signed-out player signs in first and comes back.
 - **Invite a friend** makes a [friend link](#friend-links) and shares it. **Your
   links** lists the links that work.
 - **Requests** shows when a request waits, each with **Accept** and **No thanks**.
-- **Your friends** has each friend with **End friendship**, which asks once.
+- **Your friends** has each friend with **Play**, which [invites](#invite-a-friend) the
+  friend, and **End friendship**, which asks once.
 
 When an answer does not work, a line says why. The list loads again when the page
 comes back. When a load fails, the screen says so and has **Try again**. On a device
@@ -338,6 +361,7 @@ The game is in the local storage of the browser:
 | `fourfold.signedIn` | present while a player is signed in here |
 | `fourfold.made` | the ids of the last 20 games that this device made, until sign-out or account deletion |
 | `fourfold.friendLinks.<player id>` | the codes of the friend links that this device made, until the list loads without the link, or account deletion |
+| `fourfold.invites` | the last 10 invites that this device sent, each with the game, the friend, the kind and its end. One goes when its game starts or is cancelled, all at sign-out or account deletion |
 
 The code of an opened friend link is in `sessionStorage` under `fourfold.friendLink`,
 until you answer it or close the tab. `fourfold.blocked` there has the ids of the games

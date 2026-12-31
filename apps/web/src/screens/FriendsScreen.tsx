@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { limitText, useFriends } from '../data/friends';
 import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
+import { useInvite } from '../data/useInvite';
 import buttons from '../ui/Button.module.css';
 import { useMounted } from '../ui/useMounted';
 import styles from './FriendsScreen.module.css';
 import page from './GamesScreen.module.css';
 import { FriendLinks } from './FriendLinks';
+import { PaceChoice } from './PaceChoice';
 import { ServerAway } from './ServerAway';
 
 const RETURN_TO = '#/friends';
@@ -49,21 +51,54 @@ type FriendProps = { friend: FriendItem; busy: boolean; onEnd(): void };
 function Friend({ friend, busy, onEnd }: FriendProps) {
   const [asking, setAsking] = useState(false);
   const [kept, setKept] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const {
+    invite,
+    busy: inviting,
+    message,
+  } = useInvite(RETURN_TO, (gameId) => {
+    window.location.hash = `#/game/${gameId}`;
+  });
 
   return (
     <li className={styles.friend}>
       <strong>{friend.name}</strong>
-      {!asking && (
-        <button
-          type="button"
-          className={buttons.button}
-          aria-label={`End friendship with ${friend.name}`}
-          autoFocus={kept}
-          disabled={busy}
-          onClick={() => setAsking(true)}
-        >
-          End friendship
-        </button>
+      {!asking && !choosing && (
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={buttons.go}
+            aria-label={`Play with ${friend.name}`}
+            disabled={busy}
+            onClick={() => setChoosing(true)}
+          >
+            Play
+          </button>
+          <button
+            type="button"
+            className={buttons.button}
+            aria-label={`End friendship with ${friend.name}`}
+            autoFocus={kept}
+            disabled={busy}
+            onClick={() => setAsking(true)}
+          >
+            End friendship
+          </button>
+        </div>
+      )}
+      {choosing && (
+        <div className={styles.choice}>
+          <PaceChoice disabled={inviting} onChange={(pace) => void invite(friend, pace)} />
+          <p role="alert">{message}</p>
+          <button
+            type="button"
+            className={buttons.button}
+            disabled={inviting}
+            onClick={() => setChoosing(false)}
+          >
+            Back
+          </button>
+        </div>
       )}
       {asking && (
         <>

@@ -4,9 +4,9 @@ import { PACE_LINE, PACE_TEXT } from '../data/relaxed';
 import buttons from '../ui/Button.module.css';
 import styles from './PaceChoice.module.css';
 
-type Props = { pace: Pace; onChange(pace: Pace): void };
+type Props = { pace?: Pace; disabled?: boolean; onChange(pace: Pace): void };
 
-export function PaceChoice({ pace, onChange }: Props) {
+export function PaceChoice({ pace, disabled, onChange }: Props) {
   const id = useId();
   return (
     <div className={styles.choice} role="group" aria-label="Kind of game">
@@ -15,7 +15,8 @@ export function PaceChoice({ pace, onChange }: Props) {
           key={option}
           type="button"
           className={`${buttons.button} ${styles.option}`}
-          aria-pressed={option === pace}
+          aria-pressed={pace && option === pace}
+          disabled={disabled}
           aria-labelledby={`${id}-${option}-title`}
           aria-describedby={`${id}-${option}-line`}
           onClick={() => onChange(option)}

@@ -1,8 +1,10 @@
 import type { ErrorCode } from '@fourfold/protocol';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { forgetInvite, sentInvite } from '../data/invite';
 import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
 import { useOnlineGame } from '../game/useOnlineGame';
+import { InviteOver, InviteWaiting, isInviteEnd, useTakeBack } from './InviteWaiting';
 import { Notice } from './Notice';
 import { ServerAway } from './ServerAway';
 import { TableScreen } from './TableScreen';
@@ -46,11 +48,33 @@ export function GameScreen({ gameId, onHome }: Props) {
 function OnlineGame({ gameId, onHome }: Props) {
   const { state, game } = useOnlineGame(gameId);
   const rematchId = state.rematch?.gameId;
+  const [sent] = useState(() => sentInvite(gameId));
+  const takeBack = useTakeBack(gameId, onHome);
+  const dealt = game !== null;
+
+  useEffect(() => {
+    if (dealt) forgetInvite(gameId);
+  }, [dealt, gameId]);
 
   useEffect(() => {
     if (rematchId) window.location.replace(`#/game/${rematchId}`);
   }, [rematchId]);
 
+  const waits =
+    !game && state.phase === 'waiting' && state.seat === 0 && state.opponentName === null;
+  if (sent && !game && (waits || takeBack.busy)) {
+    return (
+      <InviteWaiting
+        sent={sent}
+        endsAt={state.linkEndsAt ?? sent.endsAt}
+        takeBack={takeBack}
+        onHome={onHome}
+      />
+    );
+  }
+  if (sent && !game && isInviteEnd(state.refusal)) {
+    return <InviteOver sent={sent} refusal={state.refusal} onHome={onHome} />;
+  }
   if (state.phase === 'refused') {
     return (
       <Notice onHome={onHome}>
@@ -58,7 +82,7 @@ function OnlineGame({ gameId, onHome }: Props) {
       </Notice>
     );
   }
-  if (!game && state.phase === 'waiting' && state.seat === 0 && state.opponentName === null) {
+  if (waits) {
     return (
       <WaitingScreen
         gameId={gameId}

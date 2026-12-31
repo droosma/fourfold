@@ -1,0 +1,17 @@
+.friends h2 {
+  margin: 8px 0 0;
+  font-size: 18px;
+}
+
+.friends ul {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.friends li button {
+  width: 100%;
+  overflow-wrap: anywhere;
+}

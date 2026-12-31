@@ -4,9 +4,9 @@ import { keepFocusInside } from '../ui/keepFocusInside';
 import sheet from '../ui/Sheet.module.css';
 import styles from './DeleteAccountSheet.module.css';
 
-type Props = { onStop(): void; onKeep(): void };
+type Props = { says?: string; onStop(): void; onKeep(): void };
 
-export function StopGameSheet({ onStop, onKeep }: Props) {
+export function StopGameSheet({ says = 'The link will stop working.', onStop, onKeep }: Props) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onKeep();
@@ -27,7 +27,7 @@ export function StopGameSheet({ onStop, onKeep }: Props) {
         }}
       >
         <h2 id="stop-title">Stop this game?</h2>
-        <p>The link will stop working.</p>
+        <p>{says}</p>
         <button type="button" className={buttons.button} onClick={onStop}>
           Stop game
         </button>
