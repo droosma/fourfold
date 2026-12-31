@@ -8,6 +8,11 @@ export const RENEW_AFTER_MS = 60 * 60 * 1000;
 
 const MAX_AGE_MS = IDLE_GAME_MS + RENEW_AFTER_MS;
 
+export const openGameCutoff = (now: number) => now - MAX_AGE_MS;
+
+export const NO_OPEN_GAME = `NOT EXISTS (SELECT 1 FROM open_games
+  WHERE player_id = ?1 AND COALESCE(moved_at, opened_at) >= ?2)`;
+
 export async function claimOpenGame(
   db: D1Database,
   gameId: string,
@@ -21,7 +26,7 @@ export async function claimOpenGame(
        WHERE (SELECT COUNT(*) FROM open_games
               WHERE player_id = ?2 AND COALESCE(moved_at, opened_at) >= ?4) < ?5`,
     )
-    .bind(gameId, playerId, now, now - MAX_AGE_MS, MAX_OPEN_GAMES)
+    .bind(gameId, playerId, now, openGameCutoff(now), MAX_OPEN_GAMES)
     .run();
   if (meta.changes > 0) {
     return true;
@@ -68,7 +73,7 @@ export async function listOpenGames(
        WHERE mine.player_id = ?1 AND COALESCE(mine.moved_at, mine.opened_at) >= ?2
        ORDER BY mine.opened_at DESC, mine.game_id`,
     )
-    .bind(playerId, now - MAX_AGE_MS)
+    .bind(playerId, openGameCutoff(now))
     .all<{
       gameId: string;
       openedAt: number;

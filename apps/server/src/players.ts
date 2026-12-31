@@ -1,5 +1,7 @@
 import { MAX_NAME_LENGTH, PlayerName } from '@fourfold/protocol';
 
+import { NO_OPEN_GAME, openGameCutoff } from './openGames.js';
+
 export type Player = {
   id: string;
   name: string;
@@ -96,13 +98,16 @@ export async function renamePlayer(
   return row && toPlayer(row);
 }
 
-export async function deletePlayer(db: D1Database, id: string): Promise<void> {
-  await db.batch(
+export async function deletePlayer(db: D1Database, id: string, now: number): Promise<boolean> {
+  const results = await db.batch(
     [
-      'DELETE FROM open_games WHERE player_id = ?',
-      'DELETE FROM sessions WHERE player_id = ?',
-      'DELETE FROM identities WHERE player_id = ?',
-      'DELETE FROM players WHERE id = ?',
-    ].map((statement) => db.prepare(statement).bind(id)),
+      'DELETE FROM open_games WHERE player_id = ?1',
+      'DELETE FROM sessions WHERE player_id = ?1',
+      'DELETE FROM identities WHERE player_id = ?1',
+      'DELETE FROM players WHERE id = ?1',
+    ].map((statement) =>
+      db.prepare(`${statement} AND ${NO_OPEN_GAME}`).bind(id, openGameCutoff(now)),
+    ),
   );
+  return results.at(-1)!.meta.changes > 0;
 }

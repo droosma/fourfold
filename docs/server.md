@@ -72,7 +72,9 @@ Each item of `open` has these fields, newest first:
 
 The room writes these rows when the turn or its end changes. Another move writes
 them only after one hour. When the database fails, the game goes on and the room
-tries again later. A row without a move for 25 hours does not count.
+tries again later. This also applies to a room that expires: it seats nobody and
+keeps only what it needs to remove its rows. It stops after 35 tries. A row
+without a move for 25 hours does not count.
 
 ## Sign in with Google
 

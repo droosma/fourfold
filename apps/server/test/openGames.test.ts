@@ -4,9 +4,16 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { MyGames } from '@fourfold/protocol';
 
-import { IDLE_GAME_MS, JOIN_WAIT_MS, LIVE_TURN_MS } from '../src/clock.js';
+import {
+  IDLE_GAME_MS,
+  JOIN_WAIT_MS,
+  LIVE_TURN_MS,
+  MAX_REMOVALS,
+  rowRetryDelay,
+} from '../src/clock.js';
 import { MAX_OPEN_GAMES, RENEW_AFTER_MS, claimOpenGame, listOpenGames } from '../src/openGames.js';
-import { getGame, putGame } from '../src/storage.js';
+import { deletePlayer } from '../src/players.js';
+import { getGame, getRoom, putGame, putRoom } from '../src/storage.js';
 import {
   ORIGIN,
   type SignedIn,
@@ -17,6 +24,7 @@ import {
   postGame,
   readStorage,
   roomOf,
+  seatVersionIsOld,
   setClock,
   signIn,
 } from './helpers.js';
@@ -120,6 +128,21 @@ describe('GET /api/me/games', () => {
     });
   });
 
+  it('follows the new end of the turn when a deploy closes a socket', async () => {
+    setClock(START);
+    const room = await dealtRoom();
+    await seatVersionIsOld(room.stub, 1);
+    setClock(START + 50_000);
+
+    room.clients[1]!.close();
+
+    await vi.waitFor(async () =>
+      expect(await openOf(room.players[0])).toMatchObject([
+        { endsAt: START + 50_000 + LIVE_TURN_MS },
+      ]),
+    );
+  });
+
   it('lists no game after the end', async () => {
     const room = await dealtRoom();
 
@@ -213,6 +236,15 @@ describe('DELETE /api/me with an open game', () => {
     expect(await response.json()).toEqual({ error: 'open-games' });
     expect(await openOf(host)).toHaveLength(1);
   });
+
+  it('deletes nothing when a game opened after an earlier check', async () => {
+    const ana = await signIn();
+    await createMany(ana, 1);
+
+    expect(await deletePlayer(env.DB, ana.player.id, Date.now())).toBe(false);
+
+    expect(await openOf(ana)).toHaveLength(1);
+  });
 });
 
 describe('when D1 fails', () => {
@@ -246,6 +278,49 @@ describe('when D1 fails', () => {
     }
     const again = await join(gameId, bo);
     expect(await nextOf(again, 'joined')).toMatchObject({ seat: 1 });
+  });
+
+  it('removes the row of an expired room later, and seats nobody meanwhile', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setClock(START);
+    const { gameId, host, stub } = await createRoom();
+    setClock(START + JOIN_WAIT_MS);
+    await breakOpenGames();
+    try {
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+      const late = await join(gameId, host);
+      expect(await late.next()).toMatchObject({ type: 'error', code: 'expired' });
+      expect(await late.closed).toBe(1008);
+    } finally {
+      await repairOpenGames();
+    }
+    const retryAt = START + JOIN_WAIT_MS + rowRetryDelay(1);
+    expect((await readStorage(stub)).alarm).toBe(retryAt);
+
+    setClock(retryAt);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+
+    expect(await openOf(host)).toEqual([]);
+    expect(await readStorage(stub)).toMatchObject({ keys: [], alarm: null });
+  });
+
+  it('gives up on the row of an expired room after the last try', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setClock(START);
+    const { stub } = await createRoom();
+    await runInDurableObject(stub, async (_room, { storage }) => {
+      const room = (await getRoom(storage))!;
+      await putRoom(storage, { ...room, removalFailures: MAX_REMOVALS - 1 });
+    });
+    setClock(START + JOIN_WAIT_MS);
+    await breakOpenGames();
+    try {
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+    } finally {
+      await repairOpenGames();
+    }
+
+    expect(await readStorage(stub)).toMatchObject({ keys: [], alarm: null });
   });
 
   it('goes on with the game and writes the rows later', async () => {
