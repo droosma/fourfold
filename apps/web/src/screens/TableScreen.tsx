@@ -47,8 +47,8 @@ export function TableScreen({ game, notice, onHome, onPlayAgain }: TableProps) {
   const got = newCards(recent, view.seat);
   const card = view.floor.find((open) => open.id === peeked);
   const drafted = view.result ? undefined : view.hand.find((held) => held.id === draft?.cardId);
-  const showResult = view.result !== null && !looking;
   const target = targetOf();
+  const result = looking ? null : view.result;
 
   if (peeked !== null && !card) closeFloorCard('draw');
 
@@ -166,7 +166,7 @@ export function TableScreen({ game, notice, onHome, onPlayAgain }: TableProps) {
               view={view}
               opponent={name}
               waiting={waiting}
-              focusDraw={returnTo === 'draw' && openedTree === null && !showResult}
+              focusDraw={returnTo === 'draw' && openedTree === null && !result}
               onDraw={() => act({ type: 'draw', source: 'pile' })}
               onSwap={() => act({ type: 'swapHand' })}
               onResult={looking ? () => setLooking(false) : undefined}
@@ -176,7 +176,7 @@ export function TableScreen({ game, notice, onHome, onPlayAgain }: TableProps) {
         )}
       </div>
       <Hand cards={view.hand} stateOf={stateOf} onPress={pressHand} />
-      {openedTree !== null && !showResult && (
+      {openedTree !== null && !result && (
         <TreeSheet
           forest={shown.forest}
           score={shown.score}
@@ -185,10 +185,10 @@ export function TableScreen({ game, notice, onHome, onPlayAgain }: TableProps) {
           onClose={() => setOpenedTree(null)}
         />
       )}
-      {showResult && (
+      {result && (
         <ResultSheet
-          view={view}
-          opponent={opponent}
+          game={game}
+          result={result}
           onPlayAgain={onPlayAgain}
           onLook={() => {
             closeFloorCard(null);

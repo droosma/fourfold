@@ -1,5 +1,5 @@
 import { newGame, scoreForest, viewFor } from '@fourfold/engine';
-import type { PlacedTree, PlayerIndex, PlayerView } from '@fourfold/engine';
+import type { EndReason, PlacedTree, PlayerIndex, PlayerView } from '@fourfold/engine';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ResultSheet } from './ResultSheet';
@@ -21,16 +21,13 @@ const forest: PlacedTree[] = [
   { cardId: 'last', kind: 'alder', guests: { below: { cardId: 'g5', kind: 'newt' } } },
 ];
 
-function show(winners: PlayerIndex[], opponent = bot) {
+function show(winners: PlayerIndex[], opponent = bot, reason: EndReason = 'completed') {
   const score = scoreForest(forest, [[]]);
   const base = viewFor(newGame('result', 0), 0);
-  const view: PlayerView = {
-    ...base,
-    forest,
-    score,
-    result: { scores: [score.total, 0], winners, reason: 'completed' },
-  };
-  const props = { view, opponent, onPlayAgain: vi.fn(), onLook: vi.fn(), onHome: vi.fn() };
+  const result = { scores: [score.total, 0], winners, reason };
+  const view: PlayerView = { ...base, forest, score, result };
+  const game = { view, recent: [], opponent, waiting: false, act: () => null };
+  const props = { game, result, onPlayAgain: vi.fn(), onLook: vi.fn(), onHome: vi.fn() };
   render(<ResultSheet {...props} />);
   return { ...props, total: score.total };
 }
@@ -56,6 +53,21 @@ describe('ResultSheet', () => {
     expect(screen.getByRole('dialog', { name: 'Ben wins' })).toBeDefined();
     expect(within(player('Ben')).getByRole('heading').textContent).toBe('Ben 0 points');
     expect(document.body.innerHTML).not.toMatch(/\bbot\b/i);
+  });
+
+  it.each<[EndReason, PlayerIndex[], string, string | null]>([
+    ['completed', [0], 'You win', null],
+    ['completed', [1], 'Ben wins', null],
+    ['completed', [0, 1], 'A draw', null],
+    ['resign', [0], 'You win', 'Ben resigned'],
+    ['resign', [1], 'Ben wins', 'You resigned'],
+    ['timeout', [0], 'You win', 'Ben did not play in time'],
+    ['timeout', [1], 'Ben wins', 'You did not play in time'],
+  ])('tells a person after %s with the winners %j: "%s"', (reason, winners, title, sentence) => {
+    show(winners, ben, reason);
+    const dialog = screen.getByRole('dialog', { name: title });
+    const described = dialog.getAttribute('aria-describedby');
+    expect(described && document.getElementById(described)!.textContent).toBe(sentence);
   });
 
   it('splits the points into parts that add up to the total', () => {
