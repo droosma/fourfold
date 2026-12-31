@@ -50,6 +50,17 @@ describe('ProfileScreen', () => {
     expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy');
   });
 
+  it('offers to install the app', async () => {
+    show({});
+    await button('Sign out');
+    const prompt = vi.fn(() => Promise.resolve());
+    act(() => {
+      window.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt }));
+    });
+    await press('Install the app');
+    expect(prompt).toHaveBeenCalledOnce();
+  });
+
   it('signs out and leads Home', async () => {
     const { onHome } = show({ 'POST /api/auth/signout': done });
     await press('Sign out');
