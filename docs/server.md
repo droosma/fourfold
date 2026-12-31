@@ -40,7 +40,7 @@ curl http://localhost:5173/api/health
 | `POST /api/auth/signout` | 204: ends the session |
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt }` |
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
-| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
+| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends) and the [rematch](#rematches) requests of the player, takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
 | `GET /api/me/games` | 200 `{ open, finished, rematches }`: the [open games](#open-games), the last [finished games](#finished-games) and the [rematch](#rematches) requests, with `Cache-Control: no-store` |
 | `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
 | `GET /api/me/friends` | 200 `{ friends, requests }`: the [friends](#friends) and the requests that wait for you, with `Cache-Control: no-store` |
@@ -77,7 +77,8 @@ A game has a pace, which the maker gives as `pace` in `POST /api/games`:
 | `live` (the default) | when both are connected | both play at the same time |
 | `relaxed` | when the second player joins, also when the maker is away | each plays when they have time |
 
-The app makes only `live` games.
+On screen, `relaxed` is **Anytime**. The player chooses when they
+[start a game](web.md#start-a-game).
 
 ## Messages
 
@@ -177,7 +178,8 @@ waits.
 ## Open games
 
 A player has at most 5 open games. A game is open for its maker from the start,
-and for the other player from the join. It is not open after its end or after its
+and for the other player from the join. A [rematch](#rematches) is open for both
+from the start. It is not open after its end or after its
 room expires. A join of a sixth game gets the error `too-many-games`.
 
 Each item of `open` has these fields, newest first:
@@ -237,7 +239,8 @@ After a game with a result, a player sends `rematch`. The other player agrees wi
 `rematch` or `POST /api/games/:id/rematch`, or declines with
 `DELETE /api/games/:id/rematch`. Two votes make exactly one new game with the same
 pace and the same players. The player who did not start the last game starts. A
-`relaxed` rematch is dealt at once.
+`relaxed` rematch is dealt at once. A `live` rematch is dealt when both are
+connected. When the room of the new game is gone, the players can ask again.
 
 A request waits 10 minutes in a `live` game and 7 days in a `relaxed` game.
 `rematches` in `GET /api/me/games` shows it to the player who is asked:
@@ -344,7 +347,7 @@ A room keeps its game in the storage of its Durable Object, not in D1:
 
 | Key | Content |
 | --- | --- |
-| `room` | the game id, the pace, the times of creation and of the second seat, and for each seat the player id, the name at the time of the join, and whether it is connected |
+| `room` | the game id, the pace, the times of creation and of the second seat, and for each seat the player id, the name at the time of the join, whether it is connected and to which version of the server. For a [rematch](#rematches) also who starts, the votes, the time of the first vote and the id of the new game |
 | `game` | the full state with the seed, the deadline, the times of the deal and of the last move, the turns of each seat, and whether the game still waits for its save |
 
 A `relaxed` game also has the SQL table `events`: one row for each move, with the
