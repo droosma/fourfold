@@ -20,6 +20,8 @@ export type StoredGame = {
   deadline: number | null;
   startedAt: number;
   movedAt: number;
+  rowsRenewedAt?: number;
+  rowDue?: { at: number; attempts: number };
 };
 
 export const getRoom = (storage: DurableObjectStorage) => storage.get<Room>('room');

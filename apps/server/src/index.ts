@@ -2,7 +2,8 @@ import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
-import { deleteMe, getMe, patchMe, signOut } from './me.js';
+import { deleteMe, getMe, getMyGames, patchMe, signOut } from './me.js';
+import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
 import type { InitBody } from './room.js';
 
@@ -29,6 +30,15 @@ async function forPlayer(
 
 async function createGame(env: Env, player: Player): Promise<Response> {
   const id = env.GAME_ROOM.newUniqueId();
+  const gameId = id.toString();
+  try {
+    if (!(await claimOpenGame(env.DB, gameId, player.id, Date.now()))) {
+      return Response.json({ error: 'too-many-games' }, { status: 409 });
+    }
+  } catch (error) {
+    console.error('could not add the open game', error);
+    return Response.json({ error: 'unavailable' }, { status: 503 });
+  }
   const init: InitBody = { playerId: player.id, name: player.name };
   try {
     const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
@@ -36,11 +46,16 @@ async function createGame(env: Env, player: Player): Promise<Response> {
       body: JSON.stringify(init),
     });
     if (response.ok) {
-      return Response.json({ gameId: id.toString() }, { status: 201 });
+      return Response.json({ gameId }, { status: 201 });
     }
     console.error('could not set up the room', response.status);
   } catch (error) {
     console.error('could not set up the room', error);
+  }
+  try {
+    await removeOpenGame(env.DB, gameId);
+  } catch (error) {
+    console.error('could not remove the open game', error);
   }
   return new Response('Could not create the game', { status: 500 });
 }
@@ -94,6 +109,9 @@ export default {
     }
     if (request.method === 'DELETE' && pathname === '/api/me') {
       return forPlayer(request, env, (player) => deleteMe(env, player));
+    }
+    if (request.method === 'GET' && pathname === '/api/me/games') {
+      return forPlayer(request, env, (player) => getMyGames(env, player));
     }
     if (request.method === 'POST' && pathname === '/api/games') {
       return forPlayer(request, env, (player) => createGame(env, player));
