@@ -55,13 +55,16 @@ describe('usePlayer', () => {
     expect(player.current.state).toEqual({ status: 'signed-out' });
   });
 
-  it.each([204, 401])('is signed out after a delete that answers %i', async (status) => {
+  it.each([
+    [204, true],
+    [401, false],
+  ])('is signed out after a delete that answers %i, deleted: %s', async (status, deleted) => {
     const calls = fakeServer({
       'GET /api/me': () => Response.json(robin),
       'DELETE /api/me': () => new Response(null, { status }),
     });
     const player = await load();
-    await act(() => player.current.deleteAccount());
+    await act(async () => expect(await player.current.deleteAccount()).toBe(deleted));
     expect(player.current.state).toEqual({ status: 'signed-out' });
     expect(calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/api/me' });
   });

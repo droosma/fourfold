@@ -17,21 +17,32 @@ export function ProfileScreen({ onHome }: Props) {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const leaving = useRef(false);
+  const mounted = useRef(true);
   const signedOut = state.status === 'signed-out';
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (signedOut && !leaving.current) window.location.replace(signInHash('#/profile'));
   }, [signedOut]);
 
-  async function leave(end: () => Promise<void>) {
+  async function leave(end: () => Promise<boolean>) {
     leaving.current = true;
+    let done: boolean;
     try {
-      await end();
+      done = await end();
     } catch (error) {
       leaving.current = false;
       throw error;
     }
-    onHome();
+    if (!mounted.current) return;
+    if (done) onHome();
+    else window.location.replace(signInHash('#/profile'));
   }
 
   function onSignOut() {
