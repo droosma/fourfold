@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { isSignInHash, readSignInHash } from './data/signInRoute';
 import { FRIEND_LINK_ROUTE, friendCodeOf, keepOpenedCode } from './data/friendLink';
+import { useSignOfLife } from './data/signOfLife';
 import { loadGame } from './game/savedGame';
 import { newSeed } from './game/newSeed';
 import { useBotGame } from './game/useBotGame';
@@ -89,6 +90,7 @@ export function App() {
   const route = routeOf(hash);
   const gameId = gameIdOf(hash);
   const friendCode = friendCodeOf(hash);
+  useSignOfLife(route !== 'home' && route !== 'games');
   const [start, setStart] = useState<GameProps['start']>('saved');
   const [round, setRound] = useState(0);
   const resume = useCallback(() => setStart('saved'), []);

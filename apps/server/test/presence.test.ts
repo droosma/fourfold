@@ -2,11 +2,11 @@ import { SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 
-import { MyFriends, MyGames } from '@fourfold/protocol';
+import { MyFriends, MyGames, SIGN_MS, VISIBLE_HEADER } from '@fourfold/protocol';
 
 import { askFriend, removeFriend } from '../src/friends.js';
 import { patchMe } from '../src/me.js';
-import { ONLINE_MS, SIGN_EVERY_MS, VISIBLE_HEADER } from '../src/presence.js';
+import { ONLINE_MS, SIGN_EVERY_MS } from '../src/presence.js';
 import { ORIGIN, type SignedIn, connect, nextOf, setClock, signIn } from './helpers.js';
 
 const START = 1_800_000_000_000;
@@ -74,6 +74,21 @@ describe('who is online', () => {
     expect(await seen(ana)).toEqual([['Ben', 'away']]);
   });
 
+  it.each([0, SIGN_EVERY_MS - 1, SIGN_EVERY_MS])(
+    'never shows a visible page as away, after another device wrote %i ms before',
+    async (before) => {
+      const { ana, ben } = await two();
+      await poll(ben);
+
+      for (let at = before; at <= before + 5 * SIGN_MS; at += SIGN_MS) {
+        setClock(START + at);
+        await poll(ben);
+        setClock(START + at + SIGN_MS - 1);
+        expect(await seen(ana)).toEqual([['Ben', 'online']]);
+      }
+    },
+  );
+
   it('takes no sign of life from a hidden page', async () => {
     const { ana, ben } = await two();
 
@@ -114,7 +129,7 @@ describe('who is online', () => {
     expect(response.status).toBe(401);
   });
 
-  it('writes the sign of life at most once a minute, from all devices together', async () => {
+  it('writes the sign of life at most once in 30 seconds, from all devices together', async () => {
     const { ben } = await two();
     await poll(ben);
 

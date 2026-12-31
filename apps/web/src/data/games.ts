@@ -1,9 +1,11 @@
-import { MyGames } from '@fourfold/protocol';
+import { MyGames, SIGN_MS } from '@fourfold/protocol';
 import type { Pace } from '@fourfold/protocol';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './api';
 import { noteSignedIn } from './signedIn';
+import { signHeaders } from './signOfLife';
 import { useOnReturn } from './useOnReturn';
+import { useWhileVisible } from './useWhileVisible';
 
 export type CreateResult =
   { ok: true; gameId: string } | { ok: false; reason: 'signed-out' | 'too-many-games' | 'failed' };
@@ -12,7 +14,6 @@ export type CancelResult = 'cancelled' | 'gone' | 'started' | 'signed-out' | 'fa
 
 const MADE_KEY = 'fourfold.made';
 const MADE_KEPT = 20;
-const REFRESH_MS = 60_000;
 
 export const TOO_MANY_GAMES = 'You have too many open games. Finish or cancel one first.';
 
@@ -83,7 +84,7 @@ type Loaded = { games: MyGames | null; failed: boolean; signedOut?: boolean };
 
 export async function loadGames(): Promise<Loaded> {
   try {
-    const response = await apiFetch('/api/me/games');
+    const response = await apiFetch('/api/me/games', { headers: signHeaders() });
     if (response.status === 401) {
       noteSignedIn(false);
       return { games: null, failed: true, signedOut: true };
@@ -119,20 +120,7 @@ export function useMyGames(enabled = true) {
 
   useOnReturn(enabled, reload);
 
-  useEffect(() => {
-    if (!enabled || signedOut) return;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const poll = () => {
-      clearInterval(timer);
-      if (document.visibilityState === 'visible') timer = setInterval(reload, REFRESH_MS);
-    };
-    poll();
-    document.addEventListener('visibilitychange', poll);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', poll);
-    };
-  }, [enabled, signedOut, reload]);
+  useWhileVisible(enabled && !signedOut, SIGN_MS, reload);
 
   return { games: state.games, failed: state.failed, signedOut, reload };
 }

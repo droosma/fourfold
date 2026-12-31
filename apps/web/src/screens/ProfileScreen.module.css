@@ -29,6 +29,21 @@
   overflow-wrap: anywhere;
 }
 
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.switch input {
+  width: 24px;
+  height: 24px;
+  accent-color: var(--go);
+}
+
 .delete {
   min-height: 44px;
   margin-top: 24px;

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './api';
 import { noteSignedIn } from './signedIn';
 import { useOnReturn } from './useOnReturn';
+import { useWhileVisible } from './useWhileVisible';
 
 export type AcceptResult =
   | { ok: true }
@@ -95,7 +96,7 @@ async function loadFriends(): Promise<Loaded> {
 
 const without = (items: FriendItem[], id: string) => items.filter((item) => item.id !== id);
 
-export function useFriends(enabled = true) {
+export function useFriends(enabled = true, everyMs?: number) {
   const [state, setState] = useState<Loaded>({ lists: null, failed: false });
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => setAttempt((count) => count + 1), []);
@@ -115,6 +116,8 @@ export function useFriends(enabled = true) {
   }, [enabled, attempt]);
 
   useOnReturn(enabled, reload);
+  const signedOut = state.signedOut ?? false;
+  useWhileVisible(enabled && !signedOut && everyMs !== undefined, everyMs ?? 0, reload);
 
   const change = useCallback(
     (to: (lists: MyFriends) => MyFriends) => {
@@ -158,7 +161,7 @@ export function useFriends(enabled = true) {
     friends: state.lists?.friends ?? null,
     requests: state.lists?.requests ?? [],
     failed: state.failed,
-    signedOut: state.signedOut ?? false,
+    signedOut,
     accept,
     remove,
     reload,

@@ -318,8 +318,9 @@ newest first.
 ## Who is online
 
 A visible page gives a sign of life with the header `X-Fourfold-Visible` on
-`GET /api/me/games`. The server writes its time at most once in 60 seconds for
-each player. The web app does not send the header yet.
+`GET /api/me/games`. The server writes its time at most once in 30 seconds for
+each player. A visible [web app](web.md#sign-of-life) of a signed-in player sends it
+once a minute, so it does not show as away.
 
 An item of `friends` has `presence` while the last sign of life of the friend is
 younger than 90 seconds:

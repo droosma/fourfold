@@ -63,7 +63,7 @@ The part of the address after `#` selects the screen.
 | Friends | `#/friends` | the friend requests and the friends. See [friends](#friends) |
 | Friend link | `#/friend/<code>` | what a friend link opens. See [friend links](#friend-links) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
-| Profile | `#/profile` | the name of the player, [the numbers of the player](web/sign-in.md#the-profile), **Change name**, **Sign out**, **Delete account** and the offer to [install the app](#install-on-the-home-screen). See [sign-in](web/sign-in.md#the-profile) |
+| Profile | `#/profile` | the name of the player, the switch [**Show friends when I am online**](server.md#who-is-online), [the numbers of the player](web/sign-in.md#the-profile), **Change name**, **Sign out**, **Delete account** and the offer to [install the app](#install-on-the-home-screen). See [sign-in](web/sign-in.md#the-profile) |
 | Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
 
 **Play against the bot** replaces the saved game. When you open `#/bot` without a saved
@@ -253,11 +253,13 @@ signed-out player signs in first and comes back.
 - **Invite a friend** makes a [friend link](#friend-links) and shares it. **Your
   links** lists the links that work.
 - **Requests** shows when a request waits, each with **Accept** and **No thanks**.
-- **Your friends** has each friend with **Play**, which [invites](#invite-a-friend) the
-  friend, and **End friendship**, which asks once.
+- **Your friends** has each friend with a mark and **Online**, **In a game** or
+  **Away**, the friends who are [online](server.md#who-is-online) first. Each friend
+  has **Play**, which [invites](#invite-a-friend) the friend, and **End friendship**,
+  which asks once.
 
 When an answer does not work, a line says why. The list loads again when the page
-comes back. When a load fails, the screen says so and has **Try again**. On a device
+comes back and every 30 seconds while the page is visible. When a load fails, the screen says so and has **Try again**. On a device
 where a player signed in, Home has **Friends**, with how many requests wait.
 
 ### Friend links
@@ -305,6 +307,14 @@ All folders are in `apps/web/src`.
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 | `pwa/` | the offer to install (`install.ts`, `InstallOffer.tsx`) and the tests of the manifest, `public/sw.js` and `public/recover.js` |
+
+## Sign of life
+
+While the page is visible and a player is signed in here, each screen asks for
+`/api/me/games` with the header `X-Fourfold-Visible`: when it opens, when the page
+comes back and once a minute. On Home and My games the loads of the games are that
+sign. A hidden page sends none. See
+[who is online](server.md#who-is-online).
 
 ## Install on the home screen
 

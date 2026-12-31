@@ -48,21 +48,28 @@ export function usePlayer() {
     };
   }, [attempt]);
 
-  const rename = useCallback(async (name: string): Promise<boolean> => {
-    try {
-      const next = await stateFrom(
-        await apiFetch('/api/me', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name }),
-        }),
-      );
-      setState(next);
-      return next.status === 'signed-in';
-    } catch {
-      return false;
-    }
-  }, []);
+  const change = useCallback(
+    async (body: { name: string } | { showOnline: boolean }): Promise<boolean> => {
+      try {
+        const next = await stateFrom(
+          await apiFetch('/api/me', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          }),
+        );
+        setState(next);
+        return next.status === 'signed-in';
+      } catch {
+        return false;
+      }
+    },
+    [],
+  );
+
+  const rename = useCallback((name: string) => change({ name }), [change]);
+
+  const setShowOnline = useCallback((showOnline: boolean) => change({ showOnline }), [change]);
 
   const signOut = useCallback(async (): Promise<boolean> => {
     const response = await apiFetch('/api/auth/signout', { method: 'POST' });
@@ -94,5 +101,5 @@ export function usePlayer() {
     setAttempt((count) => count + 1);
   }, []);
 
-  return { state, rename, signOut, deleteAccount, reload };
+  return { state, rename, setShowOnline, signOut, deleteAccount, reload };
 }

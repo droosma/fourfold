@@ -3,6 +3,10 @@ import { z } from 'zod';
 export const FriendStatus = z.enum(['friend', 'asked', 'none']);
 export type FriendStatus = z.infer<typeof FriendStatus>;
 
+export const VISIBLE_HEADER = 'X-Fourfold-Visible';
+
+export const SIGN_MS = 60_000;
+
 export const Presence = z.enum(['online', 'in-game']);
 export type Presence = z.infer<typeof Presence>;
 
