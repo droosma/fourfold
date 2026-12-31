@@ -5,24 +5,16 @@ import { describe, expect, it } from 'vitest';
 import { playerOf, sameOrigin } from '../src/auth.js';
 import type { Env } from '../src/env.js';
 import worker from '../src/index.js';
-import { findOrCreatePlayer } from '../src/players.js';
-import { createSession, readSession } from '../src/sessions.js';
+import { readSession } from '../src/sessions.js';
 import wranglerToml from '../wrangler.toml?raw';
+import { ORIGIN, signIn } from './helpers.js';
 
-const ORIGIN = 'https://fourfold.test';
 const LOCAL = 'http://localhost';
 const DAY = 24 * 60 * 60 * 1000;
 const allowed: Env = { ...env, DEV_SIGN_IN: 'true' };
 
 const call = (url: string, bindings: Env = env, init: RequestInit = {}) =>
   worker.fetch(new Request(url, init), bindings);
-
-async function signIn(seenAt = Date.now()) {
-  const identity = { provider: 'dev', subject: crypto.randomUUID() } as const;
-  const player = await findOrCreatePlayer(env.DB, identity, 'Mira');
-  const { setCookie } = await createSession(env.DB, player.id, seenAt);
-  return { player, cookie: setCookie.split(';')[0] as string };
-}
 
 const asked = (cookie: string, url = ORIGIN) => new Request(url, { headers: { cookie } });
 
