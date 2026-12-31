@@ -1,13 +1,12 @@
 import type { ErrorCode } from '@fourfold/protocol';
 import { useEffect } from 'react';
-import type { ReactNode } from 'react';
 import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
 import { useOnlineGame } from '../game/useOnlineGame';
-import buttons from '../ui/Button.module.css';
-import styles from './GameScreen.module.css';
+import { Notice } from './Notice';
 import { ServerAway } from './ServerAway';
 import { TableScreen } from './TableScreen';
+import { WaitingScreen } from './WaitingScreen';
 
 type Props = { gameId: string; onHome(): void };
 
@@ -51,6 +50,9 @@ function OnlineGame({ gameId, onHome }: Props) {
       </Notice>
     );
   }
+  if (!game && state.phase === 'waiting' && state.seat === 0 && state.opponentName === null) {
+    return <WaitingScreen gameId={gameId} onHome={onHome} />;
+  }
   if (!game) {
     return (
       <Notice onHome={onHome}>
@@ -61,16 +63,4 @@ function OnlineGame({ gameId, onHome }: Props) {
     );
   }
   return <TableScreen game={game} notice={state.error} onHome={onHome} />;
-}
-
-function Notice({ children, onHome }: { children: ReactNode; onHome(): void }) {
-  return (
-    <div className={styles.screen}>
-      <h1>Game</h1>
-      {children}
-      <button type="button" className={buttons.button} onClick={onHome}>
-        Home
-      </button>
-    </div>
-  );
 }

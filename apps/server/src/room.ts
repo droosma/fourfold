@@ -23,6 +23,8 @@ import { messagesFor, stateFor } from './views.js';
 
 export type InitBody = { playerId: string; name: string };
 
+export type EndInviteBody = { playerId: string };
+
 type Move = Extract<ClientMessage, { type: 'act' | 'resign' | 'claimTimeout' }>;
 
 type Attachment = {
@@ -106,6 +108,11 @@ export class GameRoom extends DurableObject<Env> {
       server.serializeAttachment({ player: playerFrom(request), seat: null } satisfies Attachment);
       return new Response(null, { status: 101, webSocket: client });
     }
+    if (new URL(request.url).pathname === '/end-invite') {
+      const { playerId } = await request.json<EndInviteBody>();
+      const status = await this.ctx.blockConcurrencyWhile(() => this.endInvite(playerId));
+      return new Response(null, { status });
+    }
     const { playerId, name } = await request.json<InitBody>();
     const createdAt = Date.now();
     const room: Room = {
@@ -174,6 +181,18 @@ export class GameRoom extends DurableObject<Env> {
       await this.expire();
     });
     await this.followChange();
+  }
+
+  private async endInvite(playerId: string): Promise<204 | 404 | 409> {
+    const room = await getRoom(this.ctx.storage);
+    if (!room || room.removalFailures || !room.seats.some((seat) => seat.playerId === playerId)) {
+      return 404;
+    }
+    if (room.seats[1].playerId !== null) {
+      return 409;
+    }
+    await this.expire();
+    return 204;
   }
 
   private async expire(): Promise<void> {

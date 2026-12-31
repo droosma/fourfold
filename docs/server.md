@@ -42,6 +42,7 @@ curl http://localhost:5173/api/health
 | `DELETE /api/me` | 204: removes the player, the identities and the sessions, or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
 | `GET /api/me/games` | 200 `{ open }`: the [open games](#open-games), with `Cache-Control: no-store` |
 | `POST /api/games` | 201 `{ gameId }`, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails |
+| `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, 404 when the player has no seat in such a game, 409 when another player has the second seat |
 
 The sign-out route and the `/api/me` routes answer 401 without a signed-in player.
 A request that changes something needs the `Origin` header of the app, else the

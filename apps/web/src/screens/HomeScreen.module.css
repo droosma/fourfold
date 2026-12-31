@@ -49,3 +49,25 @@
   color: var(--ink);
   font-weight: 800;
 }
+
+.menu p {
+  margin: 0;
+  text-align: center;
+}
+
+.games {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.games button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
