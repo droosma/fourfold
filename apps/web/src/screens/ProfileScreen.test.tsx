@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeServer, robin } from '../test/fakeServer';
 import { ProfileScreen } from './ProfileScreen';
@@ -100,6 +100,28 @@ describe('ProfileScreen', () => {
     expect(await alert()).toContain('not deleted');
     await press('Cancel');
     expect(screen.getByText('Robin')).toBeDefined();
+    expect(onHome).not.toHaveBeenCalled();
+  });
+
+  it('goes to the sign-in, not Home, when a delete is not authenticated', async () => {
+    const { onHome } = show({ 'DELETE /api/me': () => new Response(null, { status: 401 }) });
+    await press('Delete account');
+    await press('Delete my account');
+    await waitFor(() => expect(window.location.hash).toBe('#/signin?returnTo=%23%2Fprofile'));
+    expect(onHome).not.toHaveBeenCalled();
+  });
+
+  it('does not lead Home after the player left during a sign-out', async () => {
+    let answer: (response: Response) => void = () => {};
+    fakeServer({
+      'GET /api/me': me,
+      'POST /api/auth/signout': () => new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    const onHome = vi.fn();
+    const { unmount } = render(<ProfileScreen onHome={onHome} />);
+    await press('Sign out');
+    unmount();
+    await act(async () => answer(done()));
     expect(onHome).not.toHaveBeenCalled();
   });
 

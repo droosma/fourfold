@@ -44,22 +44,24 @@ export function usePlayer() {
     }
   }, []);
 
-  const signOut = useCallback(async (): Promise<void> => {
+  const signOut = useCallback(async (): Promise<boolean> => {
     const response = await apiFetch('/api/auth/signout', { method: 'POST' });
     if (!response.ok && response.status !== 401) {
       throw new Error(`/api/auth/signout answered HTTP ${response.status}`);
     }
     forgetTestPlayer();
     setState({ status: 'signed-out' });
+    return true;
   }, []);
 
-  const deleteAccount = useCallback(async (): Promise<void> => {
+  const deleteAccount = useCallback(async (): Promise<boolean> => {
     const response = await apiFetch('/api/me', { method: 'DELETE' });
     if (!response.ok && response.status !== 401) {
       throw new Error(`DELETE /api/me answered HTTP ${response.status}`);
     }
     forgetTestPlayer();
     setState({ status: 'signed-out' });
+    return response.ok;
   }, []);
 
   const reload = useCallback(() => {
