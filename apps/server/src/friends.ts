@@ -30,6 +30,17 @@ const pairRow = (db: D1Database, a: string, b: string) =>
 const rowById = (db: D1Database, id: string) =>
   db.prepare(`SELECT ${COLUMNS} FROM friendships WHERE id = ?`).bind(id).first<Row>();
 
+export async function friendById(
+  db: D1Database,
+  id: string,
+  playerId: string,
+): Promise<string | null> {
+  const row = await rowById(db, id);
+  if (row?.state !== 'friends') return null;
+  if (row.askerId === playerId) return row.askedId;
+  return row.askedId === playerId ? row.askerId : null;
+}
+
 export async function friendLimit(
   db: D1Database,
   playerId: string,

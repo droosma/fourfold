@@ -12,6 +12,7 @@ import {
   REMATCH_RETRY_MS,
   deadlineAfter,
   idleGameMs,
+  inviteEndsAt,
   nextAlarm,
   relaxedLinkWaits,
   roomEndsAt,
@@ -20,6 +21,7 @@ import {
   voteEndsAt,
 } from './clock.js';
 import type { Env } from './env.js';
+import { removeGameInvite } from './gameInvites.js';
 import { finishedGame, saveGame } from './games.js';
 import { RENEW_AFTER_MS, claimOpenGame, followOpenGame, removeOpenGame } from './openGames.js';
 import { answerPings } from './pings.js';
@@ -43,10 +45,13 @@ export type InitBody = {
   playerId: string;
   name: string;
   pace: Pace;
+  invite?: { playerId: string; askedAt: number };
   rematch?: { playerId: string; name: string; starter: PlayerIndex };
 };
 
 export type EndInviteBody = { playerId: string };
+
+export type AcceptInviteBody = { playerId: string; name: string };
 
 export type OpponentBody = { playerId: string };
 
@@ -83,11 +88,19 @@ const ERROR_TEXT = {
   'claim-too-early': 'The time of the other player is not over',
   'claim-own-turn': 'It is your turn',
   'account-deleted': 'This account was deleted',
+  'invite-declined': 'Your friend declined the invite',
+  'invite-expired': 'The time of the invite is over',
 } satisfies Partial<Record<ErrorCode, string>>;
 
 const otherSeat = (seat: PlayerIndex): PlayerIndex => (seat === 0 ? 1 : 0);
 
 const noRematch = () => Response.json({ error: 'no-rematch' }, { status: 404 });
+
+const invitePending = ({ invitedId, seats }: Room) =>
+  invitedId !== undefined && seats[1].playerId === null;
+
+const inviteOver = (room: Room, now: number) =>
+  invitePending(room) && inviteEndsAt(room.pace, room.createdAt) <= now;
 
 const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment;
 
@@ -96,9 +109,11 @@ const send = (ws: WebSocket, message: ServerMessage) => ws.send(JSON.stringify(m
 const sendError = (ws: WebSocket, code: keyof typeof ERROR_TEXT) =>
   send(ws, { type: 'error', code, message: ERROR_TEXT[code] });
 
+type Ending = 'expired' | 'invite-declined' | 'invite-expired';
+
 function refuse(
   ws: WebSocket,
-  code: 'room-full' | 'too-many-games' | 'expired' | 'account-deleted',
+  code: Ending | 'room-full' | 'too-many-games' | 'account-deleted',
 ): void {
   sendError(ws, code);
   ws.close(1008, code);
@@ -160,11 +175,6 @@ export class GameRoom extends DurableObject<Env> {
       server.serializeAttachment({ player: playerFrom(request), seat: null } satisfies Attachment);
       return new Response(null, { status: 101, webSocket: client });
     }
-    if (new URL(request.url).pathname === '/end-invite') {
-      const { playerId } = await request.json<EndInviteBody>();
-      const status = await this.ctx.blockConcurrencyWhile(() => this.endInvite(playerId));
-      return new Response(null, { status });
-    }
     const { pathname } = new URL(request.url);
     if (pathname === '/opponent') {
       return this.opponentOf(await request.json<OpponentBody>());
@@ -173,16 +183,28 @@ export class GameRoom extends DurableObject<Env> {
       const found = await getRoom(this.ctx.storage);
       return new Response(null, { status: found && !found.removalFailures ? 204 : 404 });
     }
+    if (pathname === '/end-invite') {
+      const { playerId } = await request.json<EndInviteBody>();
+      const status = await this.ctx.blockConcurrencyWhile(() => this.endInvite(playerId));
+      return new Response(null, { status });
+    }
+    if (pathname === '/accept-invite') {
+      const body = await request.json<AcceptInviteBody>();
+      const response = await this.ctx.blockConcurrencyWhile(() => this.acceptInvite(body));
+      await this.followChange();
+      return response;
+    }
     if (pathname === '/rematch') {
       const body = await request.json<AnswerRematchBody>();
       return this.ctx.blockConcurrencyWhile(() => this.answerRematch(body));
     }
-    const { playerId, name, pace, rematch } = await request.json<InitBody>();
-    const createdAt = Date.now();
+    const { playerId, name, pace, invite, rematch } = await request.json<InitBody>();
+    const createdAt = invite?.askedAt ?? Date.now();
     const room: Room = {
       gameId: this.ctx.id.toString(),
       pace,
       createdAt,
+      ...(invite && { invitedId: invite.playerId }),
       seats: [
         { playerId, name, connected: false },
         rematch
@@ -246,7 +268,7 @@ export class GameRoom extends DurableObject<Env> {
         if (game?.state.result) {
           await this.followRematch(room, game, now);
         }
-        if (roomEndsAt(room, game) > now) {
+        if (!room.removalFailures && roomEndsAt(room, game) > now) {
           if (game?.rowDue && game.rowDue.at <= now) {
             this.unlisted = true;
           } else {
@@ -255,7 +277,7 @@ export class GameRoom extends DurableObject<Env> {
           return;
         }
       }
-      await this.expire();
+      await this.expire(room && inviteOver(room, Date.now()) ? 'invite-expired' : 'expired');
     });
     await this.followChange();
   }
@@ -270,26 +292,58 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private async endInvite(playerId: string): Promise<204 | 404 | 409> {
+    await this.settle();
     const room = await getRoom(this.ctx.storage);
-    if (!room || room.removalFailures || !room.seats.some((seat) => seat.playerId === playerId)) {
+    if (!room || room.removalFailures) {
+      return 404;
+    }
+    const declined = invitePending(room) && room.invitedId === playerId;
+    if (!declined && !room.seats.some((seat) => seat.playerId === playerId)) {
       return 404;
     }
     if (room.seats[1].playerId !== null) {
       return 409;
     }
-    await this.expire();
+    await this.expire(declined ? 'invite-declined' : 'expired');
     return 204;
   }
 
-  private async expire(): Promise<void> {
+  private async acceptInvite({ playerId, name }: AcceptInviteBody): Promise<Response> {
+    await this.settle();
+    const room = await getRoom(this.ctx.storage);
+    if (!room || room.removalFailures || room.pace !== 'relaxed' || room.invitedId !== playerId) {
+      return new Response('Not found', { status: 404 });
+    }
+    const accepted = () => Response.json({ gameId: room.gameId });
+    if (!invitePending(room)) {
+      return accepted();
+    }
+    const refused = await this.claimPlace(room, playerId);
+    if (refused) {
+      const status = { 'account-deleted': 404, 'too-many-games': 409, unavailable: 503 }[refused];
+      return Response.json({ error: refused }, { status });
+    }
+    room.seats[1] = { playerId, name, connected: false };
+    room.waitingSince = Date.now();
+    await putRoom(this.ctx.storage, room);
+    await this.deal(room);
+    await this.forgetGameInvite(room.gameId);
+    return accepted();
+  }
+
+  private async expire(code: Ending = 'expired'): Promise<void> {
     try {
-      await removeOpenGame(this.env.DB, this.ctx.id.toString());
+      const gameId = this.ctx.id.toString();
+      await removeOpenGame(this.env.DB, gameId);
+      if ((await getRoom(this.ctx.storage))?.invitedId !== undefined) {
+        await removeGameInvite(this.env.DB, gameId);
+      }
       await this.ctx.storage.deleteAll();
     } catch (error) {
       console.error('could not remove the open game', error);
       await this.retryRemoval();
     }
-    this.turnAway();
+    this.turnAway(code);
   }
 
   private async retryRemoval(): Promise<void> {
@@ -305,10 +359,10 @@ export class GameRoom extends DurableObject<Env> {
     ]);
   }
 
-  private turnAway(): void {
+  private turnAway(code: Ending): void {
     for (const socket of this.ctx.getWebSockets()) {
       if (socket.readyState === WebSocket.READY_STATE_OPEN) {
-        refuse(socket, 'expired');
+        refuse(socket, code);
       }
     }
   }
@@ -323,6 +377,10 @@ export class GameRoom extends DurableObject<Env> {
     const over = game
       ? !game.state.result && game.movedAt + idleGameMs(room.pace) <= Date.now()
       : relaxedLinkWaits(room) && roomEndsAt(room, null) <= Date.now();
+    if (inviteOver(room, Date.now())) {
+      await this.expire('invite-expired');
+      return;
+    }
     if (over) {
       await this.expire();
       return;
@@ -349,11 +407,12 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     let seat: PlayerIndex;
+    let newSeat = false;
     if (room.seats[0].playerId === player.id) {
       seat = 0;
     } else if (room.seats[1].playerId === player.id) {
       seat = 1;
-    } else if (room.seats[1].playerId === null) {
+    } else if (room.seats[1].playerId === null && (room.invitedId ?? player.id) === player.id) {
       if (!(await this.takePlace(ws, room, player.id))) {
         return;
       }
@@ -362,6 +421,7 @@ export class GameRoom extends DurableObject<Env> {
       const now = Date.now();
       room.waitingSince = now;
       await this.ctx.storage.setAlarm(nextAlarm(room, null, now));
+      newSeat = true;
     } else {
       refuse(ws, 'room-full');
       return;
@@ -370,6 +430,9 @@ export class GameRoom extends DurableObject<Env> {
     room.seats[seat].connected = true;
     room.seats[seat].version = this.env.CF_VERSION.id;
     await putRoom(this.ctx.storage, room);
+    if (newSeat && room.invitedId !== undefined) {
+      await this.forgetGameInvite(room.gameId);
+    }
     this.replaceSockets(seat);
     ws.serializeAttachment({ player, seat } satisfies Attachment);
     send(ws, {
@@ -412,26 +475,31 @@ export class GameRoom extends DurableObject<Env> {
     return new Set(this.joinedSockets().map(({ seat }) => seat)).size === 2;
   }
 
-  private async takePlace(
-    ws: WebSocket,
+  private async claimPlace(
     { gameId, pace }: Room,
     playerId: string,
-  ): Promise<boolean> {
+  ): Promise<'account-deleted' | 'too-many-games' | 'unavailable' | null> {
     try {
       if (!(await getPlayer(this.env.DB, playerId))) {
-        refuse(ws, 'account-deleted');
-        return false;
+        return 'account-deleted';
       }
-      if (await claimOpenGame(this.env.DB, gameId, playerId, Date.now(), pace)) {
-        return true;
-      }
-      refuse(ws, 'too-many-games');
+      const claimed = await claimOpenGame(this.env.DB, gameId, playerId, Date.now(), pace);
+      return claimed ? null : 'too-many-games';
     } catch (error) {
       console.error('could not add the open game', error);
+      return 'unavailable';
+    }
+  }
+
+  private async takePlace(ws: WebSocket, room: Room, playerId: string): Promise<boolean> {
+    const refused = await this.claimPlace(room, playerId);
+    if (refused === 'unavailable') {
       sendError(ws, 'unavailable');
       ws.close(1011, 'unavailable');
+    } else if (refused) {
+      refuse(ws, refused);
     }
-    return false;
+    return refused === null;
   }
 
   private async followChange(): Promise<void> {
@@ -785,6 +853,14 @@ export class GameRoom extends DurableObject<Env> {
       });
     } catch (error) {
       console.error('could not add the rematch request', error);
+    }
+  }
+
+  private async forgetGameInvite(gameId: string): Promise<void> {
+    try {
+      await removeGameInvite(this.env.DB, gameId);
+    } catch (error) {
+      console.error('could not remove the invite', error);
     }
   }
 

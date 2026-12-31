@@ -22,6 +22,7 @@ export type Room = {
   gameId: string;
   pace: Pace;
   createdAt: number;
+  invitedId?: string;
   waitingSince?: number;
   removalFailures?: number;
   starter?: PlayerIndex;

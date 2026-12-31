@@ -337,17 +337,21 @@ describe('a connection to a game', () => {
     expect(connection.get().linkEndsAt).toBe(1_060_000);
   });
 
-  it.each(['room-full', 'too-many-games', 'expired', 'account-deleted'] as const)(
-    'is refused by %s',
-    (code) => {
-      const connection = connect();
-      last().open();
-      last().receive({ type: 'error', code, message: 'No.' });
-      vi.advanceTimersByTime(120_000);
-      expect(sockets).toHaveLength(1);
-      expect(connection.get()).toMatchObject({ phase: 'refused', refusal: code });
-    },
-  );
+  it.each([
+    'room-full',
+    'too-many-games',
+    'expired',
+    'account-deleted',
+    'invite-declined',
+    'invite-expired',
+  ] as const)('is refused by %s', (code) => {
+    const connection = connect();
+    last().open();
+    last().receive({ type: 'error', code, message: 'No.' });
+    vi.advanceTimersByTime(120_000);
+    expect(sockets).toHaveLength(1);
+    expect(connection.get()).toMatchObject({ phase: 'refused', refusal: code });
+  });
 
   it('keeps a finished game over when it has expired on return', () => {
     const connection = connect();

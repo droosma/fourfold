@@ -37,7 +37,7 @@ function show(answer: () => Response, extra: Parameters<typeof fakeServer>[0] = 
 }
 
 const list = (lists: { open?: OpenGameItem[]; finished?: FinishedGameItem[] }) => () =>
-  Response.json({ open: [], finished: [], rematches: [], ...lists });
+  Response.json({ open: [], finished: [], rematches: [], invites: [], ...lists });
 const rows = (name: string) =>
   within(screen.getByRole('region', { name }))
     .getAllByRole('listitem')
@@ -132,9 +132,12 @@ describe('GamesScreen', () => {
   it('cancels a game that waits for its link after asking once', async () => {
     let status = 500;
     let games = [open('abc', { pace: 'live', opponent: null, endsAt: null, waits: 'link' })];
-    const { calls } = show(() => Response.json({ open: games, finished: [], rematches: [] }), {
-      'DELETE /api/games/abc/invite': () => new Response(null, { status }),
-    });
+    const { calls } = show(
+      () => Response.json({ open: games, finished: [], rematches: [], invites: [] }),
+      {
+        'DELETE /api/games/abc/invite': () => new Response(null, { status }),
+      },
+    );
     await press('Cancel game');
     await press('Keep it');
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);

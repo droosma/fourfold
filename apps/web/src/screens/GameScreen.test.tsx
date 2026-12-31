@@ -175,6 +175,8 @@ describe('GameScreen', () => {
   it.each([
     ['room-full', 'This game already has two players.'],
     ['expired', 'This game is over and no longer there.'],
+    ['invite-declined', 'Your friend declined the invite.'],
+    ['invite-expired', 'The time of the invite is over.'],
     ['too-many-games', 'You have too many open games. Finish one first.'],
   ] satisfies [ErrorCode, string][])('says why after %s, with a way Home', async (code, text) => {
     await open();

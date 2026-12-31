@@ -40,8 +40,8 @@ curl http://localhost:5173/api/health
 | `POST /api/auth/signout` | 204: ends the session |
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt }` |
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
-| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [blocks](#blocks) and the [rematch](#rematches) requests of the player, takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
-| `GET /api/me/games` | 200 `{ open, finished, rematches }`: the [open games](#open-games), the last [finished games](#finished-games) and the [rematch](#rematches) requests, with `Cache-Control: no-store` |
+| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [blocks](#blocks) and the [rematch](#rematches) requests and the [invites](#invites) of the player, takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
+| `GET /api/me/games` | 200 `{ open, finished, rematches, invites }`: the [open games](#open-games), the last [finished games](#finished-games), the [rematch](#rematches) requests and the [invites](#invites), with `Cache-Control: no-store` |
 | `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
 | `GET /api/me/friends` | 200 `{ friends, requests }`: the [friends](#friends) and the requests that wait for you, with `Cache-Control: no-store` |
 | `POST /api/me/friends/:id` | 204: accepts a [friend](#friends) request, 404 without one, 409 `{ error, player }` at a limit |
@@ -52,10 +52,11 @@ curl http://localhost:5173/api/health
 | `DELETE /api/me/blocks/:id` | 204: takes back the [block](#blocks) with that id, or 404 |
 | `GET /api/games/:id/friend` | 200 `{ friend }`: `friend`, `asked` or `none` for the other player of the game, or 404 |
 | `POST /api/games/:id/friend` | 200 `{ friend }`: `asked` or `friend`, 404 when you have no seat in a dealt game, 409 `{ error }`: `player-gone` or `blocked`, or 409 `{ error, player }` at a limit |
-| `POST /api/games` with `{ pace? }` | 201 `{ gameId }`, 400 for a bad body, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
+| `POST /api/games` with `{ pace?, friendshipId? }` | 201 `{ gameId }`, 400 for a bad body, 404 `{ error: 'not-a-friend' }`, 409 `{ error: 'too-many-games' }` at the limit, 409 `{ error: 'already-invited', gameId }` while the two have an [invite](#invites), 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
 | `POST /api/games/:id/rematch` | 200 `{ gameId }` of the [rematch](#rematches), 404 without a request to accept, 409 `{ error, player }` when a player cannot start, 503 `{ error: 'unavailable' }` when the database or the new room fails |
 | `DELETE /api/games/:id/rematch` | 204: declines a [rematch](#rematches) request, or 404 without one |
-| `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, 404 when the player has no seat in such a game, 409 when the second seat is taken |
+| `POST /api/games/:id/invite` | 200 `{ gameId }`: accepts an Anytime [invite](#invites), 404 without one, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails |
+| `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, or declines an [invite](#invites), 404 when the player has no seat in such a game and no invite to it, 409 when the second seat is taken |
 | `GET /api/games/:id` as a WebSocket | 101: the connection to an [online game](#online-games), or 404 for a text that is not a game id |
 
 The sign-out route, the `/api/me` routes and the `/api/games` routes answer 401
@@ -71,8 +72,8 @@ A name is 1 to 20 characters after trimming.
 Each game has its own room, the Durable Object `GameRoom`. The server decides each
 move with [the engine](engine.md). The maker gets the first seat from
 `POST /api/games`. Both players then connect to `GET /api/games/:id` and send
-`join`. The first other player who joins gets the second seat. A coin toss picks
-who starts.
+`join`. The first other player who joins gets the second seat, except in a game
+with an [invite](#invites). A coin toss picks who starts.
 
 A game has a pace, which the maker gives as `pace` in `POST /api/games`:
 
@@ -125,9 +126,11 @@ An error goes to the sender only, and the game does not change. `code` is one of
 | `not-started` | a move before the deal |
 | `claim-own-turn` | `claimTimeout` on your own turn |
 | `claim-too-early` | `claimTimeout` before the time is over |
-| `room-full` | a third player. The socket closes |
+| `room-full` | a third player, or somebody who is not the invited friend. The socket closes |
 | `too-many-games` | a join at the [limit of open games](#open-games). The socket closes |
 | `expired` | the room is gone. The socket closes |
+| `invite-declined` | the invited friend declined, deleted the account or blocked you. The socket closes |
+| `invite-expired` | the time of the [invite](#invites) is over. The socket closes |
 | `account-deleted` | a join of an account that is deleted. The socket closes |
 | `unavailable` | the database fails at a join. The socket closes, and the player can try again |
 
@@ -178,6 +181,24 @@ A finished room stays longer than 24 hours while a [rematch](#rematches) request
 waits.
 
 `DELETE /api/games/:id/invite` ends a room that waits for its second player.
+
+## Invites
+
+A player invites a [friend](#friends) with `friendshipId` in `POST /api/games`.
+The second seat is kept for that friend, also from somebody who has the address of
+the game. Two players have at most one invite, whoever asked.
+
+`invites` in `GET /api/me/games` shows the invite to the friend: `gameId`, `pace`,
+`opponent` and `endsAt`, newest first. An invite waits 10 minutes in a `live` game
+and 7 days in a `relaxed` game.
+
+The friend takes the seat with `join`. An Anytime invite can also be accepted with
+`POST /api/games/:id/invite`, which deals the cards with nobody connected.
+
+The game ends without a result when the friend declines, the player who asked
+takes the invite back, the time is over, the friend deletes the account or one of
+the two [blocks](#blocks) the other. A waiting player gets the error
+`invite-declined`, `invite-expired` or, after a take back, `expired`.
 
 ## Open games
 
@@ -285,7 +306,7 @@ the friendship: no reply has the id of a player. `friends` is by name, and
 
 A player blocks the other player of a dealt game, during the game or after it. A
 running game goes on. A block ends the friendship, the open requests between the
-two and the [rematch](#rematches) request of the blocked player. A game page of
+two, their [invite](#invites) and the [rematch](#rematches) request of the blocked player. A game page of
 the blocker that is already open shows that request until it connects again. No
 answer tells the blocked player about the block:
 
@@ -362,6 +383,7 @@ are in `apps/server/migrations`.
 | `identities` | the Google or dev sign-in that belongs to a player |
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
 | `rematch_invites` | one row for each rematch request that waits: the finished game, who asks, who is asked, the pace and the times |
+| `game_invites` | one row for each [invite](#invites) that waits: the game, who asks, who is asked, the pace and the times |
 | `friendships` | one row for each pair of players with a friend request or a friendship: who asked, who is asked, when, and `asked`, `friends` or `declined` |
 | `blocks` | one row for each block: its id, who blocked, who is blocked and when |
 | `open_games` | one row for each player of an open game: the pace, the turn and the end of the turn |
@@ -372,7 +394,7 @@ A room keeps its game in the storage of its Durable Object, not in D1:
 
 | Key | Content |
 | --- | --- |
-| `room` | the game id, the pace, the times of creation and of the second seat, and for each seat the player id, the name at the time of the join, whether it is connected and to which version of the server. For a [rematch](#rematches) also who starts, the votes, the time of the first vote and the id of the new game |
+| `room` | the game id, the pace, the times of creation and of the second seat, the invited friend, and for each seat the player id, the name at the time of the join, whether it is connected and to which version of the server. For a [rematch](#rematches) also who starts, the votes, the time of the first vote and the id of the new game |
 | `game` | the full state with the seed, the deadline, the times of the deal and of the last move, the turns of each seat, and whether the game still waits for its save |
 
 A `relaxed` game also has the SQL table `events`: one row for each move, with the

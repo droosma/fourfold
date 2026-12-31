@@ -88,6 +88,7 @@ describe('GET /api/me/games', () => {
     expect(await response.json()).toEqual({
       finished: [],
       rematches: [],
+      invites: [],
       open: [
         {
           gameId,

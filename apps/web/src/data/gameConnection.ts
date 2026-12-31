@@ -44,6 +44,8 @@ const FATAL_ERRORS: readonly ErrorCode[] = [
   'too-many-games',
   'expired',
   'account-deleted',
+  'invite-declined',
+  'invite-expired',
 ];
 const MOVES: ReadonlySet<ClientMessage['type']> = new Set(['act', 'resign', 'claimTimeout']);
 

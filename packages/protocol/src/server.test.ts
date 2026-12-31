@@ -175,6 +175,8 @@ describe('ServerMessage types', () => {
       | 'expired'
       | 'unavailable'
       | 'account-deleted'
+      | 'invite-declined'
+      | 'invite-expired'
     >();
   });
 });

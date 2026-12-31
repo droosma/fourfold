@@ -4,7 +4,11 @@ export const Pace = z.enum(['live', 'relaxed']);
 export type Pace = z.infer<typeof Pace>;
 
 /** The body of `POST /api/games`. */
-export const NewGame = z.strictObject({ pace: Pace.default('live') });
+export const NewGame = z.strictObject({
+  pace: Pace.default('live'),
+  /** Keeps the second seat for this friend. */
+  friendshipId: z.string().optional(),
+});
 
 export const OpenGameItem = z.object({
   gameId: z.string(),
@@ -42,10 +46,21 @@ export const RematchItem = z.object({
 });
 export type RematchItem = z.infer<typeof RematchItem>;
 
+export const InviteItem = RematchItem;
+export type InviteItem = z.infer<typeof InviteItem>;
+
+export const AlreadyInvited = z.object({
+  error: z.literal('already-invited'),
+  gameId: z.string(),
+});
+export type AlreadyInvited = z.infer<typeof AlreadyInvited>;
+
 export const MyGames = z.object({
   open: z.array(OpenGameItem),
   finished: z.array(FinishedGameItem),
   /** The rematch requests that wait for your answer. */
   rematches: z.array(RematchItem),
+  /** The invites of friends that wait for your answer. */
+  invites: z.array(InviteItem),
 });
 export type MyGames = z.infer<typeof MyGames>;

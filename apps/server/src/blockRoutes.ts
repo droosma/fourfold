@@ -3,6 +3,8 @@ import { BlockRequest, type MyBlocks } from '@fourfold/protocol';
 import { addBlock, listBlocks, removeBlock, removeBlockById } from './blocks.js';
 import type { Env } from './env.js';
 import { opponentOf } from './friendRoutes.js';
+import { gameInviteOfPair } from './gameInvites.js';
+import { endInvite } from './inviteRoutes.js';
 import { type Player, getPlayer } from './players.js';
 
 const done = () => new Response(null, { status: 204 });
@@ -26,7 +28,10 @@ export async function changeBlock(
     return done();
   }
   const added = await addBlock(env.DB, player.id, opponentId, Date.now());
-  return added === 'added' ? done() : Response.json({ error: added }, { status: 409 });
+  if (added !== 'added') return Response.json({ error: added }, { status: 409 });
+  const invited = await gameInviteOfPair(env.DB, player.id, opponentId);
+  if (invited !== null) await endInvite(env, invited, player);
+  return done();
 }
 
 export async function getMyBlocks(env: Env, player: Player): Promise<Response> {

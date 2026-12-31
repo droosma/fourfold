@@ -1,15 +1,19 @@
-import { NewGame } from '@fourfold/protocol';
+import { type AlreadyInvited, NewGame } from '@fourfold/protocol';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import { changeBlock, deleteBlock, getMyBlocks } from './blockRoutes.js';
+import { inviteEndsAt } from './clock.js';
 import type { Env } from './env.js';
 import { answerFriend, getGameFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
+import { friendById } from './friends.js';
+import { addGameInvite, removeGameInvite } from './gameInvites.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
+import { acceptInvite, endInvite } from './inviteRoutes.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
-import type { AnswerRematchBody, EndInviteBody, InitBody } from './room.js';
+import type { AnswerRematchBody, InitBody } from './room.js';
 
 export { GameRoom } from './room.js';
 
@@ -41,23 +45,69 @@ async function newGameOf(request: Request) {
   }
 }
 
+const unavailable = () => Response.json({ error: 'unavailable' }, { status: 503 });
+
+async function forgetNewGame(env: Env, gameId: string): Promise<void> {
+  try {
+    await removeOpenGame(env.DB, gameId);
+    await removeGameInvite(env.DB, gameId);
+  } catch (error) {
+    console.error('could not remove the new game', error);
+  }
+}
+
 async function createGame(request: Request, env: Env, player: Player): Promise<Response> {
   const body = await newGameOf(request);
   if (!body.success) {
     return new Response('Bad request', { status: 400 });
   }
-  const { pace } = body.data;
+  const { pace, friendshipId } = body.data;
+  let invitedId: string | null = null;
+  if (friendshipId !== undefined) {
+    invitedId = await friendById(env.DB, friendshipId, player.id);
+    if (invitedId === null) {
+      return Response.json({ error: 'not-a-friend' }, { status: 404 });
+    }
+  }
   const id = env.GAME_ROOM.newUniqueId();
   const gameId = id.toString();
+  const askedAt = Date.now();
   try {
-    if (!(await claimOpenGame(env.DB, gameId, player.id, Date.now(), pace))) {
+    if (!(await claimOpenGame(env.DB, gameId, player.id, askedAt, pace))) {
       return Response.json({ error: 'too-many-games' }, { status: 409 });
     }
   } catch (error) {
     console.error('could not add the open game', error);
-    return Response.json({ error: 'unavailable' }, { status: 503 });
+    return unavailable();
   }
-  const init: InitBody = { playerId: player.id, name: player.name, pace };
+  if (invitedId !== null) {
+    let openInvite: string | null;
+    try {
+      openInvite = await addGameInvite(env.DB, {
+        gameId,
+        askerId: player.id,
+        askedId: invitedId,
+        pace,
+        askedAt,
+        expiresAt: inviteEndsAt(pace, askedAt),
+      });
+    } catch (error) {
+      console.error('could not add the invite', error);
+      await forgetNewGame(env, gameId);
+      return unavailable();
+    }
+    if (openInvite !== null) {
+      await forgetNewGame(env, gameId);
+      const refused: AlreadyInvited = { error: 'already-invited', gameId: openInvite };
+      return Response.json(refused, { status: 409 });
+    }
+  }
+  const init: InitBody = {
+    playerId: player.id,
+    name: player.name,
+    pace,
+    ...(invitedId !== null && { invite: { playerId: invitedId, askedAt } }),
+  };
   try {
     const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
       method: 'POST',
@@ -70,26 +120,8 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
   } catch (error) {
     console.error('could not set up the room', error);
   }
-  try {
-    await removeOpenGame(env.DB, gameId);
-  } catch (error) {
-    console.error('could not remove the open game', error);
-  }
+  await forgetNewGame(env, gameId);
   return new Response('Could not create the game', { status: 500 });
-}
-
-async function endInvite(env: Env, player: Player, gameId: string): Promise<Response> {
-  let id: DurableObjectId;
-  try {
-    id = env.GAME_ROOM.idFromString(gameId);
-  } catch {
-    return new Response('Not found', { status: 404 });
-  }
-  const body: EndInviteBody = { playerId: player.id };
-  return env.GAME_ROOM.get(id).fetch('https://room/end-invite', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
 }
 
 async function answerRematch(
@@ -201,8 +233,9 @@ export default {
       return forPlayer(request, env, (player) => createGame(request, env, player));
     }
     const inviteOf = /^\/api\/games\/([^/]+)\/invite$/.exec(pathname)?.[1];
-    if (request.method === 'DELETE' && inviteOf !== undefined) {
-      return forPlayer(request, env, (player) => endInvite(env, player, inviteOf));
+    if ((request.method === 'POST' || request.method === 'DELETE') && inviteOf !== undefined) {
+      const answer = request.method === 'POST' ? acceptInvite : endInvite;
+      return forPlayer(request, env, (player) => answer(env, inviteOf, player));
     }
     const rematchOf = /^\/api\/games\/([^/]+)\/rematch$/.exec(pathname)?.[1];
     if ((request.method === 'POST' || request.method === 'DELETE') && rematchOf !== undefined) {
