@@ -21,3 +21,6 @@ dist/
 test-results/
 playwright-report/
 .wrangler/
+
+# Written for a deploy
+wrangler.deploy.toml

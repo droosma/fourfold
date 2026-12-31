@@ -7,6 +7,8 @@ export default defineConfig(
     '**/dist',
     '**/node_modules',
     '**/apm_modules',
+    '**/.wrangler',
+    '**/wrangler.deploy.toml',
     '.agents',
     '.claude',
     '.factory',

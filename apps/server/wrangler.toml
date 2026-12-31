@@ -1,0 +1,24 @@
+name = "fourfold"
+main = "src/index.ts"
+compatibility_date = "2026-12-17"
+
+# Cloudflare stores no log or trace of the Worker: a stored log can keep the IP
+# address of a player. Keep each key: a default may turn it on.
+[observability]
+enabled = false
+
+[observability.logs]
+enabled = false
+invocation_logs = false
+
+[observability.traces]
+enabled = false
+
+[version_metadata]
+binding = "CF_VERSION"
+
+# No database_id: local runs and tests do not need it, the deploy fills it in.
+[[d1_databases]]
+binding = "DB"
+database_name = "fourfold"
+migrations_dir = "migrations"

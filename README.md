@@ -37,6 +37,16 @@ With WSL2, the Windows firewall and the network mode of WSL also apply.
 
 The server is for your own network only. Press Ctrl+C to stop it.
 
+### With the server
+
+```sh
+npm run dev
+```
+
+This starts the app and the server of `apps/server`. The app sends `/api` to the
+server, so both use one address. It needs no Cloudflare account. The ports are
+5173 and 8787. `WEB_PORT` and `SERVER_PORT` change them.
+
 ## Install and check
 
 ```sh

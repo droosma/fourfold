@@ -10,6 +10,7 @@
     "node": ">=24.15 <25 || >=26"
   },
   "scripts": {
+    "dev": "concurrently --kill-others --names server,web \"npm run dev -w apps/server\" \"npm run dev -w apps/web\"",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc -p scripts/tsconfig.json && npm run typecheck --workspaces --if-present",
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.5",
+    "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.18",
