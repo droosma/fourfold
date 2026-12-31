@@ -83,13 +83,13 @@ export async function removeSubscription(
 
 export type Notice =
   | { kind: 'turn' | 'reminder' | 'invite' | 'rematch'; from: string; gameId: string; pace: Pace }
-  | { kind: 'friend-request' | 'friend'; from: string };
+  | { kind: 'friend-request' | 'friend'; from: string; friendshipId: string };
 
 function messageOf(notice: Notice): { message: PushMessage; ttlMs: number } {
   const { kind, from } = notice;
   if (!('gameId' in notice)) {
     const body = kind === 'friend' ? `${from} is now your friend` : `${from} wants to be friends`;
-    return { message: { body, tag: `${kind}:${from}` }, ttlMs: FRIEND_TTL_MS };
+    return { message: { body, tag: `${kind}:${notice.friendshipId}` }, ttlMs: FRIEND_TTL_MS };
   }
   const { gameId, pace } = notice;
   const anytime = pace === 'relaxed' ? ' · Anytime' : '';
