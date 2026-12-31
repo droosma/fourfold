@@ -4,6 +4,9 @@ import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
 import { deleteMe, getMe, patchMe, signOut } from './me.js';
 import type { Player } from './players.js';
+import type { InitBody } from './room.js';
+
+export { GameRoom } from './room.js';
 
 async function forPlayer(
   request: Request,
@@ -22,6 +25,47 @@ async function forPlayer(
     response.headers.append('Set-Cookie', auth.setCookie);
   }
   return response;
+}
+
+async function createGame(env: Env, player: Player): Promise<Response> {
+  const id = env.GAME_ROOM.newUniqueId();
+  const init: InitBody = { playerId: player.id, name: player.name };
+  try {
+    const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
+      method: 'POST',
+      body: JSON.stringify(init),
+    });
+    if (response.ok) {
+      return Response.json({ gameId: id.toString() }, { status: 201 });
+    }
+    console.error('could not set up the room', response.status);
+  } catch (error) {
+    console.error('could not set up the room', error);
+  }
+  return new Response('Could not create the game', { status: 500 });
+}
+
+async function openSocket(
+  request: Request,
+  env: Env,
+  gameId: string,
+  player: Player,
+): Promise<Response> {
+  let id: DurableObjectId;
+  try {
+    id = env.GAME_ROOM.idFromString(gameId);
+  } catch {
+    return new Response('Not found', { status: 404 });
+  }
+  const headers = new Headers(request.headers);
+  headers.set('X-Player-Id', player.id);
+  // A header holds no text outside Latin-1.
+  headers.set('X-Player-Name', encodeURIComponent(player.name));
+  const { status, webSocket } = await env.GAME_ROOM.get(id).fetch(
+    new Request(request, { headers }),
+  );
+  // A copy: the headers of a fetched response cannot take the renewed cookie.
+  return new Response(null, { status, webSocket });
 }
 
 export default {
@@ -50,6 +94,21 @@ export default {
     }
     if (request.method === 'DELETE' && pathname === '/api/me') {
       return forPlayer(request, env, (player) => deleteMe(request, env, player));
+    }
+    if (request.method === 'POST' && pathname === '/api/games') {
+      return forPlayer(request, env, (player) => createGame(env, player));
+    }
+    const gameId = /^\/api\/games\/([^/]+)$/.exec(pathname)?.[1];
+    if (
+      request.method === 'GET' &&
+      gameId !== undefined &&
+      request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
+    ) {
+      return forPlayer(request, env, (player) =>
+        sameOrigin(request, env)
+          ? openSocket(request, env, gameId, player)
+          : new Response('Forbidden', { status: 403 }),
+      );
     }
     return new Response('Not found', { status: 404 });
   },
