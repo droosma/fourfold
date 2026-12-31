@@ -15,6 +15,8 @@ const REFUSALS: Partial<Record<ErrorCode, string>> = {
   'too-many-games': 'You have too many open games. Finish one first.',
   expired: 'This game is over and no longer there.',
   'account-deleted': 'Your account was deleted.',
+  'invite-declined': 'Your friend declined the invite.',
+  'invite-expired': 'The time of the invite is over.',
 };
 const TAKEN_OVER = 'This game is open in another page.';
 

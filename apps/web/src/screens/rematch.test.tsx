@@ -71,7 +71,7 @@ const request = {
   opponent: 'Ben',
   endsAt: Date.now() + 600_000,
 };
-const games = () => Response.json({ open: [], finished: [], rematches: [request] });
+const games = () => Response.json({ open: [], finished: [], rematches: [request], invites: [] });
 
 beforeEach(() => {
   sockets = stubWebSocket();

@@ -61,7 +61,7 @@ describe('POST /api/games', () => {
 
     expect(response.status).toBe(500);
     const games = await SELF.fetch(`${ORIGIN}/api/me/games`, { headers: { cookie } });
-    expect(await games.json()).toEqual({ open: [], finished: [], rematches: [] });
+    expect(await games.json()).toEqual({ open: [], finished: [], rematches: [], invites: [] });
   });
 });
 

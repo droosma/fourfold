@@ -121,6 +121,8 @@ export const ErrorCode = z.enum([
   'expired',
   'unavailable',
   'account-deleted',
+  'invite-declined',
+  'invite-expired',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 

@@ -21,6 +21,9 @@ export const turnMs = (pace: Pace) => (pace === 'relaxed' ? RELAXED_TURN_MS : LI
 export const idleGameMs = (pace: Pace) =>
   pace === 'relaxed' ? RELAXED_IDLE_GAME_MS : IDLE_GAME_MS;
 
+export const inviteEndsAt = (pace: Pace, askedAt: number) =>
+  askedAt + (pace === 'relaxed' ? RELAXED_LINK_MS : JOIN_WAIT_MS);
+
 export const relaxedLinkWaits = ({ pace, seats }: Room) =>
   pace === 'relaxed' && seats[1].playerId === null;
 

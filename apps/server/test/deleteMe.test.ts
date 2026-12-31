@@ -56,6 +56,12 @@ describe('DELETE /api/me', () => {
     )
       .bind(player.id, other.player.id)
       .run();
+    await env.DB.prepare(
+      `INSERT INTO game_invites (game_id, asker_id, asked_id, pace, asked_at, expires_at)
+       VALUES ('gone', ?, ?, 'live', 0, 0)`,
+    )
+      .bind(other.player.id, player.id)
+      .run();
     const before = Object.values(await dump()).join();
     for (const secret of secrets) expect(before).toContain(secret);
 
@@ -67,6 +73,7 @@ describe('DELETE /api/me', () => {
     expect(Object.keys(after).sort()).toEqual([
       'blocks',
       'friendships',
+      'game_invites',
       'game_players',
       'games',
       'identities',
