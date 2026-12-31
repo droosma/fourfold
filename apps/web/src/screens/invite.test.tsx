@@ -164,10 +164,19 @@ describe('invite a friend', () => {
     expect(sentInvite('abc')).toBeNull();
   });
 
+  it('forgets the old invite when the same friend is invited again from Friends', async () => {
+    invited();
+    show('#/friends', { 'POST /api/games': made('def') });
+    await press('Play with Ben');
+    await press('Anytime');
+    await waitFor(() => expect(sentInvite('def')).not.toBeNull());
+    expect(sentInvite('abc')).toBeNull();
+  });
+
   it('drops invites that are over before it counts the ones to keep', () => {
     const later = Date.now() + 60_000;
     const remember = (gameId: string, endsAt: number) =>
-      rememberInvite({ gameId, friendshipId: 'f1', name: 'Ben', pace: 'relaxed', endsAt });
+      rememberInvite({ gameId, friendshipId: gameId, name: 'Ben', pace: 'relaxed', endsAt });
     remember('open', later);
     for (let i = 0; i < 10; i++) remember(`over${i}`, Date.now() - 1);
     expect(sentInvite('open')).not.toBeNull();
