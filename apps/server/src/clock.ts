@@ -12,6 +12,7 @@ export const MAX_REMOVALS = 35;
 export const RELAXED_TURN_MS = 3 * 24 * 60 * 60 * 1000;
 export const RELAXED_IDLE_GAME_MS = 14 * 24 * 60 * 60 * 1000;
 export const RELAXED_LINK_MS = 7 * 24 * 60 * 60 * 1000;
+export const SEARCH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const REMATCH_TTL_MS = 10 * 60 * 1000;
 export const RELAXED_REMATCH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const REMATCH_RETRY_MS = 5000;

@@ -1,6 +1,6 @@
 import type { OpenGameItem, Pace } from '@fourfold/protocol';
 
-import { IDLE_GAME_MS, RELAXED_IDLE_GAME_MS, RELAXED_LINK_MS } from './clock.js';
+import { IDLE_GAME_MS, RELAXED_IDLE_GAME_MS, RELAXED_LINK_MS, SEARCH_TTL_MS } from './clock.js';
 
 export const MAX_OPEN_GAMES = 5;
 
@@ -11,6 +11,19 @@ export const openGameCutoffs = (now: number) =>
 
 export const NO_OPEN_GAME = `NOT EXISTS (SELECT 1 FROM open_games
   WHERE player_id = ?1 AND COALESCE(moved_at, opened_at) >= IIF(pace = 'relaxed', ?3, ?2))`;
+
+export const openGameCountSql = ({
+  player,
+  live,
+  relaxed,
+  search,
+  replaces = 'NULL',
+}: Record<'player' | 'live' | 'relaxed' | 'search', string> & { replaces?: string }) =>
+  `((SELECT COUNT(*) FROM open_games
+     WHERE player_id = ${player}
+       AND game_id IS NOT ${replaces}
+       AND COALESCE(moved_at, opened_at) >= IIF(pace = 'relaxed', ${relaxed}, ${live}))
+    + (SELECT COUNT(*) FROM searches WHERE player_id = ${player} AND asked_at > ${search}))`;
 
 export async function claimOpenGame(
   db: D1Database,
@@ -24,12 +37,18 @@ export async function claimOpenGame(
     .prepare(
       `INSERT OR IGNORE INTO open_games (game_id, player_id, opened_at, pace)
        SELECT ?1, ?2, ?3, ?4
-       WHERE (SELECT COUNT(*) FROM open_games
-              WHERE player_id = ?2
-                AND game_id IS NOT ?8
-                AND COALESCE(moved_at, opened_at) >= IIF(pace = 'relaxed', ?6, ?5)) < ?7`,
+       WHERE ${openGameCountSql({ player: '?2', live: '?5', relaxed: '?6', search: '?9', replaces: '?8' })} < ?7`,
     )
-    .bind(gameId, playerId, now, pace, ...openGameCutoffs(now), MAX_OPEN_GAMES, replaces)
+    .bind(
+      gameId,
+      playerId,
+      now,
+      pace,
+      ...openGameCutoffs(now),
+      MAX_OPEN_GAMES,
+      replaces,
+      now - SEARCH_TTL_MS,
+    )
     .run();
   if (meta.changes > 0) {
     return true;

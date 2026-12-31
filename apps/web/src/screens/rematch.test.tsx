@@ -72,7 +72,8 @@ const request = {
   askedAt: Date.now(),
   endsAt: Date.now() + 600_000,
 };
-const games = () => Response.json({ open: [], finished: [], rematches: [request], invites: [] });
+const games = () =>
+  Response.json({ open: [], finished: [], rematches: [request], invites: [], searches: [] });
 
 beforeEach(() => {
   sockets = stubWebSocket();
@@ -296,7 +297,13 @@ describe.each([
     let waits = true;
     show({
       'GET /api/me/games': () =>
-        Response.json({ open: [], finished: [], rematches: waits ? [request] : [], invites: [] }),
+        Response.json({
+          open: [],
+          finished: [],
+          rematches: waits ? [request] : [],
+          invites: [],
+          searches: [],
+        }),
       'POST /api/games/old/rematch': status(503),
     });
     await press('Play');

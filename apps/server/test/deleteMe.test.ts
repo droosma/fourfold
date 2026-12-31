@@ -78,6 +78,12 @@ describe('DELETE /api/me', () => {
     )
       .bind(other.player.id, player.id)
       .run();
+    await env.DB.prepare('INSERT INTO searches (player_id, asked_at, struck) VALUES (?, 0, 0)')
+      .bind(player.id)
+      .run();
+    await env.DB.prepare('UPDATE players SET last_stranger_id = ? WHERE id = ?')
+      .bind(player.id, other.player.id)
+      .run();
     const before = Object.values(await dump()).join();
     for (const secret of secrets) expect(before).toContain(secret);
 
@@ -99,6 +105,7 @@ describe('DELETE /api/me', () => {
       'players',
       'push_subscriptions',
       'rematch_invites',
+      'searches',
       'sessions',
     ]);
     for (const [table, rows] of Object.entries(after)) {

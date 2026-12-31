@@ -82,7 +82,12 @@ export async function removeSubscription(
 }
 
 export type Notice =
-  | { kind: 'turn' | 'reminder' | 'invite' | 'rematch'; from: string; gameId: string; pace: Pace }
+  | {
+      kind: 'turn' | 'reminder' | 'invite' | 'rematch' | 'match';
+      from: string;
+      gameId: string;
+      pace: Pace;
+    }
   | { kind: 'friend-request' | 'friend'; from: string; friendshipId: string };
 
 function messageOf(notice: Notice): { message: PushMessage; ttlMs: number } {
@@ -97,6 +102,10 @@ function messageOf(notice: Notice): { message: PushMessage; ttlMs: number } {
     const body = kind === 'invite' ? `${from} invites you to a game` : `${from} wants a rematch`;
     const ttlMs = kind === 'invite' ? inviteEndsAt(pace, 0) : rematchTtlMs(pace);
     return { message: { body: `${body}${anytime}`, tag: `${kind}:${gameId}` }, ttlMs };
+  }
+  if (kind === 'match') {
+    const body = `Opponent found: a game against ${from}${anytime}`;
+    return { message: { body, tag: `match:${gameId}` }, ttlMs: turnMs(pace) };
   }
   const left = kind === 'reminder' ? ': less than 12 hours left' : '';
   const ttlMs = kind === 'reminder' ? REMIND_BEFORE_MS : turnMs(pace);

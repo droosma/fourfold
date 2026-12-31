@@ -58,6 +58,15 @@ export const AlreadyInvited = z.object({
 });
 export type AlreadyInvited = z.infer<typeof AlreadyInvited>;
 
+export const SearchItem = z.object({ endsAt: z.number().int() });
+export type SearchItem = z.infer<typeof SearchItem>;
+
+export const SearchReply = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('matched'), gameId: z.string() }),
+  z.object({ state: z.literal('waiting'), endsAt: z.number().int() }),
+]);
+export type SearchReply = z.infer<typeof SearchReply>;
+
 export const MyGames = z.object({
   /** The time of the server, to correct the clock of the device. */
   now: z.number().int().optional(),
@@ -67,5 +76,7 @@ export const MyGames = z.object({
   rematches: z.array(RematchItem),
   /** The invites of friends that wait for your answer. */
   invites: z.array(InviteItem),
+  /** Your search for an opponent that waits, at most one. */
+  searches: z.array(SearchItem),
 });
 export type MyGames = z.infer<typeof MyGames>;

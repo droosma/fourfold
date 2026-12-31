@@ -89,6 +89,7 @@ function inDeviceTime(games: MyGames): MyGames {
     open: games.open.map(shifted),
     rematches: games.rematches.map(shifted),
     invites: games.invites.map(shifted),
+    searches: games.searches.map(shifted),
   };
 }
 

@@ -110,6 +110,7 @@ describe('HomeScreen', () => {
           finished: [],
           rematches: [],
           invites: [],
+          searches: [],
           open: [
             { ...item, gameId: 'a', waits: 'link' },
             { ...item, gameId: 'b', opponent: 'Ben', yourTurn: true, endsAt: 2 },
@@ -137,7 +138,8 @@ describe('HomeScreen', () => {
       yourTurn: index < count,
     }));
     fakeServer({
-      'GET /api/me/games': () => Response.json({ finished: [], rematches: [], invites: [], open }),
+      'GET /api/me/games': () =>
+        Response.json({ finished: [], rematches: [], invites: [], searches: [], open }),
     });
     onTestFinished(() => void vi.unstubAllGlobals());
 

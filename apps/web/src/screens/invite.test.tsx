@@ -32,7 +32,7 @@ const openGame = {
 const myGames =
   (lists: { open?: unknown[]; invites?: unknown[] } = {}) =>
   () =>
-    Response.json({ open: [], finished: [], rematches: [], invites: [], ...lists });
+    Response.json({ open: [], finished: [], rematches: [], invites: [], searches: [], ...lists });
 
 type Routes = Parameters<typeof fakeServer>[0];
 

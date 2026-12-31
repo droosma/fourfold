@@ -90,6 +90,7 @@ describe('GET /api/me/games', () => {
       finished: [],
       rematches: [],
       invites: [],
+      searches: [],
       open: [
         {
           gameId,

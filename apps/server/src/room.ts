@@ -48,7 +48,7 @@ export type InitBody = {
   name: string;
   pace: Pace;
   invite?: { playerId: string; askedAt: number };
-  rematch?: { playerId: string; name: string; starter: PlayerIndex };
+  second?: { playerId: string; name: string; starter?: PlayerIndex };
   /** The players who see that the game starts, so they need no notification. */
   present?: string[];
 };
@@ -207,7 +207,7 @@ export class GameRoom extends DurableObject<Env> {
       const body = await request.json<AnswerRematchBody>();
       return this.ctx.blockConcurrencyWhile(() => this.answerRematch(body));
     }
-    const { playerId, name, pace, invite, rematch, present } = await request.json<InitBody>();
+    const { playerId, name, pace, invite, second, present } = await request.json<InitBody>();
     const createdAt = invite?.askedAt ?? Date.now();
     const room: Room = {
       gameId: this.ctx.id.toString(),
@@ -216,17 +216,17 @@ export class GameRoom extends DurableObject<Env> {
       ...(invite && { invitedId: invite.playerId }),
       seats: [
         { playerId, name, connected: false },
-        rematch
-          ? { playerId: rematch.playerId, name: rematch.name, connected: false }
+        second
+          ? { playerId: second.playerId, name: second.name, connected: false }
           : { playerId: null, name: null, connected: false },
       ],
-      ...(rematch && { starter: rematch.starter }),
+      ...(second?.starter !== undefined && { starter: second.starter }),
     };
     await Promise.all([
       putRoom(this.ctx.storage, room),
       this.ctx.storage.setAlarm(nextAlarm(room, null, createdAt)),
     ]);
-    if (rematch && pace === 'relaxed') {
+    if (second && pace === 'relaxed') {
       await this.ctx.blockConcurrencyWhile(() => this.deal(room, present));
       await this.followChange();
     }
@@ -817,7 +817,7 @@ export class GameRoom extends DurableObject<Env> {
           playerId: first.id,
           name: first.name,
           pace: room.pace,
-          rematch: {
+          second: {
             playerId: second.id,
             name: second.name,
             starter: otherSeat(game.state.starter),

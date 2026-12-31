@@ -14,7 +14,8 @@ const heading = (name: string) => screen.findByRole('heading', { level: 1, name 
 const made = () => Response.json({ gameId: 'abc' }, { status: 201 });
 const signedIn = () => Response.json(robin);
 const signedOut = () => new Response(null, { status: 401 });
-const noGames = () => Response.json({ open: [], finished: [], rematches: [], invites: [] });
+const noGames = () =>
+  Response.json({ open: [], finished: [], rematches: [], invites: [], searches: [] });
 
 async function joinAsMaker(pace: 'live' | 'relaxed' = 'live') {
   await waitFor(() => expect(sockets).toHaveLength(1));
@@ -212,6 +213,7 @@ describe('play with someone', () => {
           finished: [],
           rematches: [],
           invites: [],
+          searches: [],
           open: [
             {
               gameId: 'abc',
@@ -315,6 +317,7 @@ describe('an invite link', () => {
           finished: [],
           rematches: [],
           invites: [],
+          searches: [],
           open: [
             {
               gameId: 'abc',

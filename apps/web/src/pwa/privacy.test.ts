@@ -19,6 +19,7 @@ const SENTENCE_OF_TABLE: Record<string, string> = {
   game_invites: 'An invite of a friend to a game',
   friendships: 'A friend request or a friendship',
   blocks: 'A player you blocked',
+  searches: 'A search for an opponent that waits',
   friend_links: 'A friend link you made',
   friend_link_misses: 'Wrong friend link codes that you tried',
   push_subscriptions: 'Only if you turn on notifications',
