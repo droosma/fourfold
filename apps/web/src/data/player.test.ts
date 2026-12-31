@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeServer, robin } from '../test/fakeServer';
+import { saveLinkCode, savedLinkCodes } from './friendLink';
 import { usePlayer } from './player';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -64,7 +65,9 @@ describe('usePlayer', () => {
       'DELETE /api/me': () => new Response(null, { status }),
     });
     const player = await load();
+    saveLinkCode(robin.id, 'a', 'sample');
     await act(async () => expect(await player.current.deleteAccount()).toBe(deleted));
+    expect(savedLinkCodes(robin.id)).toEqual({});
     expect(player.current.state).toEqual({ status: 'signed-out' });
     expect(calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/api/me' });
   });

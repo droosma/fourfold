@@ -1,21 +1,18 @@
-import type { FriendItem, FriendLimit } from '@fourfold/protocol';
+import type { FriendItem } from '@fourfold/protocol';
 import { useEffect, useRef, useState } from 'react';
-import { useFriends } from '../data/friends';
+import { limitText, useFriends } from '../data/friends';
 import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
 import { useMounted } from '../ui/useMounted';
 import styles from './FriendsScreen.module.css';
 import page from './GamesScreen.module.css';
+import { FriendLinks } from './FriendLinks';
 import { ServerAway } from './ServerAway';
 
 const RETURN_TO = '#/friends';
 
 const signIn = () => window.location.replace(signInHash(RETURN_TO));
-
-function limitText({ player }: FriendLimit, name: string): string {
-  return player === 'you' ? 'You already have 100 friends.' : `${name} already has 100 friends.`;
-}
 
 type RequestProps = { request: FriendItem; busy: boolean; onAccept(): void; onDecline(): void };
 
@@ -211,7 +208,12 @@ export function FriendsScreen({ onHome }: { onHome(): void }) {
       </header>
       {state.status === 'loading' && <p role="status">Loading…</p>}
       {state.status === 'unreachable' && <ServerAway onRetry={reload} />}
-      {state.status === 'signed-in' && <Friends />}
+      {state.status === 'signed-in' && (
+        <>
+          <FriendLinks playerId={state.player.id} onSignedOut={signIn} />
+          <Friends />
+        </>
+      )}
     </div>
   );
 }

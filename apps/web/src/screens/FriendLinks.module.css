@@ -1,0 +1,26 @@
+.links {
+  display: grid;
+  gap: 8px;
+}
+
+.item {
+  composes: row from './GamesScreen.module.css';
+}
+
+.actions {
+  composes: actions from './GamesScreen.module.css';
+  grid-column: 1 / -1;
+}
+
+.question {
+  grid-column: 1 / -1;
+}
+
+.url {
+  composes: link from './GamesScreen.module.css';
+}
+
+.form {
+  composes: form from './NameSheet.module.css';
+  grid-column: 1 / -1;
+}

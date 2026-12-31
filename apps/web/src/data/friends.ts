@@ -12,6 +12,10 @@ export type AcceptResult =
 
 export type RemoveResult = 'removed' | 'signed-out' | 'failed';
 
+export function limitText({ player }: FriendLimit, name: string): string {
+  return player === 'you' ? 'You already have 100 friends.' : `${name} already has 100 friends.`;
+}
+
 const pathOf = (id: string) => `/api/me/friends/${encodeURIComponent(id)}`;
 
 async function acceptFriend(id: string): Promise<AcceptResult> {
