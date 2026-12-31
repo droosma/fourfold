@@ -285,6 +285,29 @@ describe.each([
     expect(document.activeElement).toBe(list);
   });
 
+  it('stays without the line that there are no games', async () => {
+    show({});
+    await screen.findByText('Ben wants a rematch');
+    expect(screen.queryByText('No games yet.')).toBeNull();
+  });
+
+  it('drops the line that the answer was not sent with its request', async () => {
+    let waits = true;
+    show({
+      'GET /api/me/games': () =>
+        Response.json({ open: [], finished: [], rematches: waits ? [request] : [] }),
+      'POST /api/games/old/rematch': status(503),
+    });
+    await press('Play');
+    await screen.findByText('Could not send your answer. Try again.');
+
+    waits = false;
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+
+    await waitFor(() => expect(screen.queryByText('Ben wants a rematch')).toBeNull());
+    expect(screen.queryByText('Could not send your answer. Try again.')).toBeNull();
+  });
+
   it('keeps the request when the answer was not sent', async () => {
     show({ 'POST /api/games/old/rematch': status(503) });
     await press('Play');

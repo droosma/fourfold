@@ -90,6 +90,12 @@ describe('PlayerNumbers', () => {
     expect(screen.queryByRole('term')).toBeNull();
   });
 
+  it('says that the numbers load while there is no reply', () => {
+    fakeServer({ 'GET /api/me/stats': () => new Promise<Response>(() => {}) });
+    render(<PlayerNumbers />);
+    expect(screen.getByRole('status').textContent).toBe('Loading your numbers…');
+  });
+
   it.each([
     ['an error', () => new Response(null, { status: 500 })],
     ['a reply that it cannot read', () => Response.json({ games: 'many' })],

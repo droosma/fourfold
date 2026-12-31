@@ -31,7 +31,7 @@ type Props = {
 
 export function RematchRequests({ requests, returnTo, onOpenGame, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; request?: string } | null>(null);
   const [answered, setAnswered] = useState<string[]>([]);
   const mounted = useMounted();
   const list = useRef<HTMLDivElement>(null);
@@ -52,8 +52,12 @@ export function RematchRequests({ requests, returnTo, onOpenGame, onChanged }: P
     if (result.ok) return onOpenGame(result.gameId);
     setBusy(false);
     if (result.reason === 'signed-out') return signIn();
-    setMessage(refusalText(result.reason, request.opponent));
-    if (result.reason !== 'failed') over(request);
+    const text = refusalText(result.reason, request.opponent);
+    if (result.reason === 'failed') setMessage({ text, request: idOf(request) });
+    else {
+      setMessage({ text });
+      over(request);
+    }
   }
 
   async function decline(request: RematchItem) {
@@ -64,7 +68,7 @@ export function RematchRequests({ requests, returnTo, onOpenGame, onChanged }: P
     if (!mounted.current) return;
     setBusy(false);
     if (result === 'signed-out') return signIn();
-    if (result === 'failed') setMessage(NOT_SENT);
+    if (result === 'failed') setMessage({ text: NOT_SENT, request: idOf(request) });
     else over(request);
   }
 
@@ -102,7 +106,10 @@ export function RematchRequests({ requests, returnTo, onOpenGame, onChanged }: P
             </div>
           </section>
         ))}
-      {message && <p className={styles.message}>{message}</p>}
+      {message &&
+        (!message.request || requests.some((request) => idOf(request) === message.request)) && (
+          <p className={styles.message}>{message.text}</p>
+        )}
     </div>
   );
 }

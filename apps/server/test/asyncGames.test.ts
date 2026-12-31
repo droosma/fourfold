@@ -317,6 +317,19 @@ describe('the moves since your last turn', () => {
     expect(moves).toEqual([...extra, ...last]);
   });
 
+  it('stop at your own move that ended the game', async () => {
+    const { stub } = await linked();
+    const result = { scores: [0, 1], winners: [1 as const], reason: 'resign' as const };
+
+    const moves = await runInDurableObject(stub, (_room, { storage }) => {
+      appendEvent(storage, 1, { seat: 1, events: [{ type: 'turnEnded', player: 1, next: 0 }] });
+      appendEvent(storage, 2, { seat: 0, events: [{ type: 'gameEnded', result }] });
+      return movesSince(storage, 0);
+    });
+
+    expect(moves).toEqual([]);
+  });
+
   it('are not told in a live game', async () => {
     const { gameId, players, clients, states, stub } = await dealtRoom();
     const first = states[0].view.current;

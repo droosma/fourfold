@@ -278,6 +278,22 @@ describe('a rematch request', () => {
     });
   });
 
+  it('opens no game when the player who asked deleted the account', async () => {
+    const room = await askedRoom();
+    const [host, guest] = room.players;
+    const deleted = await SELF.fetch(`${ORIGIN}/api/me`, {
+      method: 'DELETE',
+      headers: { cookie: host.cookie, origin: ORIGIN },
+    });
+    expect(deleted.status).toBe(204);
+
+    const response = await answer('POST', room.gameId, guest);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'player-gone', player: 'opponent' });
+    expect(await openIds(guest)).toEqual([]);
+  });
+
   it.each([0, 1] as const)('goes away when the account of seat %i is deleted', async (seat) => {
     const room = await askedRoom();
 
@@ -454,6 +470,48 @@ describe('a database that fails', () => {
 
     const [result] = await resultsOf(room.clients);
     expect(await openIds(room.players[0])).toEqual([result!.rematchGameId]);
+  });
+
+  async function failForTheGuest(room: Dealt) {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const guest = room.players[1].player.id;
+    await env.DB.prepare(
+      `CREATE TRIGGER no_claim BEFORE INSERT ON open_games WHEN NEW.player_id = '${guest}'
+       BEGIN SELECT RAISE(ABORT, 'no'); END`,
+    ).run();
+    await env.DB.prepare(
+      "CREATE TRIGGER no_removal BEFORE DELETE ON open_games BEGIN SELECT RAISE(ABORT, 'no'); END",
+    ).run();
+    try {
+      expect((await answer('POST', room.gameId, room.players[1])).status).toBe(503);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER no_claim').run();
+      await env.DB.prepare('DROP TRIGGER no_removal').run();
+    }
+    await resultsOf(room.clients);
+    expect(await openIds(room.players[0])).toHaveLength(1);
+  }
+
+  it('uses the id of a failed attempt again, so that no row stays behind', async () => {
+    const room = await askedRoom();
+    await failForTheGuest(room);
+
+    setClock(START + REMATCH_RETRY_MS);
+    expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+
+    const [result] = await resultsOf(room.clients);
+    expect(await openIds(room.players[0])).toEqual([result!.rematchGameId]);
+  });
+
+  it('removes the row of a failed attempt when the request ends', async () => {
+    const room = await askedRoom();
+    await failForTheGuest(room);
+
+    setClock(START + REMATCH_TTL_MS);
+    expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+
+    await resultsOf(room.clients);
+    expect(await openIds(room.players[0])).toEqual([]);
   });
 
   it('does not stop two votes when the request cannot be stored', async () => {

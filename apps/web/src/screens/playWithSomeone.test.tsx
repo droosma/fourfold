@@ -1,5 +1,5 @@
 import { newGame, viewFor } from '@fourfold/engine';
-import type { GameEvent } from '@fourfold/engine';
+import type { GameEvent, PlacedTree, PlayerView } from '@fourfold/engine';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -78,14 +78,21 @@ describe('play with someone', () => {
     await joinAsMaker('relaxed');
 
     expect(calls.find((call) => call.method === 'POST')!.body).toEqual({ pace: 'relaxed' });
-    expect(await screen.findByText(`${location.origin}/#/game/abc?invite=1&pace=relaxed`));
+    expect(
+      await screen.findByText(`${location.origin}/#/game/abc?invite=1&pace=relaxed`),
+    ).toBeDefined();
     expect(screen.getByText('You can leave, your game waits here.')).toBeDefined();
     await press('Home');
     expect(await heading('Fourfold')).toBeDefined();
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
   });
 
-  async function openOnYourTurn(lastMoves?: GameEvent[]) {
+  const withTrees = (view: PlayerView, forest: PlacedTree[]): PlayerView => ({
+    ...view,
+    others: [{ ...view.others[0]!, forest }],
+  });
+
+  async function openOnYourTurn(lastMoves?: GameEvent[], theirs: PlacedTree[] = []) {
     fakeServer({ 'GET /api/me': signedIn });
     window.location.hash = '#/game/abc';
     const rendered = render(<App />);
@@ -101,7 +108,7 @@ describe('play with someone', () => {
     });
     socket.receive({
       type: 'state',
-      view: viewFor(newGame('away', 0), 0),
+      view: withTrees(viewFor(newGame('away', 0), 0), theirs),
       seats: [
         { name: 'Robin', connected: true },
         { name: 'Ben', connected: false },
@@ -129,6 +136,15 @@ describe('play with someone', () => {
 
     await openOnYourTurn(lastMoves);
     expect(told()).toBe(line);
+  });
+
+  it('marks the tree that the other changed when the game opens', async () => {
+    await openOnYourTurn(
+      [{ type: 'played', player: 1, cardId: 't1', as: { type: 'tree' }, paid: [] }],
+      [{ cardId: 't1', kind: 'pine', guests: {} }],
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Ben, / }));
+    expect(document.querySelectorAll('[aria-description="changed last"]')).toHaveLength(1);
   });
 
   it('tells nothing when the other did nothing', async () => {

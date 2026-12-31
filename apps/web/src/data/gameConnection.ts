@@ -120,11 +120,10 @@ export function createGameConnection(
         socket.answered();
         const { view, seats, deadline, msLeft } = message;
         const opponent = seats[view.seat === 0 ? 1 : 0];
-        const missed = rejoining && JSON.stringify(view) !== JSON.stringify(state.view);
-        if (state.view === null || missed) recent = message.lastMoves ?? [];
-        rejoining = false;
         /* The server also sends the state when the other player comes or goes. */
         const moved = JSON.stringify(view) !== JSON.stringify(state.view);
+        if (state.view === null || (rejoining && moved)) recent = message.lastMoves ?? [];
+        rejoining = false;
         publish({
           ...(moved && { pending: false, error: undefined }),
           phase: view.result ? 'over' : 'playing',

@@ -240,7 +240,7 @@ The summary of a seat has these numbers:
 | `score` | the score in the result |
 | `trees` | the trees in the row |
 | `guests` | the guests on those trees |
-| `turns` | the turns that the player ended, and the turn that completed the game |
+| `turns` | the turns that the player ended, and the turn that completed the game. A game that was dealt before the server counted turns has only those since then |
 | `timeouts` | 1 when the player lost because the time was over, else 0 |
 
 When a player deletes the account, the saved games stay, without the player.
@@ -394,13 +394,13 @@ A room keeps its game in the storage of its Durable Object, not in D1:
 
 | Key | Content |
 | --- | --- |
-| `room` | the game id, the pace, the times of creation and of the second seat, the invited friend, and for each seat the player id, the name at the time of the join, whether it is connected and to which version of the server. For a [rematch](#rematches) also who starts, the votes, the time of the first vote and the id of the new game |
+| `room` | the game id, the pace, the times of creation and of the second seat, the invited friend, and for each seat the player id, the name at the time of the join, whether it is connected and to which version of the server. After a [rematch](#rematches) request, the finished room also has the votes, the time of the first vote and the id of the new game, or of the attempt to try again. The room of the new game has who starts |
 | `game` | the full state with the seed, the deadline, the times of the deal and of the last move, the turns of each seat, and whether the game still waits for its save |
 
 A `relaxed` game also has the SQL table `events`: one row for each move, with the
 seat and the events of the move. `lastMoves` comes from it.
 
-Both also hold what the room needs to try a database write again. The room stores
+`room` and `game` also hold what the room needs to try a database write again. The room stores
 each change before it sends it. WebSockets hibernate, and an alarm ends the room.
 
 `npm run dev` keeps the local database in `apps/server/.wrangler`. To start with
