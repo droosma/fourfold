@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
-/** Trimmed, then 1 to 20 characters. */
-export const PlayerName = z.string().trim().min(1).max(20);
+export const MAX_NAME_LENGTH = 20;
+
+/** Trimmed, then 1 to `MAX_NAME_LENGTH` characters. */
+export const PlayerName = z.string().trim().min(1).max(MAX_NAME_LENGTH);
 
 /** The reply of `GET /api/me`. */
 export const Me = z.object({

@@ -5,13 +5,14 @@ said to start building and is away: the Chief of Staff decides and merges. The p
 is `.factory/plans/first-version.toml`, and its work items are on GitHub.
 
 The first version is built: the engine ([docs/engine.md](docs/engine.md)) and the web
-app with a game against the bot ([docs/web.md](docs/web.md)). Nothing is deployed.
+app with a game against the bot ([docs/web.md](docs/web.md)). Of online play, the
+accounts are built ([docs/server.md](docs/server.md)). Nothing is deployed.
 
 ## Next steps
 
-1. Online play, the way Milestones does it. The plan is
-   `.factory/plans/online-play.toml`. The owner has to approve it before its work items
-   are made, and has to make the Google sign-in and the secrets before the first deploy.
+1. The rest of online play, the way Milestones does it. The plan is
+   `.factory/plans/online-play.toml`, and its work items are on GitHub. The owner has
+   to make the Google sign-in and the secrets before the first deploy.
 2. The owner plays the game against the bot ([README.md](README.md#play)). Then the
    numbers of the cards are changed where needed.
 

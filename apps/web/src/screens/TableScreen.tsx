@@ -103,7 +103,7 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
         onPress={target ? play.pressTree : setOpenedTree}
       />
       <p className={styles.message} role="status">
-        {opponentMessage(recent, other.seat, name)}
+        {opponentMessage(recent, other.seat, opponent)}
       </p>
       <div className={styles.middle}>
         {drafted ? (

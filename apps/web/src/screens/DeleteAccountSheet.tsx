@@ -46,7 +46,9 @@ export function DeleteAccountSheet({ onDelete, onClose }: Props) {
         <h2 id="delete-title">Delete your account?</h2>
         <p>Your name and your sign-in are deleted. This cannot be undone.</p>
         <p>The game against the bot stays on this device.</p>
-        {failed && <p role="alert">Your account was not deleted. Try again.</p>}
+        {failed && (
+          <p role="alert">We could not confirm that your account was deleted. Try again.</p>
+        )}
         <button
           type="button"
           className={buttons.button}

@@ -93,7 +93,7 @@ export default {
       return forPlayer(request, env, (player) => patchMe(request, env, player));
     }
     if (request.method === 'DELETE' && pathname === '/api/me') {
-      return forPlayer(request, env, (player) => deleteMe(request, env, player));
+      return forPlayer(request, env, (player) => deleteMe(env, player));
     }
     if (request.method === 'POST' && pathname === '/api/games') {
       return forPlayer(request, env, (player) => createGame(env, player));

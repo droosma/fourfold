@@ -4,6 +4,7 @@ import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { NameSheet } from './NameSheet';
+import { ServerAway } from './ServerAway';
 import styles from './ProfileScreen.module.css';
 
 type Props = {
@@ -63,14 +64,7 @@ export function ProfileScreen({ onHome }: Props) {
         <h1>Profile</h1>
       </header>
       {state.status === 'loading' && <p role="status">Loading…</p>}
-      {state.status === 'unreachable' && (
-        <>
-          <p role="alert">The server does not answer. You can still play the bot.</p>
-          <button type="button" className={buttons.go} onClick={reload}>
-            Try again
-          </button>
-        </>
-      )}
+      {state.status === 'unreachable' && <ServerAway onRetry={reload} />}
       {state.status === 'signed-in' && (
         <>
           <p className={styles.name}>{state.player.name}</p>

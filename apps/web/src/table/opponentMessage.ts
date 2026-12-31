@@ -1,7 +1,8 @@
 import { createDeck, FROST_CARDS } from '@fourfold/engine';
 import type { CardId, GameEvent, PlayerIndex } from '@fourfold/engine';
 import { cardCount, GUEST_TEXT, SIDE_TEXT, TREE_TEXT } from '../cards/texts';
-import { THE_BOT } from './tableGame';
+import { sentenceName } from './tableGame';
+import type { TableGame } from './tableGame';
 
 const CARDS = new Map(createDeck().cards.map((card) => [card.id, card]));
 
@@ -26,10 +27,11 @@ function countOf({ cards }: Extract<GameEvent, { type: 'gained' }>): number {
   return Array.isArray(cards) ? cards.length : cards;
 }
 
-function sentenceOf(event: GameEvent, name: string): string | null {
+function sentenceOf(event: GameEvent, opponent: TableGame['opponent']): string | null {
+  const name = sentenceName(opponent);
   switch (event.type) {
     case 'handSwapped':
-      return `${name} swapped ${name === THE_BOT ? 'its' : 'their'} hand`;
+      return `${name} swapped ${opponent.bot ? 'its' : 'their'} hand`;
     case 'drew':
       return event.card ? `${name} took ${takenName(event.card.id)} from the forest floor` : null;
     case 'played':
@@ -51,8 +53,9 @@ function sentenceOf(event: GameEvent, name: string): string | null {
 export function opponentMessage(
   events: readonly GameEvent[],
   seat: PlayerIndex,
-  name: string,
+  opponent: TableGame['opponent'],
 ): string {
+  const name = sentenceName(opponent);
   const sentences: string[] = [];
   let fromPile = 0;
   let got = events.reduce(
@@ -80,7 +83,7 @@ export function opponentMessage(
       fromPile += 1;
       continue;
     }
-    const sentence = sentenceOf(event, name);
+    const sentence = sentenceOf(event, opponent);
     if (!sentence) continue;
     flush();
     sentences.push(sentence);

@@ -1,7 +1,8 @@
-import { PlayerName } from '@fourfold/protocol';
+import { MAX_NAME_LENGTH, PlayerName } from '@fourfold/protocol';
 import { useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import buttons from '../ui/Button.module.css';
+import { keepFocusInside } from '../ui/keepFocusInside';
 import sheet from '../ui/Sheet.module.css';
 import styles from './NameSheet.module.css';
 
@@ -27,8 +28,9 @@ export function NameSheet({ initial = '', onSubmit, onClose }: Props) {
     setSaving(false);
   }
 
-  function onKeyDown(event: KeyboardEvent) {
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape') onClose?.();
+    if (event.key === 'Tab') keepFocusInside(event);
   }
 
   return (
@@ -45,7 +47,7 @@ export function NameSheet({ initial = '', onSubmit, onClose }: Props) {
           Display name
           <input
             value={value}
-            maxLength={20}
+            maxLength={MAX_NAME_LENGTH}
             autoFocus
             autoComplete="nickname"
             onChange={(event) => setValue(event.target.value)}
