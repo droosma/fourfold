@@ -24,6 +24,17 @@ export async function hasBlocked(db: D1Database, blocker: string, blocked: strin
   return row !== null;
 }
 
+export async function mayBlock(db: D1Database, blocker: string, blocked: string) {
+  const row = await db
+    .prepare(
+      `SELECT 1 WHERE ${hasBlockedSql('?1', '?2')}
+         OR (SELECT COUNT(*) FROM blocks WHERE blocker_id = ?1) < ?3`,
+    )
+    .bind(blocker, blocked, MAX_BLOCKS)
+    .first();
+  return row !== null;
+}
+
 export async function addBlock(
   db: D1Database,
   blocker: string,
@@ -44,7 +55,8 @@ export async function addBlock(
            OR (asker_id = ?2 AND asked_id = ?1 AND state = 'friends'))`,
       `UPDATE friendships SET state = 'declined'
        WHERE ${isBlocked} AND asker_id = ?2 AND asked_id = ?1`,
-      `DELETE FROM rematch_invites WHERE ${isBlocked} AND asker_id = ?2 AND asked_id = ?1`,
+      `DELETE FROM rematch_invites WHERE ${isBlocked}
+         AND ((asker_id = ?1 AND asked_id = ?2) OR (asker_id = ?2 AND asked_id = ?1))`,
     ].map((sql) => db.prepare(sql).bind(blocker, blocked)),
   ]);
   return (await hasBlocked(db, blocker, blocked)) ? 'added' : 'too-many-blocks';
