@@ -28,6 +28,30 @@ export async function wakeMatchmaker(env: Env, at: number): Promise<void> {
   }
 }
 
+type TakeBack = { gameId: string; match: Match };
+
+const TAKE_BACK = 'takeBack:';
+
+async function takeBack(env: Env, { gameId, match }: TakeBack): Promise<void> {
+  const room = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
+  const response = await room.fetch('https://room/abandon', { method: 'POST' });
+  if (!response.ok) throw new Error(`the room answered ${response.status}`);
+  await undoMatch(env.DB, gameId, match);
+}
+
+async function takeBackLater(env: Env, pending: TakeBack): Promise<boolean> {
+  try {
+    const response = await matchmakerOf(env).fetch('https://matchmaker/take-back', {
+      method: 'POST',
+      body: JSON.stringify(pending),
+    });
+    return response.ok;
+  } catch (error) {
+    console.error('could not keep the match to take back', error);
+    return false;
+  }
+}
+
 export async function openMatch(
   env: Env,
   id: DurableObjectId,
@@ -70,10 +94,10 @@ export async function openMatch(
   } catch (error) {
     console.error('could not set up the matched game', error);
     try {
-      await undoMatch(env.DB, gameId, match);
+      await takeBack(env, { gameId, match });
     } catch (undoError) {
       console.error('could not take the match back', undoError);
-      return 'lost';
+      return (await takeBackLater(env, { gameId, match })) ? 'waiting' : 'lost';
     }
     await wakeMatchmaker(env, Date.now() + MATCH_RETRY_MS);
     return 'waiting';
@@ -88,13 +112,20 @@ export async function openMatch(
 
 export class Matchmaker extends DurableObject<Env> {
   override async fetch(request: Request): Promise<Response> {
-    const { at } = await request.json<{ at: number }>();
-    await this.wake(at);
+    if (new URL(request.url).pathname === '/take-back') {
+      const pending = await request.json<TakeBack>();
+      await this.ctx.storage.put(`${TAKE_BACK}${pending.gameId}`, pending);
+      await this.wake(Date.now() + MATCH_RETRY_MS);
+    } else {
+      const { at } = await request.json<{ at: number }>();
+      await this.wake(at);
+    }
     return new Response(null, { status: 204 });
   }
 
   override async alarm(): Promise<void> {
     const now = Date.now();
+    await this.retryTakeBacks(now);
     for (const playerId of await waitingPlayers(this.env.DB, now)) {
       const id = this.env.GAME_ROOM.newUniqueId();
       const match = await matchWaiting(this.env.DB, playerId, id.toString(), now);
@@ -102,6 +133,19 @@ export class Matchmaker extends DurableObject<Env> {
     }
     const next = await nextOpening(this.env.DB, now);
     if (next !== null) await this.wake(next);
+  }
+
+  private async retryTakeBacks(now: number): Promise<void> {
+    const pending = await this.ctx.storage.list<TakeBack>({ prefix: TAKE_BACK });
+    for (const [key, match] of pending) {
+      try {
+        await takeBack(this.env, match);
+        await this.ctx.storage.delete(key);
+      } catch (error) {
+        console.error('could not take the match back', error);
+        await this.wake(now + MATCH_RETRY_MS);
+      }
+    }
   }
 
   private async wake(at: number): Promise<void> {

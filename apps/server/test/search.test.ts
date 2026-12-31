@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addBlock } from '../src/blocks.js';
 import { SEARCH_TTL_MS } from '../src/clock.js';
 import { saveGame } from '../src/games.js';
-import { MATCH_RETRY_MS, matchmakerOf, openMatch } from '../src/matchmaker.js';
+import { MATCH_RETRY_MS, matchmakerOf, openMatch, wakeMatchmaker } from '../src/matchmaker.js';
 import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.js';
 import * as push from '../src/push.js';
 import { postSearch } from '../src/searchRoutes.js';
@@ -117,14 +117,25 @@ async function claimed(player: SignedIn) {
   return { id, match: result.matched };
 }
 
-const brokenRoom = () => {
-  const stub = { fetch: async () => new Response(null, { status: 500 }) };
+const withRoom = (
+  fetchOf: (id: DurableObjectId) => (url: string, init: RequestInit) => unknown,
+) => {
   const GAME_ROOM = {
-    get: () => stub,
+    get: (id: DurableObjectId) => ({ fetch: fetchOf(id) }),
+    idFromString: (id: string) => env.GAME_ROOM.idFromString(id),
     newUniqueId: () => env.GAME_ROOM.newUniqueId(),
   } as unknown as typeof env.GAME_ROOM;
   return { ...env, GAME_ROOM };
 };
+
+const brokenRoom = () =>
+  withRoom(() => async (url) => new Response(null, { status: url.endsWith('/init') ? 500 : 204 }));
+
+const roomThatLosesTheReply = () =>
+  withRoom((id) => async (url, init) => {
+    const response = await env.GAME_ROOM.get(id).fetch(url, init);
+    return url.endsWith('/init') ? new Response(null, { status: 500 }) : response;
+  });
 
 describe('a search', () => {
   it('waits, and the next player gets one dealt Anytime game with them', async () => {
@@ -347,6 +358,70 @@ describe('a search', () => {
     expect(await runDurableObjectAlarm(matchmakerOf(env))).toBe(true);
     expect(await openIds(ana!)).toHaveLength(1);
     expect(await openIds(ana!)).toEqual(await openIds(bo!));
+  });
+
+  it('removes a room that was made before its failure', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    await waits(ana!);
+    const { id, match } = await claimed(bo!);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await openMatch(roomThatLosesTheReply(), id, match, bo!.player.id)).toBe('waiting');
+
+    const { keys, alarm } = await readStorage(roomOf(id.toString()));
+    expect({ keys, alarm }).toEqual({ keys: [], alarm: null });
+    expect(await searchesOf(ana!)).toHaveLength(1);
+    expect(await searchesOf(bo!)).toHaveLength(1);
+    expect([...(await openIds(ana!)), ...(await openIds(bo!))]).toEqual([]);
+  });
+
+  it('takes the match back later when D1 also fails at the take back', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    await waits(ana!);
+    const { id, match } = await claimed(bo!);
+    await env.DB.prepare(
+      `CREATE TRIGGER broken BEFORE DELETE ON open_games BEGIN SELECT RAISE(ABORT, 'x'); END`,
+    ).run();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await openMatch(brokenRoom(), id, match, bo!.player.id)).toBe('waiting');
+    expect(await alarmAt()).toBe(now + MATCH_RETRY_MS);
+
+    advance(MATCH_RETRY_MS);
+    await runDurableObjectAlarm(matchmakerOf(env));
+    expect(await openIds(ana!)).toEqual([id.toString()]);
+    expect(await alarmAt()).toBe(now + MATCH_RETRY_MS);
+
+    await env.DB.prepare('DROP TRIGGER broken').run();
+    advance(MATCH_RETRY_MS);
+    await runDurableObjectAlarm(matchmakerOf(env));
+
+    const [gameId, ...more] = await openIds(ana!);
+    expect(more).toEqual([]);
+    expect(gameId).not.toBe(id.toString());
+    expect(await openIds(bo!)).toEqual([gameId]);
+    expect(await seated(gameId!)).toEqual([ana!.player.id, bo!.player.id]);
+    expect(await alarmAt()).toBeNull();
+  });
+
+  it('tells both players of a match that the Matchmaker makes', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    for (const { player } of [ana!, bo!]) {
+      await env.DB.prepare('INSERT INTO searches (player_id, asked_at, struck) VALUES (?, ?, 0)')
+        .bind(player.id, now)
+        .run();
+    }
+    const notified = vi.spyOn(push, 'notify');
+
+    await wakeMatchmaker(env, now + MATCH_RETRY_MS);
+    await runDurableObjectAlarm(matchmakerOf(env));
+
+    const [gameId] = await openIds(ana!);
+    const notice = { kind: 'match', gameId, pace: 'relaxed' };
+    expect(notified.mock.calls.map(([, playerId, sent]) => [playerId, sent])).toEqual([
+      [ana!.player.id, { ...notice, from: 'Bo' }],
+      [bo!.player.id, { ...notice, from: 'Ana' }],
+    ]);
   });
 
   it('answers that the player waits when the room cannot be made', async () => {

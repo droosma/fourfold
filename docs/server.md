@@ -406,14 +406,16 @@ rules:
 - A player is never matched with their own account or with a player on either side
   of a [block](#blocks).
 - The player of the last game from a search is taken only when nobody else fits.
-- A player with 3 or more [timeouts](#finished-games) in their last 20 games, at
-  the time of the `POST`, is matched only with others like that. After 24 hours of
-  waiting, that player is matched with everybody.
+- A player with a [timeout](#finished-games) in 3 or more of their last 20 games,
+  at the time of the `POST`, is matched only with others like that. After 24 hours
+  of waiting, that player is matched with everybody.
 
 One database transaction takes both searches and adds the open game of both.
-When the room of the game cannot be made, both searches wait again with their old
-time. The Durable Object `Matchmaker` then tries again after 60 seconds. Its
-alarm also matches when 24 hours of a wait are over, and after a block is taken
+When the room of the game cannot be made, the server removes the room and both
+searches wait again with their old time. The Durable Object `Matchmaker` then
+tries again after 60 seconds. When the server cannot remove the room or restore
+the searches, the `Matchmaker` keeps the match and tries this again every 60
+seconds. Its alarm also matches when 24 hours of a wait are over, and after a block is taken
 back.
 
 The player who waited gets a [notification](#what-a-player-is-told).
@@ -485,7 +487,7 @@ are in `apps/server/migrations`.
 | `friend_links` | one row for each [friend link](#friend-links): the hash of the code, the owner, the id, the name, the times it was made and ends, and the number of friends from it |
 | `friend_link_misses` | for a player with wrong codes in the current hour: their number and the start of the hour |
 | `blocks` | one row for each block: its id, who blocked, who is blocked and when |
-| `searches` | one row for each [search](#search-for-an-opponent) that waits: the player, when it was asked and whether the player had 3 timeouts then |
+| `searches` | one row for each [search](#search-for-an-opponent) that waits: the player, when it was asked and whether the player then had a timeout in 3 or more of the last 20 games |
 | `open_games` | one row for each player of an open game: the pace, the turn and the end of the turn |
 | `games` | one row for each [finished game](#finished-games): the pace, the times of the deal and of the end, who started and how it ended |
 | `game_players` | one row for each seat of a finished game: the player or nothing, `won`, `lost` or `draw`, and the summary as JSON |
