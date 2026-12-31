@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { MyBlocks, MyFriends, MyGames } from '@fourfold/protocol';
 
+import { changeBlock } from '../src/blockRoutes.js';
 import { MAX_BLOCKS, addBlock, hasBlocked } from '../src/blocks.js';
 import { REMATCH_RETRY_MS } from '../src/clock.js';
 import { MAX_REQUESTS } from '../src/friends.js';
@@ -413,6 +414,26 @@ describe('a rematch vote from before a block', () => {
     await block(room.gameId, room.players[0]);
     setClock(START + REMATCH_RETRY_MS);
     await runDurableObjectAlarm(room.stub);
+
+    await expectOver(room);
+  });
+
+  it('leaves no block when it cannot be taken back', async () => {
+    const room = await votedRoom();
+    const [ana, bo] = room.players;
+    const request = new Request(`${ORIGIN}/api/me/blocks`, {
+      method: 'POST',
+      body: JSON.stringify({ gameId: room.gameId }),
+    });
+    await env.DB.exec('ALTER TABLE game_players RENAME COLUMN ended_at TO ended_at_gone');
+    try {
+      await expect(changeBlock(request, env, ana.player, true)).rejects.toThrow('ended_at');
+    } finally {
+      await env.DB.exec('ALTER TABLE game_players RENAME COLUMN ended_at_gone TO ended_at');
+    }
+    expect(await hasBlocked(env.DB, ana.player.id, bo.player.id)).toBe(false);
+
+    expect((await block(room.gameId, ana)).status).toBe(204);
 
     await expectOver(room);
   });

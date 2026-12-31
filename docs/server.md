@@ -378,7 +378,6 @@ answer tells the blocked player about the block:
 - A rematch vote that the blocker gave before the block is taken back. For the
   blocked player the request is over, as after its time, and an unblock does not
   bring it back. A new game that already exists stays.
-
 - A friend request of the blocked player is stored as declined and reads as
   `asked`. The [limits](#friends) apply as before.
 - A later rematch request of the blocked player waits until its time is over. The
