@@ -1,0 +1,39 @@
+.requests {
+  display: grid;
+  gap: 6px;
+}
+
+.requests:empty {
+  display: none;
+}
+
+.request {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: var(--tile);
+  color: var(--pale);
+  overflow-wrap: anywhere;
+}
+
+.request p,
+.message {
+  margin: 0;
+}
+
+.request small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.message {
+  text-align: center;
+}

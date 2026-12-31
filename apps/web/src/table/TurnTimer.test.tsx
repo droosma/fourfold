@@ -18,6 +18,9 @@ function show(changes: Partial<OnlineTable> = {}, waiting = false, seconds: numb
     pending: false,
     claim,
     resign,
+    rematch: null,
+    askRematch: vi.fn(),
+    declineRematch: () => Promise.resolve('declined' as const),
     ...changes,
   };
   const game: TableGame = {

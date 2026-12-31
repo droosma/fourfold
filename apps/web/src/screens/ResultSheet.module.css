@@ -65,3 +65,13 @@
   gap: 6px;
   margin-top: 12px;
 }
+
+.rematch {
+  margin: 0;
+  font-weight: 700;
+  text-align: center;
+}
+
+.rematch:empty {
+  position: absolute;
+}

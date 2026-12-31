@@ -105,7 +105,7 @@ The table is the same as against the bot, with the name of the other player. The
 server decides each move: the table shows it when the new state arrives, and sends
 no second move before that. When the server refuses a move, its reason takes the
 line under the forest. A move that you make while the connection is lost is not
-sent, and the same line says so. The result has no **Play again**.
+sent, and the same line says so.
 
 When a player resigns or does not play in time, the result also says who did it,
 for example "Ben resigned" or "You did not play in time". A reload after the end
@@ -136,6 +136,24 @@ player. The maker of the game sees [the link](#start-a-game) instead. When you
 cannot join, it says why, and **Home** leads back: the game has two players, you
 have too many open games, the game is no longer there, or the game is open in
 another page.
+
+### Rematch
+
+The result of an online game has **Play again**, which asks the other player for a
+[rematch](server.md#rematches). When both want it, the app opens the new game for both.
+A line says what happens:
+
+| State | Line | Buttons |
+| --- | --- | --- |
+| You asked | Waiting for Ben… | none |
+| Ben asked | Ben wants to play again. | **Play again**, **No thanks** |
+| Declined, or a player has too many open games | who declined or who has too many | **Play again** |
+| The other account is deleted | Ben deleted the account. | none |
+| The server is still making the game | Starting the new game… | none |
+| No connection to the game | Not connected. A rematch is not possible now. | none |
+
+Home and My games show each request that waits for your answer, with **Play** and
+**No thanks**. **Play** opens the new game. When no game can start, a line says why.
 
 ### Start a game
 

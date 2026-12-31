@@ -43,6 +43,11 @@ export function GameScreen({ gameId, onHome }: Props) {
 
 function OnlineGame({ gameId, onHome }: Props) {
   const { state, game } = useOnlineGame(gameId);
+  const rematchId = state.rematch?.gameId;
+
+  useEffect(() => {
+    if (rematchId) window.location.replace(`#/game/${rematchId}`);
+  }, [rematchId]);
 
   if (state.phase === 'refused') {
     return (

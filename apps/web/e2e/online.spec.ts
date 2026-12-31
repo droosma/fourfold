@@ -220,6 +220,17 @@ test('two players play a full game from the link to the result', async ({ browse
   ]).toContainEqual(titles);
   await ana.screenshot({ path: testInfo.outputPath('ana-result.png') });
   await ben.screenshot({ path: testInfo.outputPath('ben-result.png') });
+
+  const finished = ana.url();
+  await result(ana).getByRole('button', { name: 'Play again' }).click();
+  await expect(result(ana).getByText('Waiting for Ben…')).toBeVisible();
+  await result(ben).getByRole('button', { name: 'Play again' }).click();
+  for (const page of [ana, ben]) {
+    await expect(result(page)).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Game' })).toBeAttached();
+  }
+  expect(ana.url()).not.toBe(finished);
+  expect(ben.url()).toBe(ana.url());
   expect([...first.errors, ...second.errors]).toEqual([]);
   await Promise.all([first.context.close(), second.context.close()]);
 });

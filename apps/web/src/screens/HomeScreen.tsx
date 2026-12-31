@@ -7,6 +7,7 @@ import { useMyGames } from '../data/games';
 import { wasSignedIn } from '../data/signedIn';
 import buttons from '../ui/Button.module.css';
 import styles from './HomeScreen.module.css';
+import { RematchRequests } from './RematchRequests';
 
 type Props = {
   saved: boolean;
@@ -44,7 +45,7 @@ export function HomeScreen({
 }: Props) {
   const [level, setLevel] = useState(loadLevel);
   const [signedInBefore] = useState(wasSignedIn);
-  const { games, failed } = useMyGames(signedInBefore);
+  const { games, failed, reload } = useMyGames(signedInBefore);
   const open = games?.open ?? [];
   const waiting = open.filter((game) => game.yourTurn).length;
 
@@ -61,6 +62,12 @@ export function HomeScreen({
       </header>
       <div className={styles.menu}>
         {failed && wasSignedIn() && <p role="status">Your games did not load.</p>}
+        <RematchRequests
+          requests={games?.rematches ?? []}
+          returnTo="#/"
+          onOpenGame={onOpenGame}
+          onChanged={reload}
+        />
         {open.length > 0 && (
           <ul className={styles.games} aria-label="Open games">
             {open.map((game) => (

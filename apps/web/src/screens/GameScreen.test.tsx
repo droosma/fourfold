@@ -146,13 +146,13 @@ describe('GameScreen', () => {
     expect(last().sent).toEqual([{ type: 'join' }]);
   });
 
-  it('offers no new game against a person at the end', async () => {
+  it('offers a rematch against a person at the end', async () => {
     const state = newGame('seed', 0);
     await open();
     join();
     show({ ...state, result: { scores: [2, 1], winners: [0], reason: 'completed' } });
     expect(screen.getByRole('dialog', { name: 'You win' })).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play again' })).toBeDefined();
     expect(document.activeElement?.textContent).toBe('Look at the forests');
   });
 
