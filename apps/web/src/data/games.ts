@@ -1,6 +1,6 @@
 import { MyGames } from '@fourfold/protocol';
-import type { OpenGameItem, Pace } from '@fourfold/protocol';
-import { useEffect, useState } from 'react';
+import type { Pace } from '@fourfold/protocol';
+import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './api';
 import { noteSignedIn } from './signedIn';
 
@@ -8,10 +8,6 @@ export type CreateResult =
   { ok: true; gameId: string } | { ok: false; reason: 'signed-out' | 'too-many-games' | 'failed' };
 
 export type CancelResult = 'cancelled' | 'gone' | 'started' | 'signed-out' | 'failed';
-
-export type MyGamesState =
-  | { status: 'off' | 'loading' | 'signed-out' | 'failed' }
-  | { status: 'ready'; open: OpenGameItem[] };
 
 const MADE_KEY = 'fourfold.made';
 const MADE_KEPT = 20;
@@ -79,33 +75,57 @@ export async function cancelGame(gameId: string): Promise<CancelResult> {
   }
 }
 
-async function loadGames(): Promise<MyGamesState> {
+type Loaded = { games: MyGames | null; failed: boolean; signedOut?: boolean };
+
+async function loadGames(): Promise<Loaded> {
   try {
     const response = await apiFetch('/api/me/games');
     if (response.status === 401) {
       noteSignedIn(false);
-      return { status: 'signed-out' };
+      return { games: null, failed: true, signedOut: true };
     }
-    if (!response.ok) return { status: 'failed' };
-    return { status: 'ready', open: MyGames.parse(await response.json()).open };
+    if (!response.ok) return { games: null, failed: true };
+    return { games: MyGames.parse(await response.json()), failed: false };
   } catch {
-    return { status: 'failed' };
+    return { games: null, failed: true };
   }
 }
 
-export function useMyGames(enabled: boolean): MyGamesState {
-  const [state, setState] = useState<MyGamesState>({ status: enabled ? 'loading' : 'off' });
+/** Loads the games again when the page comes back. A failed load keeps the games of the last one. */
+export function useMyGames(enabled = true) {
+  const [state, setState] = useState<Loaded>({ games: null, failed: false });
+  const [attempt, setAttempt] = useState(0);
+  const reload = useCallback(() => setAttempt((count) => count + 1), []);
 
   useEffect(() => {
     if (!enabled) return;
     let current = true;
     void loadGames().then((loaded) => {
-      if (current) setState(loaded);
+      if (!current) return;
+      setState((last) =>
+        loaded.failed && !loaded.signedOut ? { games: last.games, failed: true } : loaded,
+      );
     });
     return () => {
       current = false;
     };
-  }, [enabled]);
+  }, [enabled, attempt]);
 
-  return state;
+  useEffect(() => {
+    if (!enabled) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') reload();
+    };
+    const onShown = (event: PageTransitionEvent) => {
+      if (event.persisted) reload();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onShown);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onShown);
+    };
+  }, [enabled, reload]);
+
+  return { games: state.games, failed: state.failed, reload };
 }

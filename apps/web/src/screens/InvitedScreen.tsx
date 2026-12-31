@@ -9,16 +9,15 @@ type Props = { gameId: string; pace: Pace; onHome(): void };
 
 export function InvitedScreen({ gameId, pace, onHome }: Props) {
   const [madeHere] = useState(() => wasMadeHere(gameId));
-  const games = useMyGames(!madeHere);
-  const seated =
-    madeHere || (games.status === 'ready' && games.open.some((game) => game.gameId === gameId));
+  const { games, failed } = useMyGames(!madeHere);
+  const seated = madeHere || (games?.open.some((game) => game.gameId === gameId) ?? false);
   const join = () => window.location.replace(`#/game/${gameId}`);
 
   useEffect(() => {
     if (seated) window.location.replace(`#/game/${gameId}`);
   }, [seated, gameId]);
 
-  if (seated || games.status === 'loading') {
+  if (seated || (!games && !failed)) {
     return (
       <Notice onHome={onHome}>
         <p role="status">Opening your game…</p>

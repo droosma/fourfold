@@ -15,6 +15,7 @@ describe('App', () => {
     ['#/', 'Fourfold'],
     ['#/bot', 'Game'],
     ['#/rules', 'How to play'],
+    ['#/games', 'My games'],
     ['#/profile', 'Profile'],
     ['#/nowhere', 'Fourfold'],
   ])('shows for the hash "%s" the screen %s', async (hash, title) => {

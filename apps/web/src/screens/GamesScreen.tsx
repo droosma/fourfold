@@ -1,0 +1,205 @@
+import type { FinishedGameItem, OpenGameItem, Outcome } from '@fourfold/protocol';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { cancelGame, inviteLink, useMyGames } from '../data/games';
+import { usePlayer } from '../data/player';
+import { formatTimeLeft, PACE_TEXT } from '../data/relaxed';
+import { canShare, SHARE_OUTCOMES, SHARE_TEXT, shareLink } from '../data/shareLink';
+import type { ShareOutcome } from '../data/shareLink';
+import { signInHash } from '../data/signInRoute';
+import buttons from '../ui/Button.module.css';
+import styles from './GamesScreen.module.css';
+import { REASONS } from './ResultSheet';
+import { ServerAway } from './ServerAway';
+import { StopGameSheet } from './StopGameSheet';
+
+const RETURN_TO = '#/games';
+
+const OUTCOME_TEXT: Record<Outcome, string> = {
+  won: 'Won against',
+  lost: 'Lost against',
+  draw: 'Draw with',
+};
+
+const endOf = ({ endsAt }: OpenGameItem) => endsAt ?? Number.MAX_SAFE_INTEGER;
+
+/** Your turn first, and in each part the game with the least time left first. */
+const inOrder = (open: OpenGameItem[]) =>
+  [...open].sort((a, b) => Number(b.yourTurn) - Number(a.yourTurn) || endOf(a) - endOf(b));
+
+function timeText({ endsAt, waits }: OpenGameItem, now: number): string | null {
+  if (endsAt === null) return waits ? null : 'Not started';
+  return endsAt > now ? `${formatTimeLeft(endsAt, now)} left` : 'Time is over';
+}
+
+function LinkActions({ game, onChanged }: { game: OpenGameItem; onChanged(): void }) {
+  const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const keep = useCallback(() => setAsking(false), []);
+  const link = inviteLink(game.gameId, game.pace);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  async function stop() {
+    setAsking(false);
+    setBusy(true);
+    setFailed(false);
+    const result = await cancelGame(game.gameId);
+    if (!mounted.current) return;
+    if (result === 'signed-out') window.location.replace(signInHash(RETURN_TO));
+    else {
+      setBusy(false);
+      if (result === 'failed') setFailed(true);
+      else onChanged();
+    }
+  }
+
+  return (
+    <>
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className={buttons.go}
+          onClick={() => void shareLink(link, SHARE_TEXT).then(setOutcome)}
+        >
+          {canShare() ? 'Share the link' : 'Copy the link'}
+        </button>
+        <button
+          type="button"
+          className={buttons.button}
+          disabled={busy}
+          onClick={() => setAsking(true)}
+        >
+          Cancel game
+        </button>
+      </div>
+      <p role="status">{outcome && SHARE_OUTCOMES[outcome]}</p>
+      {outcome === 'failed' && <p className={styles.link}>{link}</p>}
+      {failed && <p role="alert">Could not cancel. Try again.</p>}
+      {asking && <StopGameSheet onStop={() => void stop()} onKeep={keep} />}
+    </>
+  );
+}
+
+type OpenProps = { games: OpenGameItem[]; onOpenGame(gameId: string): void; onChanged(): void };
+
+function OpenGames({ games, onOpenGame, onChanged }: OpenProps) {
+  const now = Date.now();
+  return (
+    <section aria-labelledby="open-title">
+      <h2 id="open-title">Open</h2>
+      <ul>
+        {inOrder(games).map((game) => (
+          <li key={game.gameId}>
+            <button type="button" className={styles.row} onClick={() => onOpenGame(game.gameId)}>
+              <strong>
+                {game.waits ? 'Waiting for someone' : (game.opponent ?? 'Deleted player')}
+              </strong>
+              {!game.waits && (
+                <span className={game.yourTurn ? styles.yourTurn : styles.turn}>
+                  {game.yourTurn ? 'Your turn' : 'Their turn'}
+                </span>
+              )}
+              <small>
+                {[PACE_TEXT[game.pace], timeText(game, now)].filter(Boolean).join(' · ')}
+              </small>
+            </button>
+            {game.waits && <LinkActions game={game} onChanged={onChanged} />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function detailOf({ pace, reason, outcome, opponent }: FinishedGameItem): string {
+  if (reason === 'completed') return PACE_TEXT[pace];
+  const loser = outcome === 'won' ? (opponent ?? 'Deleted player') : 'You';
+  return `${PACE_TEXT[pace]} · ${loser} ${REASONS[reason]}`;
+}
+
+function FinishedGames({ games }: { games: FinishedGameItem[] }) {
+  return (
+    <section aria-labelledby="finished-title">
+      <h2 id="finished-title">Finished</h2>
+      <ul>
+        {games.map((game) => (
+          <li key={game.gameId} className={styles.row}>
+            <strong>
+              {OUTCOME_TEXT[game.outcome]} {game.opponent ?? 'a deleted player'}
+            </strong>
+            <span className={styles.score}>
+              {game.scores[0]} – {game.scores[1]}
+            </span>
+            <small>{detailOf(game)}</small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+type ListProps = { onHome(): void; onOpenGame(gameId: string): void; onRetry(): void };
+
+function Games({ onHome, onOpenGame, onRetry }: ListProps) {
+  const { games, failed, reload } = useMyGames();
+  return (
+    <>
+      {failed && (
+        <>
+          <p role="alert">Your games did not load.</p>
+          <button type="button" className={buttons.go} onClick={onRetry}>
+            Try again
+          </button>
+        </>
+      )}
+      {!games && !failed && <p role="status">Loading your games…</p>}
+      {games && games.open.length === 0 && games.finished.length === 0 && (
+        <>
+          <p>No games yet.</p>
+          <button type="button" className={buttons.go} onClick={onHome}>
+            Play
+          </button>
+        </>
+      )}
+      {games && games.open.length > 0 && (
+        <OpenGames games={games.open} onOpenGame={onOpenGame} onChanged={reload} />
+      )}
+      {games && games.finished.length > 0 && <FinishedGames games={games.finished} />}
+    </>
+  );
+}
+
+type Props = { onHome(): void; onOpenGame(gameId: string): void };
+
+export function GamesScreen({ onHome, onOpenGame }: Props) {
+  const { state, reload } = usePlayer();
+  const signedOut = state.status === 'signed-out';
+
+  useEffect(() => {
+    if (signedOut) window.location.replace(signInHash(RETURN_TO));
+  }, [signedOut]);
+
+  return (
+    <div className={styles.screen}>
+      <header className={styles.header}>
+        <button type="button" className={buttons.button} onClick={onHome}>
+          Home
+        </button>
+        <h1>My games</h1>
+      </header>
+      {state.status === 'loading' && <p role="status">Loading…</p>}
+      {state.status === 'unreachable' && <ServerAway onRetry={reload} />}
+      {state.status === 'signed-in' && (
+        <Games onHome={onHome} onOpenGame={onOpenGame} onRetry={reload} />
+      )}
+    </div>
+  );
+}

@@ -71,3 +71,9 @@
   width: 100%;
   text-align: left;
 }
+
+.waiting {
+  display: block;
+  color: var(--go);
+  font-weight: 700;
+}

@@ -2,20 +2,13 @@ import type { Pace } from '@fourfold/protocol';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { cancelGame, inviteLink } from '../data/games';
 import { formatTimeLeft } from '../data/relaxed';
-import { canShare, shareLink } from '../data/shareLink';
+import { canShare, SHARE_OUTCOMES, SHARE_TEXT, shareLink } from '../data/shareLink';
 import type { ShareOutcome } from '../data/shareLink';
 import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
 import { Notice } from './Notice';
 import { StopGameSheet } from './StopGameSheet';
 import styles from './WaitingScreen.module.css';
-
-const SHARE_TEXT = 'Play a game of Fourfold with me';
-
-const OUTCOMES: Partial<Record<ShareOutcome, string>> = {
-  copied: 'Link copied',
-  failed: 'Could not copy. Select the link and copy it.',
-};
 
 function everySecond(changed: () => void) {
   const timer = setInterval(changed, 1000);
@@ -86,7 +79,7 @@ export function WaitingScreen({ gameId, pace, linkEndsAt, onHome }: Props) {
       >
         {canShare() ? 'Share the link' : 'Copy the link'}
       </button>
-      <p role="status">{outcome && OUTCOMES[outcome]}</p>
+      <p role="status">{outcome && SHARE_OUTCOMES[outcome]}</p>
       {failed && <p role="alert">Could not cancel. Try again.</p>}
       <button
         type="button"

@@ -50,7 +50,7 @@ function partsOf(forest: readonly PlacedTree[], score: ForestScore): Record<Part
   return parts;
 }
 
-const REASONS: Record<Exclude<EndReason, 'completed'>, string> = {
+export const REASONS: Record<Exclude<EndReason, 'completed'>, string> = {
   resign: 'resigned',
   timeout: 'did not play in time',
 };
