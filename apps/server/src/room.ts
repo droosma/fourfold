@@ -5,6 +5,7 @@ import type { GameEvent, PlayerIndex, Result } from '@fourfold/engine';
 import { parseClientMessage } from '@fourfold/protocol';
 import type { ClientMessage, ErrorCode, Pace, ServerMessage } from '@fourfold/protocol';
 
+import { hasBlocked } from './blocks.js';
 import {
   LIVE_TURN_MS,
   MAX_REMOVALS,
@@ -574,7 +575,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     await this.forgetExpiredRematch(room);
     if (room.rematch?.gameId !== undefined) {
-      send(ws, gameOverFor(room, game));
+      send(ws, gameOverFor(room, game, seat));
       return;
     }
     const votes = room.rematch?.votes ?? [false, false];
@@ -595,6 +596,9 @@ export class GameRoom extends DurableObject<Env> {
       this.sendResult(room, game, { reason: 'player-gone', seat: asked });
       return;
     }
+    if (await this.ignores(room, asked, seat)) {
+      room.rematch.hiddenFrom = asked;
+    }
     await this.storeRematch(room, game);
     this.sendResult(room, game);
     await this.showRequest(room, seat);
@@ -614,7 +618,7 @@ export class GameRoom extends DurableObject<Env> {
       this.sendResult(room, game);
     }
     const { rematch } = room;
-    if (!rematch?.votes[otherSeat(seat)]) {
+    if (!rematch?.votes[otherSeat(seat)] || (rematch.hiddenFrom === seat && !rematch.votes[seat])) {
       return noRematch();
     }
     if (!accept) {
@@ -790,6 +794,15 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
+  private async ignores(room: Room, seat: PlayerIndex, other: PlayerIndex): Promise<boolean> {
+    try {
+      return await hasBlocked(this.env.DB, room.seats[seat].playerId!, room.seats[other].playerId!);
+    } catch (error) {
+      console.error('could not check the blocks', error);
+      return false;
+    }
+  }
+
   private async isGone(playerId: string): Promise<boolean> {
     try {
       return !(await getPlayer(this.env.DB, playerId));
@@ -807,7 +820,7 @@ export class GameRoom extends DurableObject<Env> {
   ): void {
     for (const { socket, seat } of this.joinedSockets()) {
       if (seat !== except) {
-        send(socket, gameOverFor(room, game, refused));
+        send(socket, gameOverFor(room, game, seat, refused));
       }
     }
   }

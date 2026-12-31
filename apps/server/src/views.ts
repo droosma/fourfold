@@ -29,14 +29,16 @@ export type RematchRefusal = Extract<ServerMessage, { type: 'gameOver' }>['remat
 export function gameOverFor(
   { rematch }: Room,
   { state, startedAt, movedAt }: StoredGame,
+  seat: PlayerIndex,
   rematchRefused?: RematchRefusal,
 ): ServerMessage {
+  const hidden = rematch?.hiddenFrom === seat && !rematch.votes[seat];
   return {
     type: 'gameOver',
     result: state.result!,
     startedAt,
     endedAt: movedAt,
-    rematchVotes: rematch?.votes ?? [false, false],
+    rematchVotes: (!hidden && rematch?.votes) || [false, false],
     rematchGameId: rematch?.gameId ?? null,
     ...(rematchRefused && { rematchRefused }),
   };
@@ -55,7 +57,7 @@ export function messagesFor(
   }
   messages.push(stateFor(room, game, seat, lastMoves));
   if (game.state.result) {
-    messages.push(gameOverFor(room, game));
+    messages.push(gameOverFor(room, game, seat));
   }
   return messages;
 }

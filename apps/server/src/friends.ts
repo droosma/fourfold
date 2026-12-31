@@ -1,5 +1,7 @@
 import type { FriendItem, FriendLimit, FriendStatus, MyFriends } from '@fourfold/protocol';
 
+import { hasBlocked, hasBlockedSql } from './blocks.js';
+
 export const MAX_FRIENDS = 100;
 export const MAX_REQUESTS = 100;
 
@@ -82,14 +84,15 @@ export async function askFriend(
   askerId: string,
   askedId: string,
   askedAt: number,
-): Promise<'asked' | 'friend' | FriendLimit> {
+): Promise<'asked' | 'friend' | 'blocked' | FriendLimit> {
+  if (await hasBlocked(db, askerId, askedId)) return 'blocked';
   let row = await pairRow(db, askerId, askedId);
   if (!row) {
     const id = crypto.randomUUID();
     const { meta } = await db
       .prepare(
         `INSERT OR IGNORE INTO friendships (id, asker_id, asked_id, asked_at, state)
-         SELECT ?1, ?2, ?3, ?4, 'asked'
+         SELECT ?1, ?2, ?3, ?4, IIF(${hasBlockedSql('?3', '?2')}, 'declined', 'asked')
          WHERE ${friendsOf('?2')} < ?5 AND ${friendsOf('?3')} < ?5
            AND (SELECT COUNT(*) FROM friendships WHERE asker_id = ?2 AND state = 'asked') < ?6
            AND (SELECT COUNT(*) FROM friendships WHERE asked_id = ?3 AND state = 'asked') < ?6`,

@@ -1,6 +1,7 @@
 import { NewGame } from '@fourfold/protocol';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
+import { changeBlock, deleteBlock, getMyBlocks } from './blockRoutes.js';
 import type { Env } from './env.js';
 import { answerFriend, getGameFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
 import { finishGoogle, startGoogle } from './google.js';
@@ -174,6 +175,20 @@ export default {
     if ((request.method === 'POST' || request.method === 'DELETE') && friendshipId !== undefined) {
       const accept = request.method === 'POST';
       return forPlayer(request, env, (player) => answerFriend(env, friendshipId, player, accept));
+    }
+    if (
+      (request.method === 'POST' || request.method === 'DELETE') &&
+      pathname === '/api/me/blocks'
+    ) {
+      const block = request.method === 'POST';
+      return forPlayer(request, env, (player) => changeBlock(request, env, player, block));
+    }
+    if (request.method === 'GET' && pathname === '/api/me/blocks') {
+      return forPlayer(request, env, (player) => getMyBlocks(env, player));
+    }
+    const blockId = /^\/api\/me\/blocks\/([^/]+)$/.exec(pathname)?.[1];
+    if (request.method === 'DELETE' && blockId !== undefined) {
+      return forPlayer(request, env, (player) => deleteBlock(env, blockId, player));
     }
     const friendOf = /^\/api\/games\/([^/]+)\/friend$/.exec(pathname)?.[1];
     if (request.method === 'GET' && friendOf !== undefined) {
