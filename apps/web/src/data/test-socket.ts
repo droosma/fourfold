@@ -1,4 +1,5 @@
 import type { ServerMessage } from '@fourfold/protocol';
+import { vi } from 'vitest';
 
 export class FakeSocket extends EventTarget {
   readyState = 0;
@@ -28,4 +29,18 @@ export class FakeSocket extends EventTarget {
     this.readyState = 3;
     this.dispatchEvent(new CloseEvent('close', { code }));
   }
+}
+
+export function stubWebSocket(): FakeSocket[] {
+  const sockets: FakeSocket[] = [];
+  vi.stubGlobal(
+    'WebSocket',
+    class extends FakeSocket {
+      constructor(url: string) {
+        super(url);
+        sockets.push(this);
+      }
+    },
+  );
+  return sockets;
 }
