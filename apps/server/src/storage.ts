@@ -5,7 +5,6 @@ export type Seat = {
   name: string | null;
   connected: boolean;
   version?: string;
-  lostToDeploy?: boolean;
 };
 
 export type Room = {

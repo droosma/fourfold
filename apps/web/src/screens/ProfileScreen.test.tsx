@@ -108,6 +108,31 @@ describe('ProfileScreen', () => {
     expect(onHome).not.toHaveBeenCalled();
   });
 
+  it('says that open games have to end before the account can go', async () => {
+    show({ 'DELETE /api/me': () => Response.json({ error: 'open-games' }, { status: 409 }) });
+    await press('Delete account');
+    await press('Delete my account');
+    expect(await alert()).toBe('You have open games. Finish, resign or cancel them first.');
+    expect(screen.getByText('Robin')).toBeDefined();
+  });
+
+  it.each([
+    ['Sign out', async () => press('Sign out')],
+    [
+      'Delete account',
+      async () => {
+        await press('Delete account');
+        await press('Delete my account');
+      },
+    ],
+  ])('forgets the games made on this device after %s', async (_, leave) => {
+    localStorage.setItem('fourfold.made', JSON.stringify(['abc']));
+    const { onHome } = show({ 'POST /api/auth/signout': done, 'DELETE /api/me': done });
+    await leave();
+    await waitFor(() => expect(onHome).toHaveBeenCalledOnce());
+    expect(localStorage.getItem('fourfold.made')).toBeNull();
+  });
+
   it('goes to the sign-in, not Home, when a delete is not authenticated', async () => {
     const { onHome } = show({ 'DELETE /api/me': () => new Response(null, { status: 401 }) });
     await press('Delete account');

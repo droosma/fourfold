@@ -14,6 +14,7 @@ const REFUSALS: Partial<Record<ErrorCode, string>> = {
   'room-full': 'This game already has two players.',
   'too-many-games': 'You have too many open games. Finish one first.',
   expired: 'This game is over and no longer there.',
+  'account-deleted': 'Your account was deleted.',
 };
 const TAKEN_OVER = 'This game is open in another page.';
 
@@ -51,7 +52,7 @@ function OnlineGame({ gameId, onHome }: Props) {
     );
   }
   if (!game && state.phase === 'waiting' && state.seat === 0 && state.opponentName === null) {
-    return <WaitingScreen gameId={gameId} onHome={onHome} />;
+    return <WaitingScreen gameId={gameId} linkEndsAt={state.linkEndsAt} onHome={onHome} />;
   }
   if (!game) {
     return (

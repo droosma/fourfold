@@ -17,6 +17,8 @@ export type ConnectionState = {
   /** The end of the turn on the clock of this device, from the arrival of the state. */
   turnEndsAt: number | null;
   result: GameResult | null;
+  /** The end of the invite link on the clock of this device, while nobody else has a seat. */
+  linkEndsAt: number | null;
   /** False while there is no seat to send from. */
   online: boolean;
   /** True from a move until the server answers it. */
@@ -27,7 +29,12 @@ export type ConnectionState = {
 };
 
 const REPLACED_CLOSE_CODE = 4000;
-const FATAL_ERRORS: readonly ErrorCode[] = ['room-full', 'too-many-games', 'expired'];
+const FATAL_ERRORS: readonly ErrorCode[] = [
+  'room-full',
+  'too-many-games',
+  'expired',
+  'account-deleted',
+];
 const MOVES: ReadonlySet<ClientMessage['type']> = new Set(['act', 'resign', 'claimTimeout']);
 
 export const UNCONNECTED: ConnectionState = {
@@ -40,6 +47,7 @@ export const UNCONNECTED: ConnectionState = {
   deadline: null,
   turnEndsAt: null,
   result: null,
+  linkEndsAt: null,
   online: false,
   pending: false,
 };
@@ -82,6 +90,7 @@ export function createGameConnection(
           phase: state.phase === 'connecting' ? 'waiting' : state.phase,
           seat: message.seat,
           opponentName: message.opponentName,
+          linkEndsAt: message.linkMsLeft === undefined ? null : Date.now() + message.linkMsLeft,
           online: true,
         });
         break;
@@ -155,7 +164,8 @@ export function createGameConnection(
       rejoining = true;
       if (code === REPLACED_CLOSE_CODE) {
         stop();
-        publish({ phase: 'refused', online: false });
+        if (state.phase === 'over') publish({ online: false });
+        else publish({ phase: 'refused', online: false });
       } else if (state.online) {
         publish({ online: false, pending: false });
       }

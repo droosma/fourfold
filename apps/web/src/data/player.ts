@@ -1,10 +1,19 @@
 import { Me } from '@fourfold/protocol';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, forgetTestPlayer } from './api';
+import { forgetMadeGames } from './games';
 import { noteSignedIn } from './signedIn';
 
 export type PlayerState =
   { status: 'loading' | 'signed-out' | 'unreachable' } | { status: 'signed-in'; player: Me };
+
+export class OpenGamesError extends Error {}
+
+function forgetPlayer(): void {
+  forgetTestPlayer();
+  forgetMadeGames();
+  noteSignedIn(false);
+}
 
 async function stateFrom(response: Response): Promise<PlayerState> {
   if (response.status === 401) {
@@ -55,19 +64,21 @@ export function usePlayer() {
     if (!response.ok && response.status !== 401) {
       throw new Error(`/api/auth/signout answered HTTP ${response.status}`);
     }
-    forgetTestPlayer();
-    noteSignedIn(false);
+    forgetPlayer();
     setState({ status: 'signed-out' });
     return true;
   }, []);
 
   const deleteAccount = useCallback(async (): Promise<boolean> => {
     const response = await apiFetch('/api/me', { method: 'DELETE' });
+    if (response.status === 409) {
+      const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+      if (body?.error === 'open-games') throw new OpenGamesError();
+    }
     if (!response.ok && response.status !== 401) {
       throw new Error(`DELETE /api/me answered HTTP ${response.status}`);
     }
-    forgetTestPlayer();
-    noteSignedIn(false);
+    forgetPlayer();
     setState({ status: 'signed-out' });
     return response.ok;
   }, []);

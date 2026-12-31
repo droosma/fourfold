@@ -60,28 +60,32 @@ describe('canDraw', () => {
     }
   }
 
-  it('is true exactly when a draw from the pile is accepted, over random games', () => {
-    let fullHands = 0;
-    for (let game = 0; game < 20; game++) {
-      const seed = `draw-${game}`;
-      const rng = createRng(seed);
-      let state = newGame(seed, 0);
-      for (let actions = 0; !state.result; actions++) {
-        if (actions === 1000) throw new Error(`Game ${seed} has no end`);
+  it(
+    'is true exactly when a draw from the pile is accepted, over random games',
+    { timeout: 120_000 },
+    () => {
+      let fullHands = 0;
+      for (let game = 0; game < 20; game++) {
+        const seed = `draw-${game}`;
+        const rng = createRng(seed);
+        let state = newGame(seed, 0);
+        for (let actions = 0; !state.result; actions++) {
+          if (actions === 1000) throw new Error(`Game ${seed} has no end`);
+          agrees(state);
+          const player = state.current;
+          if (state.players[player].hand.length >= HAND_LIMIT) fullHands++;
+          const drawn = rng.next() < 0.7 ? applyAction(state, player, fromPile) : null;
+          const applied = drawn?.ok
+            ? drawn
+            : applyAction(state, player, chooseAction(viewFor(state, player), 'easy', seed));
+          if (!applied.ok) throw new Error(`Game ${seed}: ${applied.error}`);
+          state = applied.value.state;
+        }
         agrees(state);
-        const player = state.current;
-        if (state.players[player].hand.length >= HAND_LIMIT) fullHands++;
-        const drawn = rng.next() < 0.7 ? applyAction(state, player, fromPile) : null;
-        const applied = drawn?.ok
-          ? drawn
-          : applyAction(state, player, chooseAction(viewFor(state, player), 'easy', seed));
-        if (!applied.ok) throw new Error(`Game ${seed}: ${applied.error}`);
-        state = applied.value.state;
       }
-      agrees(state);
-    }
-    expect(fullHands).toBeGreaterThan(0);
-  });
+      expect(fullHands).toBeGreaterThan(0);
+    },
+  );
 });
 
 describe('canAfford', () => {

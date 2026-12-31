@@ -109,5 +109,5 @@ export async function deletePlayer(db: D1Database, id: string, now: number): Pro
       db.prepare(`${statement} AND ${NO_OPEN_GAME}`).bind(id, openGameCutoff(now)),
     ),
   );
-  return results.at(-1)!.meta.changes > 0;
+  return results.at(-1)!.meta.changes > 0 || (await getPlayer(db, id)) === null;
 }

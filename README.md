@@ -5,8 +5,8 @@ cards in a row, with smaller cards tucked in on their four sides.
 
 **Status: first version.** You can play one game against the bot in the web app.
 You can also sign in to an account and play a live game with someone through a
-link. Nothing is deployed. Read [DESIGN.md](DESIGN.md) for what is decided, [HANDOFF.md](HANDOFF.md)
-for where the work stands, [docs/rules.md](docs/rules.md) for the rules,
+link. Nothing is deployed. Read [DESIGN.md](DESIGN.md) for what is decided,
+[HANDOFF.md](HANDOFF.md) for where the work stands, [docs/rules.md](docs/rules.md) for the rules,
 [docs/engine.md](docs/engine.md) for how to use the engine,
 [docs/web.md](docs/web.md) for the web app and
 [docs/server.md](docs/server.md) for the server.
@@ -21,7 +21,7 @@ npm run dev
 ```
 
 This starts the web app and [the server](docs/server.md). Open
-`http://localhost:5173`, choose the level of the bot and tap **Start a game**.
+`http://localhost:5173`, choose the level of the bot and tap **Play against the bot**.
 
 The app sends `/api` to the server, so both use one address. The server needs no
 Cloudflare account. The ports are 5173 and 8787. `WEB_PORT` and `SERVER_PORT`

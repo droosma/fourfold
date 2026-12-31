@@ -52,7 +52,7 @@ describe('App', () => {
   });
 
   it.each([
-    ['Start a game', 'Game', '#/bot', 'Home'],
+    ['Play against the bot', 'Game', '#/bot', 'Home'],
     ['How to play', 'How to play', '#/rules', 'Back'],
     ['Profile', 'Profile', '#/profile', 'Home'],
   ])('goes from "%s" to the page %s and back', async (action, title, hash, back) => {
@@ -69,7 +69,7 @@ describe('App', () => {
     vi.stubGlobal('fetch', fetch);
     onTestFinished(() => void vi.unstubAllGlobals());
     render(<App />);
-    press('Start a game');
+    press('Play against the bot');
     expect(await heading('Game')).toBeDefined();
     press('Home');
     expect(await heading('Fourfold')).toBeDefined();
@@ -109,7 +109,7 @@ describe('App', () => {
   it('plays again at the same level with a new game', async () => {
     render(<App />);
     press('Hard');
-    press('Start a game');
+    press('Play against the bot');
     await heading('Game');
     const { state, level } = loadGame()!;
     saveGame({
@@ -130,7 +130,7 @@ describe('App', () => {
 
   it('continues the same game after a visit of the home screen', async () => {
     render(<App />);
-    press('Start a game');
+    press('Play against the bot');
     await heading('Game');
     const saved = loadGame();
     press('Home');

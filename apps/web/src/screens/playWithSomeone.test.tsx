@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { stubWebSocket } from '../data/test-socket';
@@ -43,6 +43,39 @@ describe('play with someone', () => {
     await press('Copy the link');
     expect(await screen.findByText('Link copied')).toBeDefined();
     expect(writeText).toHaveBeenCalledWith(link);
+  });
+
+  it('shows the time that is left of the link', async () => {
+    fakeServer({ 'GET /api/me': signedIn });
+    window.location.hash = '#/game/abc';
+    render(<App />);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    sockets[0]!.open();
+    sockets[0]!.receive({
+      type: 'joined',
+      seat: 0,
+      gameId: 'abc',
+      opponentName: null,
+      linkMsLeft: 3 * 60_000,
+    });
+    expect(await screen.findByText(/It works for 3 more minutes\./)).toBeDefined();
+  });
+
+  it('stays where the player went while a cancel ran', async () => {
+    let answer: (response: Response) => void = () => {};
+    fakeServer({
+      'GET /api/me': signedIn,
+      'DELETE /api/games/abc/invite': () => new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    window.location.hash = '#/game/abc';
+    render(<App />);
+    await joinAsMaker();
+    await press('Cancel game');
+    await press('Stop game');
+    await press('Home');
+    await press('How to play');
+    await act(async () => answer(new Response(null, { status: 204 })));
+    expect(window.location.hash).toBe('#/rules');
   });
 
   it('signs in first and then makes the game', async () => {

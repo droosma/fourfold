@@ -17,6 +17,7 @@ import {
 import type { Env } from './env.js';
 import { RENEW_AFTER_MS, claimOpenGame, followOpenGame, removeOpenGame } from './openGames.js';
 import { answerPings } from './pings.js';
+import { getPlayer } from './players.js';
 import { createSeed } from './shuffle.js';
 import { type Room, type StoredGame, getGame, getRoom, putGame, putRoom } from './storage.js';
 import { messagesFor, stateFor } from './views.js';
@@ -55,6 +56,7 @@ const ERROR_TEXT = {
   'cannot-swap': 'You cannot swap your hand',
   'claim-too-early': 'The time of the other player is not over',
   'claim-own-turn': 'It is your turn',
+  'account-deleted': 'This account was deleted',
 } satisfies Partial<Record<ErrorCode, string>>;
 
 const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment;
@@ -64,7 +66,10 @@ const send = (ws: WebSocket, message: ServerMessage) => ws.send(JSON.stringify(m
 const sendError = (ws: WebSocket, code: keyof typeof ERROR_TEXT) =>
   send(ws, { type: 'error', code, message: ERROR_TEXT[code] });
 
-function refuse(ws: WebSocket, code: 'room-full' | 'too-many-games' | 'expired'): void {
+function refuse(
+  ws: WebSocket,
+  code: 'room-full' | 'too-many-games' | 'expired' | 'account-deleted',
+): void {
   sendError(ws, code);
   ws.close(1008, code);
 }
@@ -277,7 +282,6 @@ export class GameRoom extends DurableObject<Env> {
     const returning = !room.seats[seat].connected;
     room.seats[seat].connected = true;
     room.seats[seat].version = this.env.CF_VERSION.id;
-    delete room.seats[seat].lostToDeploy;
     await putRoom(this.ctx.storage, room);
     this.replaceSockets(seat);
     ws.serializeAttachment({ player, seat } satisfies Attachment);
@@ -286,6 +290,9 @@ export class GameRoom extends DurableObject<Env> {
       seat,
       gameId: room.gameId,
       opponentName: room.seats[seat === 0 ? 1 : 0].name,
+      ...(room.seats[1].playerId === null && {
+        linkMsLeft: Math.max(0, roomEndsAt(room, null) - Date.now()),
+      }),
     });
     const game = await getGame(this.ctx.storage);
     if (game) {
@@ -302,6 +309,10 @@ export class GameRoom extends DurableObject<Env> {
 
   private async takePlace(ws: WebSocket, gameId: string, playerId: string): Promise<boolean> {
     try {
+      if (!(await getPlayer(this.env.DB, playerId))) {
+        refuse(ws, 'account-deleted');
+        return false;
+      }
       if (await claimOpenGame(this.env.DB, gameId, playerId, Date.now())) {
         return true;
       }
@@ -392,6 +403,10 @@ export class GameRoom extends DurableObject<Env> {
     if (ws.readyState !== WebSocket.READY_STATE_OPEN) {
       return;
     }
+    if ((await getRoom(this.ctx.storage))?.removalFailures) {
+      refuse(ws, 'expired');
+      return;
+    }
     const before = await getGame(this.ctx.storage);
     if (!before) {
       sendError(ws, 'not-started');
@@ -466,9 +481,6 @@ export class GameRoom extends DurableObject<Env> {
     const dropped = room.seats[seat];
     const byDeploy = dropped.version !== this.env.CF_VERSION.id;
     dropped.connected = false;
-    if (byDeploy) {
-      dropped.lostToDeploy = true;
-    }
     const game = await getGame(this.ctx.storage);
     if (!game) {
       await putRoom(this.ctx.storage, room);

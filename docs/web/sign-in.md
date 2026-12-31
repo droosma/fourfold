@@ -41,6 +41,8 @@ and comes back after it.
 - **Sign out** ends the sign-in on this device and leads Home.
 - **Delete account** opens a sheet that names what goes. **Delete my account**
   deletes the account and leads Home. **Cancel** and Escape close the sheet.
+  While the player has an open game, the account stays, and the sheet says to
+  finish, resign or cancel the games first.
 
 ## Test players
 

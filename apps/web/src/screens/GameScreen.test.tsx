@@ -3,6 +3,7 @@ import type { GameState, PlayerIndex } from '@fourfold/engine';
 import type { ErrorCode } from '@fourfold/protocol';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
 import { stubWebSocket } from '../data/test-socket';
 import type { FakeSocket } from '../data/test-socket';
 import { fakeServer, robin } from '../test/fakeServer';
@@ -184,6 +185,22 @@ describe('GameScreen', () => {
     render(<GameScreen gameId="abc" onHome={onHome} />);
     await vi.waitFor(() => expect(window.location.hash).toBe('#/signin?returnTo=%23%2Fgame%2Fabc'));
     expect(sockets).toHaveLength(0);
+  });
+
+  it('leads a player without a chosen name to the sign-in and back', async () => {
+    let chosen = false;
+    fakeServer({
+      'GET /api/me': () => Response.json({ ...robin, nameChosen: chosen }),
+      'PATCH /api/me': () => {
+        chosen = true;
+        return Response.json(robin);
+      },
+    });
+    window.location.hash = '#/game/abc';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/game/abc'));
+    await vi.waitFor(() => expect(sockets).toHaveLength(1));
   });
 
   it('offers to try again when the server is away', async () => {

@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
+import { OpenGamesError } from '../data/player';
 import buttons from '../ui/Button.module.css';
 import { keepFocusInside } from '../ui/keepFocusInside';
 import sheet from '../ui/Sheet.module.css';
 import styles from './DeleteAccountSheet.module.css';
+
+const FAILURES = {
+  'open-games': 'You have open games. Finish, resign or cancel them first.',
+  unknown: 'We could not confirm that your account was deleted. Try again.',
+};
 
 type Props = {
   onDelete(): Promise<void>;
@@ -11,7 +17,7 @@ type Props = {
 
 export function DeleteAccountSheet({ onDelete, onClose }: Props) {
   const [deleting, setDeleting] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<keyof typeof FAILURES | null>(null);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -23,11 +29,11 @@ export function DeleteAccountSheet({ onDelete, onClose }: Props) {
 
   async function confirm() {
     setDeleting(true);
-    setFailed(false);
+    setFailure(null);
     try {
       await onDelete();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(error instanceof OpenGamesError ? 'open-games' : 'unknown');
       setDeleting(false);
     }
   }
@@ -46,9 +52,7 @@ export function DeleteAccountSheet({ onDelete, onClose }: Props) {
         <h2 id="delete-title">Delete your account?</h2>
         <p>Your name and your sign-in are deleted. This cannot be undone.</p>
         <p>The game against the bot stays on this device.</p>
-        {failed && (
-          <p role="alert">We could not confirm that your account was deleted. Try again.</p>
-        )}
+        {failure && <p role="alert">{FAILURES[failure]}</p>}
         <button
           type="button"
           className={buttons.button}

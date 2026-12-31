@@ -51,7 +51,7 @@ async function expectAccessible(page: Page, screen: string) {
 }
 
 async function startGame(page: Page) {
-  await page.getByRole('button', { name: 'Start a game' }).click();
+  await page.getByRole('button', { name: 'Play against the bot' }).click();
   await expect(page.getByRole('heading', { name: 'Game' })).toBeAttached();
 }
 

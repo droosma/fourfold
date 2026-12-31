@@ -35,6 +35,14 @@ function rememberMade(gameId: string): void {
   }
 }
 
+export function forgetMadeGames(): void {
+  try {
+    localStorage.removeItem(MADE_KEY);
+  } catch {
+    return;
+  }
+}
+
 export const inviteLink = (gameId: string) =>
   `${location.origin}${location.pathname}#/game/${gameId}?invite=1`;
 
