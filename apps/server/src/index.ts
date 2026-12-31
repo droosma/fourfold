@@ -4,7 +4,7 @@ import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
-import { deleteMe, getMe, getMyGames, patchMe, signOut } from './me.js';
+import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
 import type { EndInviteBody, InitBody } from './room.js';
@@ -142,6 +142,9 @@ export default {
     }
     if (request.method === 'GET' && pathname === '/api/me/games') {
       return forPlayer(request, env, (player) => getMyGames(env, player));
+    }
+    if (request.method === 'GET' && pathname === '/api/me/stats') {
+      return forPlayer(request, env, (player) => getMyStats(env, player));
     }
     if (request.method === 'POST' && pathname === '/api/games') {
       return forPlayer(request, env, (player) => createGame(request, env, player));

@@ -41,7 +41,8 @@ curl http://localhost:5173/api/health
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt }` |
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
 | `DELETE /api/me` | 204: removes the player, the identities and the sessions, takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
-| `GET /api/me/games` | 200 `{ open }`: the [open games](#open-games), with `Cache-Control: no-store` |
+| `GET /api/me/games` | 200 `{ open, finished }`: the [open games](#open-games) and the last [finished games](#finished-games), with `Cache-Control: no-store` |
+| `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
 | `POST /api/games` with `{ pace? }` | 201 `{ gameId }`, 400 for a bad body, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
 | `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, 404 when the player has no seat in such a game, 409 when the second seat is taken |
 | `GET /api/games/:id` as a WebSocket | 101: the connection to an [online game](#online-games), or 404 for a text that is not a game id |
@@ -205,6 +206,32 @@ The summary of a seat has these numbers:
 | `timeouts` | 1 when the player lost because the time was over, else 0 |
 
 When a player deletes the account, the saved games stay, without the player.
+
+`finished` in `GET /api/me/games` has the last 50 saved games of the player,
+newest first:
+
+| Field | Content |
+| --- | --- |
+| `gameId` | the id of the game |
+| `endedAt` | when the game ended, in epoch milliseconds |
+| `pace` | `live` or `relaxed` |
+| `opponent` | the name of the other player, or `null` when the account is deleted |
+| `outcome` | `won`, `lost` or `draw` |
+| `reason` | `completed`, `resign` or `timeout` |
+| `scores` | two scores, the score of the player first |
+
+## Statistics
+
+`GET /api/me/stats` counts all saved games of the signed-in player. It takes no
+player id.
+
+| Field | Content |
+| --- | --- |
+| `games`, `won`, `lost`, `drawn` | the number of games |
+| `winRate` | `won` divided by `games`, so a draw is not a win. `null` without a game |
+| `averageScore`, `bestScore` | over all games, or `null` without a game |
+| `streak` | `{ outcome, length }`: the latest wins or losses in a row, or `null` without a game or when the latest game is a draw |
+| `strikes` | the games that the player lost because the time was over |
 
 ## Sign in with Google
 

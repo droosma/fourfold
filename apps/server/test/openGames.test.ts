@@ -86,6 +86,7 @@ describe('GET /api/me/games', () => {
 
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({
+      finished: [],
       open: [
         {
           gameId,

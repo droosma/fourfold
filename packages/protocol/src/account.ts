@@ -16,3 +16,16 @@ export type Me = z.infer<typeof Me>;
 
 /** The body of `PATCH /api/me`. */
 export const PatchMe = z.strictObject({ name: PlayerName });
+
+export const PlayerStats = z.object({
+  games: z.number().int(),
+  won: z.number().int(),
+  lost: z.number().int(),
+  drawn: z.number().int(),
+  winRate: z.number().nullable(),
+  averageScore: z.number().nullable(),
+  bestScore: z.number().nullable(),
+  streak: z.object({ outcome: z.enum(['won', 'lost']), length: z.number().int() }).nullable(),
+  strikes: z.number().int(),
+});
+export type PlayerStats = z.infer<typeof PlayerStats>;
