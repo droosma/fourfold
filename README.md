@@ -4,11 +4,12 @@ A card game for phone and computer in which you build your own landscape: large
 cards in a row, with smaller cards tucked in on their four sides.
 
 **Status: first version.** You can play one game against the bot in the web app.
-Nothing is deployed, and there is no online play. Read [DESIGN.md](DESIGN.md) for
-what is decided, [HANDOFF.md](HANDOFF.md) for where the work stands,
-[docs/rules.md](docs/rules.md) for the rules,
-[docs/engine.md](docs/engine.md) for how to use the engine and
-[docs/web.md](docs/web.md) for the web app.
+You can also sign in to an account. Nothing is deployed, and there is no online
+play. Read [DESIGN.md](DESIGN.md) for what is decided, [HANDOFF.md](HANDOFF.md)
+for where the work stands, [docs/rules.md](docs/rules.md) for the rules,
+[docs/engine.md](docs/engine.md) for how to use the engine,
+[docs/web.md](docs/web.md) for the web app and
+[docs/server.md](docs/server.md) for the server.
 
 ## Play
 
@@ -16,11 +17,26 @@ You need Node.js 24 (24.15 or later), or 26 or later.
 
 ```sh
 npm ci
-npm run dev -w apps/web
+npm run dev
 ```
 
-Open the `Local` address that the command shows (normally
-`http://localhost:5173`), choose the level of the bot and tap **Start a game**.
+This starts the web app and [the server](docs/server.md). Open
+`http://localhost:5173`, choose the level of the bot and tap **Start a game**.
+
+The app sends `/api` to the server, so both use one address. The server needs no
+Cloudflare account. The ports are 5173 and 8787. `WEB_PORT` and `SERVER_PORT`
+change them. Press Ctrl+C to stop both.
+
+To try an account, tap **Profile**, then **Play as Ana** or **Play as Ben**. These
+[test players](docs/web/sign-in.md#test-players) need no Google keys.
+
+### Without the server
+
+The game against the bot needs no server:
+
+```sh
+npm run dev -w apps/web
+```
 
 ### On a phone in the same network
 
@@ -35,17 +51,7 @@ shows, take the address of the network that the phone is in. When the page does
 not open, check that the firewall of the computer lets the phone reach the port.
 With WSL2, the Windows firewall and the network mode of WSL also apply.
 
-The server is for your own network only. Press Ctrl+C to stop it.
-
-### With the server
-
-```sh
-npm run dev
-```
-
-This starts the app and the server of `apps/server`. The app sends `/api` to the
-server, so both use one address. It needs no Cloudflare account. The ports are
-5173 and 8787. `WEB_PORT` and `SERVER_PORT` change them.
+This development server is for your own network only. Press Ctrl+C to stop it.
 
 ## Install and check
 
