@@ -5,6 +5,7 @@ import { InstallOffer } from '../pwa/InstallOffer';
 import buttons from '../ui/Button.module.css';
 import { PrivacyLink } from '../ui/PrivacyLink';
 import { useMounted } from '../ui/useMounted';
+import { Blocked } from './Blocked';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { NameSheet } from './NameSheet';
 import { PlayerNumbers } from './PlayerNumbers';
@@ -14,6 +15,8 @@ import styles from './ProfileScreen.module.css';
 type Props = {
   onHome(): void;
 };
+
+const signIn = () => window.location.replace(signInHash('#/profile'));
 
 export function ProfileScreen({ onHome }: Props) {
   const { state, rename, signOut, deleteAccount, reload } = usePlayer();
@@ -26,7 +29,7 @@ export function ProfileScreen({ onHome }: Props) {
   const signedOut = state.status === 'signed-out';
 
   useEffect(() => {
-    if (signedOut && !leaving.current) window.location.replace(signInHash('#/profile'));
+    if (signedOut && !leaving.current) signIn();
   }, [signedOut]);
 
   async function leave(end: () => Promise<boolean>) {
@@ -40,7 +43,7 @@ export function ProfileScreen({ onHome }: Props) {
     }
     if (!mounted.current) return;
     if (done) onHome();
-    else window.location.replace(signInHash('#/profile'));
+    else signIn();
   }
 
   function onSignOut() {
@@ -66,6 +69,7 @@ export function ProfileScreen({ onHome }: Props) {
         <>
           <p className={styles.name}>{state.player.name}</p>
           <PlayerNumbers />
+          <Blocked onSignedOut={signIn} />
           <button type="button" className={buttons.button} onClick={() => setRenaming(true)}>
             Change name
           </button>

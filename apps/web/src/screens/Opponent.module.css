@@ -1,0 +1,29 @@
+.line {
+  margin: 0;
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.line:empty {
+  position: absolute;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  margin: 0 0 10px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}

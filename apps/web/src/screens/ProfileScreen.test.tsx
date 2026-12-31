@@ -8,6 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 const me = () => Response.json(robin);
 const stats = () => Response.json(noStats);
 const done = () => new Response(null, { status: 204 });
+const noBlocks = () => Response.json({ blocks: [] });
 const broken = () => new Response(null, { status: 500 });
 const button = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name });
 const press = async (name: string) => fireEvent.click(await button(name));
@@ -21,7 +22,12 @@ const rename = async (name: string) => {
 };
 
 function show(routes: Parameters<typeof fakeServer>[0]) {
-  const calls = fakeServer({ 'GET /api/me': me, 'GET /api/me/stats': stats, ...routes });
+  const calls = fakeServer({
+    'GET /api/me': me,
+    'GET /api/me/stats': stats,
+    'GET /api/me/blocks': noBlocks,
+    ...routes,
+  });
   const onHome = vi.fn();
   render(<ProfileScreen onHome={onHome} />);
   return { calls, onHome };

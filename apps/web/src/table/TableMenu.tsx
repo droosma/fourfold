@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { useBlocked } from '../data/blocks';
+import { AddFriend } from '../screens/AddFriend';
+import { BlockSheet } from '../screens/Block';
 import buttons from '../ui/Button.module.css';
 import { keepFocusInside } from '../ui/keepFocusInside';
 import sheet from '../ui/Sheet.module.css';
 import styles from './TableMenu.module.css';
 
 type Props = {
+  gameId: string;
+  opponent: string;
   over: boolean;
   /** True while a move cannot be sent. */
   blocked: boolean;
@@ -12,8 +17,9 @@ type Props = {
   onResign(): void;
 };
 
-export function TableMenu({ over, blocked, onHome, onResign }: Props) {
-  const [open, setOpen] = useState<'menu' | 'confirm' | null>(null);
+export function TableMenu({ gameId, opponent, over, blocked, onHome, onResign }: Props) {
+  const [open, setOpen] = useState<'menu' | 'confirm' | 'block' | null>(null);
+  const isBlocked = useBlocked(gameId);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -28,6 +34,11 @@ export function TableMenu({ over, blocked, onHome, onResign }: Props) {
 
   function close() {
     setOpen(null);
+    button.current?.focus();
+  }
+
+  function backToMenu() {
+    setOpen('menu');
     button.current?.focus();
   }
 
@@ -65,7 +76,18 @@ export function TableMenu({ over, blocked, onHome, onResign }: Props) {
               Resign
             </button>
           )}
+          <AddFriend gameId={gameId} opponent={opponent} />
+          {isBlocked ? (
+            <p>{opponent} is blocked</p>
+          ) : (
+            <button type="button" className={buttons.button} onClick={() => setOpen('block')}>
+              Block {opponent}
+            </button>
+          )}
         </div>
+      )}
+      {open === 'block' && (
+        <BlockSheet gameId={gameId} name={opponent} onBlocked={backToMenu} onClose={backToMenu} />
       )}
       {open === 'confirm' && !over && (
         <div className={sheet.backdrop}>

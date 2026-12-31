@@ -124,7 +124,8 @@ The table of an online game also shows:
 - A banner when your connection is lost for 1 second. A live game also has one for
   the connection of the other player.
 - The menu **⋯** in the place of the house button, with **Home** and **Resign**.
-  **Resign** asks once.
+  **Resign** asks once. The menu also has the buttons for
+  [the other player](#the-other-player).
 
 The game against the bot shows none of these.
 
@@ -153,6 +154,17 @@ A line says what happens:
 | The other account is deleted | Ben deleted the account. | none |
 | The server is still making the game | Starting the new game… | none |
 | No connection to the game | Not connected. A rematch is not possible now. | none |
+
+### The other player
+
+The result of an online game and its menu **⋯** have **Add friend** and **Block**, both
+during and after the game. In the place of **Add friend** the app says **Request sent**
+or **Friends** when that is so. **Block** asks once and says what it does. After a
+block, the app says that the player is blocked and the result offers no rematch.
+Profile lists the [blocked players](server.md#blocks), each with **Unblock**.
+
+The server does not say whether the player of a game is blocked. The app keeps this in
+the tab, so another tab or device shows the buttons again.
 
 Home and My games show each request that [waits for your answer](#what-waits-for-you).
 **Play** opens the new game. When no game can start, a line says why.
@@ -328,7 +340,8 @@ The game is in the local storage of the browser:
 | `fourfold.friendLinks.<player id>` | the codes of the friend links that this device made, until the list loads without the link, or account deletion |
 
 The code of an opened friend link is in `sessionStorage` under `fourfold.friendLink`,
-until you answer it or close the tab.
+until you answer it or close the tab. `fourfold.blocked` there has the ids of the games
+whose other player you blocked, until you unblock a player, sign out or close the tab.
 
 The app saves after each action, so you can close the page and continue later. A
 finished game stays saved until you start a new one.
