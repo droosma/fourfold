@@ -61,6 +61,8 @@ export type OpponentBody = { playerId: string };
 
 export type PlayingBody = { playerId: string };
 
+export type TakeBackVoteBody = { playerId: string };
+
 export type AnswerRematchBody = { playerId: string; accept: boolean };
 
 type Move = Extract<ClientMessage, { type: 'act' | 'resign' | 'claimTimeout' }>;
@@ -202,6 +204,11 @@ export class GameRoom extends DurableObject<Env> {
       const response = await this.ctx.blockConcurrencyWhile(() => this.acceptInvite(body));
       await this.followChange();
       return response;
+    }
+    if (pathname === '/take-back-vote') {
+      const body = await request.json<TakeBackVoteBody>();
+      await this.ctx.blockConcurrencyWhile(() => this.takeBackVote(body));
+      return new Response(null, { status: 204 });
     }
     if (pathname === '/rematch') {
       const body = await request.json<AnswerRematchBody>();
@@ -791,6 +798,22 @@ export class GameRoom extends DurableObject<Env> {
     return rematch.gameId === undefined
       ? Response.json({ error: 'unavailable' }, { status: 503 })
       : Response.json({ gameId: rematch.gameId });
+  }
+
+  private async takeBackVote({ playerId }: TakeBackVoteBody): Promise<void> {
+    const room = await getRoom(this.ctx.storage);
+    const game = await getGame(this.ctx.storage);
+    if (!room || room.removalFailures || !game?.state.result) {
+      return;
+    }
+    const seat = ([0, 1] as const).find((index) => room.seats[index].playerId === playerId);
+    if (seat === undefined || !room.rematch?.votes[seat] || room.rematch.gameId !== undefined) {
+      return;
+    }
+    await this.dropRematch(room);
+    await this.storeRematch(room, game);
+    await this.forgetRequest(room.gameId);
+    this.sendResult(room, game);
   }
 
   private async openRematch(

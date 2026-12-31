@@ -1,17 +1,21 @@
-import { SELF } from 'cloudflare:test';
+import { SELF, runDurableObjectAlarm } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MyBlocks, MyFriends, MyGames } from '@fourfold/protocol';
 
 import { MAX_BLOCKS, addBlock, hasBlocked } from '../src/blocks.js';
+import { REMATCH_RETRY_MS } from '../src/clock.js';
 import { MAX_REQUESTS } from '../src/friends.js';
+import { listOpenGames } from '../src/openGames.js';
 import {
   ORIGIN,
   type SignedIn,
   connect,
   dealtRoom,
   nextOf,
+  readStorage,
+  setClock,
   signIn,
   untilSaved,
 } from './helpers.js';
@@ -57,6 +61,7 @@ async function seenBy(gameId: string, player: SignedIn) {
   ];
 }
 
+const START = 1_900_000_000_000;
 const rematch = JSON.stringify({ type: 'rematch' });
 
 async function finishedRoom() {
@@ -304,5 +309,134 @@ describe('a block', () => {
       const response = await call(method, path, players[0], { gameId }, 'https://evil.test');
       expect(response.status).toBe(403);
     }
+  });
+});
+
+describe('a rematch vote from before a block', () => {
+  async function votedRoom() {
+    const room = await finishedRoom();
+    room.clients[0]!.send(rematch);
+    for (const client of room.clients) {
+      await nextOf(client, 'gameOver');
+    }
+    await vi.waitFor(async () => expect(await rematchesOf(room.players[1])).toHaveLength(1));
+    return room;
+  }
+
+  const accept = (gameId: string, player: SignedIn) =>
+    call('POST', `/api/games/${gameId}/rematch`, player);
+
+  const openGamesOf = async ({ player }: SignedIn) =>
+    (await listOpenGames(env.DB, player.id, Date.now())).length;
+
+  async function expectOver(room: Awaited<ReturnType<typeof votedRoom>>) {
+    const [ana, bo] = room.players;
+    expect(await rematchesOf(bo)).toEqual([]);
+    expect(await reply(await accept(room.gameId, bo))).toEqual({
+      status: 404,
+      body: '{"error":"no-rematch"}',
+    });
+    expect(await openGamesOf(ana)).toBe(0);
+    expect(await openGamesOf(bo)).toBe(0);
+  }
+
+  it('is over for the other player, as after its time', async () => {
+    const room = await votedRoom();
+
+    expect((await block(room.gameId, room.players[0])).status).toBe(204);
+
+    for (const client of room.clients) {
+      const result = await nextOf(client, 'gameOver');
+      expect(result).toMatchObject({ rematchVotes: [false, false], rematchGameId: null });
+      expect(result).not.toHaveProperty('rematchRefused');
+    }
+    await expectOver(room);
+  });
+
+  it('opens no game when the other player then votes over the socket', async () => {
+    const room = await votedRoom();
+    await block(room.gameId, room.players[0]);
+    const bo = await connect(room.gameId, room.players[1]);
+    bo.join();
+    await nextOf(bo, 'joined');
+    await nextOf(bo, 'state');
+    await nextOf(bo, 'gameOver');
+
+    bo.send(rematch);
+
+    expect(await nextOf(bo, 'gameOver')).toMatchObject({
+      rematchVotes: [false, true],
+      rematchGameId: null,
+    });
+    expect((await readStorage(room.stub)).room!.rematch!.gameId).toBeUndefined();
+  });
+
+  it('does not come back after an unblock', async () => {
+    const room = await votedRoom();
+    await block(room.gameId, room.players[0]);
+
+    expect((await unblock(room.gameId, room.players[0])).status).toBe(204);
+
+    await expectOver(room);
+    expect((await joinAgain(room.gameId, room.players[1])).rematchVotes).toEqual([false, false]);
+  });
+
+  it('is taken back by a block from another game of the two', async () => {
+    const room = await votedRoom();
+    const [ana, bo] = room.players;
+    const { gameId } = await (
+      await call('POST', '/api/games', ana)
+    ).json<{ gameId: string }>();
+    const clients = [];
+    for (const player of [ana, bo]) {
+      const client = await connect(gameId, player);
+      client.join();
+      await nextOf(client, 'joined');
+      clients.push(client);
+    }
+    await env.DB.prepare('DELETE FROM rematch_invites').run();
+
+    expect((await block(gameId, ana)).status).toBe(204);
+
+    expect((await readStorage(room.stub)).room!.rematch).toBeUndefined();
+  });
+
+  it('opens no game at the next try after the database failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setClock(START);
+    const room = await votedRoom();
+    await env.DB.exec('ALTER TABLE open_games RENAME TO open_games_gone');
+    try {
+      expect((await accept(room.gameId, room.players[1])).status).toBe(503);
+    } finally {
+      await env.DB.exec('ALTER TABLE open_games_gone RENAME TO open_games');
+    }
+
+    await block(room.gameId, room.players[0]);
+    setClock(START + REMATCH_RETRY_MS);
+    await runDurableObjectAlarm(room.stub);
+
+    await expectOver(room);
+  });
+
+  it('stays when the block is refused at the limit', async () => {
+    const room = await votedRoom();
+    await fillBlocks(room.players[0], MAX_BLOCKS);
+
+    expect((await block(room.gameId, room.players[0])).status).toBe(409);
+
+    expect((await readStorage(room.stub)).room!.rematch!.votes).toEqual([true, false]);
+  });
+
+  it('leaves a new game alone that has started', async () => {
+    const room = await votedRoom();
+    const [ana, bo] = room.players;
+    const { gameId } = await (await accept(room.gameId, bo)).json<{ gameId: string }>();
+
+    expect((await block(room.gameId, ana)).status).toBe(204);
+
+    expect((await readStorage(room.stub)).room!.rematch!.gameId).toBe(gameId);
+    expect(await openGamesOf(ana)).toBe(1);
+    expect(await openGamesOf(bo)).toBe(1);
   });
 });

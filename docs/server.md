@@ -375,6 +375,10 @@ two, their [invite](#invites) and the [rematch](#rematches) request of the block
 the blocker that is already open shows that request until it connects again. No
 answer tells the blocked player about the block:
 
+- A rematch vote that the blocker gave before the block is taken back. For the
+  blocked player the request is over, as after its time, and an unblock does not
+  bring it back. A new game that already exists stays.
+
 - A friend request of the blocked player is stored as declined and reads as
   `asked`. The [limits](#friends) apply as before.
 - A later rematch request of the blocked player waits until its time is over. The
@@ -383,7 +387,15 @@ answer tells the blocked player about the block:
   back.
 
 The player who blocked cannot ask the blocked player to be friends: the answer is
-409 `{ error: 'blocked' }`. A rematch request from that player operates as usual.
+409 `{ error: 'blocked' }`. A rematch request that this player makes after the
+block operates as usual.
+
+The server takes the vote back before it stores the block. When that fails, no
+block is stored, and the player can block again. The room keeps the result in its
+own storage, so it does not depend on the database later. A check at the start of
+the new game cannot do this: after an unblock, nothing shows that there was a
+block. The server looks for the vote in the game of the block request, in
+`rematch_invites` and in the last 20 saved games of the two.
 
 A player has at most 200 blocks. Each item of `blocks` has an `id`, the `name` of
 the blocked player and `blockedAt` in epoch milliseconds, newest first. The `id`

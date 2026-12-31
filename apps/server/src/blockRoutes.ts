@@ -1,14 +1,33 @@
 import { BlockRequest, type MyBlocks } from '@fourfold/protocol';
 
-import { addBlock, listBlocks, removeBlock, removeBlockById } from './blocks.js';
+import { addBlock, listBlocks, mayBlock, removeBlock, removeBlockById } from './blocks.js';
 import type { Env } from './env.js';
 import { opponentOf } from './friendRoutes.js';
 import { gameInviteOfPair } from './gameInvites.js';
 import { endInvite } from './inviteRoutes.js';
 import { type Player, getPlayer } from './players.js';
+import { roomsWithVote } from './rematchInvites.js';
+import type { TakeBackVoteBody } from './room.js';
+import { findRoom } from './rooms.js';
 
 const done = () => new Response(null, { status: 204 });
 const notFound = () => new Response('Not found', { status: 404 });
+
+const tooManyBlocks = () => Response.json({ error: 'too-many-blocks' }, { status: 409 });
+
+async function takeBackVotes(env: Env, voterId: string, otherId: string, gameId: string) {
+  const found = await roomsWithVote(env.DB, voterId, otherId, Date.now());
+  const body: TakeBackVoteBody = { playerId: voterId };
+  await Promise.all(
+    [...new Set([gameId, ...found])].map(async (id) => {
+      const response = await findRoom(env, id)?.fetch('https://room/take-back-vote', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      if (response && !response.ok) throw new Error('could not take back the rematch vote');
+    }),
+  );
+}
 
 export async function changeBlock(
   request: Request,
@@ -27,8 +46,10 @@ export async function changeBlock(
     await removeBlock(env.DB, player.id, opponentId);
     return done();
   }
+  if (!(await mayBlock(env.DB, player.id, opponentId))) return tooManyBlocks();
+  await takeBackVotes(env, player.id, opponentId, body.data.gameId);
   const added = await addBlock(env.DB, player.id, opponentId, Date.now());
-  if (added !== 'added') return Response.json({ error: added }, { status: 409 });
+  if (added !== 'added') return tooManyBlocks();
   const invited = await gameInviteOfPair(env.DB, player.id, opponentId);
   if (invited !== null) await endInvite(env, invited, player);
   return done();
