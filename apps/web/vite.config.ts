@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 
@@ -8,12 +9,20 @@ import { devPorts } from '../../scripts/dev-ports.mjs';
 
 const ports = devPorts();
 const stateDir = process.env['E2E_STATE_DIR'];
+const [everyPath = ''] = readFileSync(join(import.meta.dirname, 'public/_headers'), 'utf8').split(
+  '\n\n',
+);
+const siteHeaders = Object.fromEntries(
+  [...everyPath.matchAll(/^ {2}([\w-]+): (.+)$/gm)].map(([, name, value]) => [name, value]),
+);
 
 export default defineConfig({
   plugins: [react()],
   // A test run has its own cache. It also holds the lock that lets only one dev
   // server of a project run.
   ...(stateDir ? { cacheDir: join(stateDir, 'vite') } : {}),
+  build: { assetsInlineLimit: 0 },
+  preview: { headers: siteHeaders },
   server: {
     port: ports.web,
     // A given port is never swapped for another: a test run waits on it.
