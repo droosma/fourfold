@@ -362,7 +362,7 @@ The game is in the local storage of the browser:
 | `fourfold.signedIn` | present while a player is signed in here |
 | `fourfold.made` | the ids of the last 20 games that this device made, until sign-out or account deletion |
 | `fourfold.friendLinks.<player id>` | the codes of the friend links that this device made, until the list loads without the link, or account deletion |
-| `fourfold.invites` | the last 10 invites that this device sent, each with the game, the friend, the kind and its end. One goes when its game starts or is cancelled, all at sign-out or account deletion |
+| `fourfold.invites` | the last 10 invites that this device sent, each with the game, the friend, the kind and its end. One goes when you open its started game, cancel it or invite again, or when it is over and you send a new one, all at sign-out or account deletion |
 
 The code of an opened friend link is in `sessionStorage` under `fourfold.friendLink`,
 until you answer it or close the tab. `fourfold.blocked` there has the ids of the games
