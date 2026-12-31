@@ -151,6 +151,18 @@ export function saveLinkCode(playerId: string, id: string, code: string): void {
   }
 }
 
+export function forgetEndedCodes(playerId: string, saved: string[], listed: { id: string }[]): void {
+  const ended = saved.filter((id) => !listed.some((link) => link.id === id));
+  if (ended.length === 0) return;
+  const codes = savedLinkCodes(playerId);
+  for (const id of ended) delete codes[id];
+  try {
+    localStorage.setItem(CODES_PREFIX + playerId, JSON.stringify(codes));
+  } catch {
+    return;
+  }
+}
+
 export function forgetLinkCodes(): void {
   dropOpenedCode();
   try {

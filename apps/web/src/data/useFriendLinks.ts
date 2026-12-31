@@ -2,6 +2,7 @@ import { MyFriendLinks } from '@fourfold/protocol';
 import type { FriendLinkItem } from '@fourfold/protocol';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './api';
+import { forgetEndedCodes, savedLinkCodes } from './friendLink';
 import { noteSignedIn } from './signedIn';
 import { useOnReturn } from './useOnReturn';
 
@@ -18,23 +19,28 @@ async function loadLinks(): Promise<FriendLinkItem[] | null> {
   }
 }
 
-export function useFriendLinks() {
+export function useFriendLinks(playerId: string) {
   const [loaded, setLoaded] = useState<FriendLinkItem[]>([]);
+  const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => setAttempt((count) => count + 1), []);
 
   useEffect(() => {
     let current = true;
+    const saved = Object.keys(savedLinkCodes(playerId));
     void loadLinks().then((links) => {
-      if (!current || !links) return;
+      if (!current) return;
+      setFailed(!links);
+      if (!links) return;
+      forgetEndedCodes(playerId, saved, links);
       setNow(Date.now());
       setLoaded(links);
     });
     return () => {
       current = false;
     };
-  }, [attempt]);
+  }, [playerId, attempt]);
 
   useOnReturn(true, reload);
 
@@ -48,5 +54,5 @@ export function useFriendLinks() {
     return () => clearTimeout(timer);
   }, [now, next]);
 
-  return { links, now, reload };
+  return { links, failed, now, reload };
 }

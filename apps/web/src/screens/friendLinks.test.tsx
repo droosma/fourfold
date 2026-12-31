@@ -190,6 +190,56 @@ describe('Your links', () => {
     expect(calls.some((call) => call.path === '/api/me/friend-links/a/extend')).toBe(true);
   });
 
+  it('loads the list again after 7 more days', async () => {
+    const { server } = showFriends(
+      {
+        'POST /api/me/friend-links/a/extend': () => {
+          server.links = [item('a', { name: 'Team', endsAt: Date.now() + 14 * DAY + 60_000 })];
+          return done();
+        },
+      },
+      [item('a', { name: 'Team', endsAt: Date.now() + 2 * DAY + 60_000 })],
+    );
+    expect(await says('2 days left · 0 friends joined')).toBeDefined();
+
+    await press('Actions for Team');
+    await press('7 more days');
+
+    expect(await says('14 days left · 0 friends joined')).toBeDefined();
+  });
+
+  it('says so when the list does not load, and loads it again', async () => {
+    let fails = true;
+    showFriends({
+      'GET /api/me/friend-links': () =>
+        fails ? answers(500)() : Response.json({ links: [item('a', { name: 'Team' })] }),
+    });
+    expect((await screen.findByRole('alert')).textContent).toBe('Your links did not load.');
+    fails = false;
+
+    await press('Try again');
+
+    expect(await says('Team')).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('forgets the code of a link that the list no longer has', async () => {
+    saveLinkCode(robin.id, 'a', 'sample');
+    saveLinkCode(robin.id, 'b', 'other');
+    showFriends({}, [item('b', { name: 'Choir' })]);
+
+    expect(await says('Choir')).toBeDefined();
+    expect(savedLinkCodes(robin.id)).toEqual({ b: 'other' });
+  });
+
+  it('keeps the codes when the list does not load', async () => {
+    saveLinkCode(robin.id, 'a', 'sample');
+    showFriends({ 'GET /api/me/friend-links': answers(500) });
+
+    expect(await screen.findByRole('alert')).toBeDefined();
+    expect(savedLinkCodes(robin.id)).toEqual({ a: 'sample' });
+  });
+
   it('asks once before it stops a link', async () => {
     const { server, calls } = showFriends(
       {
@@ -214,8 +264,8 @@ describe('Your links', () => {
     expect(screen.queryByRole('button', { name: 'Stop all links' })).toBeNull();
   });
 
-  it('stops all links', async () => {
-    const { server } = showFriends(
+  it('asks once before it stops all links', async () => {
+    const { server, calls } = showFriends(
       {
         'DELETE /api/me/friend-links': () => {
           server.links = [];
@@ -226,6 +276,10 @@ describe('Your links', () => {
     );
 
     await press('Stop all links');
+    await press('Keep');
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+    await press('Stop all links');
+    await press('Stop links');
 
     expect(await says('All your links are stopped.')).toBeDefined();
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Your links' })).toBeNull());

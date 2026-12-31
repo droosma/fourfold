@@ -67,7 +67,7 @@ describe('usePlayer', () => {
     const player = await load();
     saveLinkCode(robin.id, 'a', 'sample');
     await act(async () => expect(await player.current.deleteAccount()).toBe(deleted));
-    expect(savedLinkCodes(robin.id)).toEqual({});
+    expect(savedLinkCodes(robin.id)).toEqual(deleted ? {} : { a: 'sample' });
     expect(player.current.state).toEqual({ status: 'signed-out' });
     expect(calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/api/me' });
   });

@@ -80,7 +80,7 @@ export function usePlayer() {
       throw new Error(`DELETE /api/me answered HTTP ${response.status}`);
     }
     forgetPlayer();
-    forgetLinkCodes();
+    if (response.ok) forgetLinkCodes();
     setState({ status: 'signed-out' });
     return response.ok;
   }, []);
