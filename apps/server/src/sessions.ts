@@ -13,12 +13,29 @@ function cookieValue(request: Request): string | null {
   return value !== null && VALUE.test(value) ? value : null;
 }
 
+export async function sessionHash(request: Request): Promise<string | null> {
+  const value = cookieValue(request);
+  return value === null ? null : sha256Hex(value);
+}
+
+async function deleteSession(db: D1Database, hash: string): Promise<void> {
+  await db.batch(
+    [
+      'DELETE FROM push_subscriptions WHERE session = ?',
+      'DELETE FROM sessions WHERE token_hash = ?',
+    ].map((sql) => db.prepare(sql).bind(hash)),
+  );
+}
+
 async function deleteExpiredSessions(db: D1Database, now: number): Promise<void> {
   try {
-    await db
-      .prepare('DELETE FROM sessions WHERE seen_at < ?')
-      .bind(now - LIFETIME_DAYS * DAY_MS)
-      .run();
+    await db.batch(
+      [
+        `DELETE FROM push_subscriptions WHERE session IN
+         (SELECT token_hash FROM sessions WHERE seen_at < ?)`,
+        'DELETE FROM sessions WHERE seen_at < ?',
+      ].map((sql) => db.prepare(sql).bind(now - LIFETIME_DAYS * DAY_MS)),
+    );
   } catch (error) {
     console.error('could not delete the expired sessions', error);
   }
@@ -61,7 +78,7 @@ export async function readSession(
   }
   const age = now - session.seen_at;
   if (age > LIFETIME_DAYS * DAY_MS) {
-    await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(hash).run();
+    await deleteSession(db, hash);
     return null;
   }
   if (age <= DAY_MS) {
@@ -72,12 +89,9 @@ export async function readSession(
 }
 
 export async function endSession(db: D1Database, request: Request): Promise<{ setCookie: string }> {
-  const value = cookieValue(request);
-  if (value !== null) {
-    await db
-      .prepare('DELETE FROM sessions WHERE token_hash = ?')
-      .bind(await sha256Hex(value))
-      .run();
+  const hash = await sessionHash(request);
+  if (hash !== null) {
+    await deleteSession(db, hash);
   }
   return { setCookie: clearedSessionCookie() };
 }

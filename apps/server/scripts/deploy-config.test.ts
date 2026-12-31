@@ -54,18 +54,12 @@ describe('deployConfig', () => {
     );
   });
 
-  it('adds the public variables only when both are set', () => {
-    const both = deployConfig(base, {
-      databaseId: 'the-id',
-      vapidPublicKey: 'the-key',
-      vapidContact: 'https://example.com',
-    });
-    const one = deployConfig(base, { databaseId: 'the-id', vapidPublicKey: 'the-key' });
+  it('adds the public key of notifications only when it is set', () => {
+    const withKey = deployConfig(base, { databaseId: 'the-id', vapidPublicKey: 'the-key' });
+    const empty = deployConfig(base, { databaseId: 'the-id', vapidPublicKey: '' });
 
-    expect(both).toContain(
-      '[vars]\nVAPID_PUBLIC_KEY = "the-key"\nVAPID_CONTACT = "https://example.com"',
-    );
-    expect(one).toBe(result);
+    expect(withKey).toBe(`${result}\n[vars]\nVAPID_PUBLIC_KEY = "the-key"\n`);
+    expect(empty).toBe(result);
     expect(result).not.toContain('[vars]');
   });
 
@@ -110,16 +104,15 @@ describe('deploy-config.mjs', () => {
     expect(written).toBe(deployConfig(base, { databaseId: 'the-id' }));
   });
 
-  it('writes the public variables of VAPID_PUBLIC_KEY and VAPID_CONTACT', () => {
+  it('writes VAPID_PUBLIC_KEY and never VAPID_PRIVATE_KEY', () => {
     const { status, written } = run(base, [], 'the-id', {
       VAPID_PUBLIC_KEY: 'the-key',
-      VAPID_CONTACT: 'https://example.com',
+      VAPID_PRIVATE_KEY: 'the-private-key',
     });
 
     expect(status).toBe(0);
-    expect(written).toContain(
-      '[vars]\nVAPID_PUBLIC_KEY = "the-key"\nVAPID_CONTACT = "https://example.com"',
-    );
+    expect(written).toContain('[vars]\nVAPID_PUBLIC_KEY = "the-key"');
+    expect(written).not.toContain('the-private-key');
   });
 
   it('needs no id with --check', () => {

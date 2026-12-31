@@ -230,6 +230,25 @@ describe('the Deploy workflow', () => {
     }
   });
 
+  it('passes the keys of notifications on when they exist', () => {
+    const run = runSteps(DEPLOY_STEPS, {
+      VAPID_PUBLIC_KEY: 'public-value',
+      VAPID_PRIVATE_KEY: 'private-value',
+    });
+
+    expect(run.status, run.output).toBe(0);
+    expect(read('apps/server/wrangler.deploy.toml')).toContain('VAPID_PUBLIC_KEY = "public-value"');
+    expect(read('apps/server/wrangler.deploy.toml')).not.toContain('private-value');
+    expect(JSON.parse(read('seen-secrets'))).toMatchObject({ VAPID_PRIVATE_KEY: 'private-value' });
+    expect(run.output).not.toContain('private-value');
+    expect(existsSync(join(dir, 'secrets.json'))).toBe(false);
+  });
+
+  it('takes the public key from a variable and the private key from a secret', () => {
+    expect(workflow).toContain('VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}\n');
+    expect(workflow).toContain('VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}\n');
+  });
+
   it('creates the database when it does not exist', () => {
     const run = runSteps(DEPLOY_STEPS);
 

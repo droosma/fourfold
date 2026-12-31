@@ -24,6 +24,7 @@ import { acceptInvite, endInvite } from './inviteRoutes.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
+import { deletePush, getPushConfig, putPush } from './pushRoutes.js';
 import type { AnswerRematchBody, InitBody } from './room.js';
 import { findRoom } from './rooms.js';
 
@@ -181,6 +182,13 @@ export default {
     }
     if (request.method === 'GET' && pathname === '/api/auth/config') {
       return Response.json({ dev: devSignInAllowed(request, env) });
+    }
+    if (request.method === 'GET' && pathname === '/api/push') {
+      return getPushConfig(request, env);
+    }
+    if ((request.method === 'PUT' || request.method === 'DELETE') && pathname === '/api/me/push') {
+      const change = request.method === 'PUT' ? putPush : deletePush;
+      return forPlayer(request, env, (player) => change(request, env, player));
     }
     if (request.method === 'GET' && pathname === '/api/auth/google/start') {
       return startGoogle(request, env);

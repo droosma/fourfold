@@ -21,10 +21,10 @@ run_worker_first = ["/api/*"]
 /**
  * Pure, so a test can check it: the deploy configuration as TOML text.
  * @param {string} baseToml the text of `wrangler.toml`
- * @param {{ databaseId: string, vapidPublicKey?: string, vapidContact?: string }} options
- *   the two public variables of notifications; they are written only together
+ * @param {{ databaseId: string, vapidPublicKey?: string }} options
+ *   the public key is written as a variable; the private key is a secret, never in this file
  */
-export function deployConfig(baseToml, { databaseId, vapidPublicKey, vapidContact }) {
+export function deployConfig(baseToml, { databaseId, vapidPublicKey }) {
   if (!D1_TABLE.test(baseToml)) {
     throw new Error('wrangler.toml has no [[d1_databases]] table');
   }
@@ -35,14 +35,12 @@ export function deployConfig(baseToml, { databaseId, vapidPublicKey, vapidContac
     D1_TABLE,
     (table) => `${table}\ndatabase_id = ${JSON.stringify(databaseId)}`,
   );
-  const vars =
-    vapidPublicKey && vapidContact
-      ? `
+  const vars = vapidPublicKey
+    ? `
 [vars]
 VAPID_PUBLIC_KEY = ${JSON.stringify(vapidPublicKey)}
-VAPID_CONTACT = ${JSON.stringify(vapidContact)}
 `
-      : '';
+    : '';
   return withId + ASSETS + vars;
 }
 
@@ -61,7 +59,6 @@ function main() {
     deployConfig(base, {
       databaseId,
       vapidPublicKey: process.env.VAPID_PUBLIC_KEY,
-      vapidContact: process.env.VAPID_CONTACT,
     }),
   );
 }

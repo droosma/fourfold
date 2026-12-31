@@ -233,6 +233,31 @@ the app is not verified.
 | The site says that sign-in did not work | the client id and secret in step 3; then deploy again  |
 | The second phone says the game is gone  | a game that is not started is deleted after 10 minutes |
 
+## Notifications (optional)
+
+The server needs two keys of your own to offer notifications. Without them the
+site works as before, `<site>/api/push` shows `"publicKey":null`, and a deploy
+succeeds. The server cannot send a message yet: do this step when you want the
+keys in place.
+
+1. On your own computer, in the repository, run
+   `node apps/server/scripts/vapid-keys.mjs`. It prints a new key pair and stores
+   it nowhere.
+2. In the environment `production` of [step 3](#3-give-github-the-four-secrets),
+   under **Environment variables**, add `VAPID_PUBLIC_KEY` with the public value.
+3. Under **Environment secrets**, add `VAPID_PRIVATE_KEY` with the private value.
+   The private key is a secret, like the values in
+   [Keep the secrets secret](#keep-the-secrets-secret).
+4. [Deploy](#4-run-the-first-deploy) again.
+
+The server names the address of the site to the push services as its contact. It
+needs no email address.
+
+**Check:** `<site>/api/push` shows your public key.
+
+A new key pair ends each subscription: players must turn notifications on again.
+To stop the offer, delete the variable `VAPID_PUBLIC_KEY` and deploy.
+
 ## Update the site
 
 A merge to `main` changes nothing online. When you want the new version, do
