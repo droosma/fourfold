@@ -1,5 +1,12 @@
 import { GUESTS, SIDES } from '@fourfold/engine';
-import type { ForestScore, Group, PlacedTree, PlayerView } from '@fourfold/engine';
+import type {
+  EndReason,
+  ForestScore,
+  GameResult,
+  Group,
+  PlacedTree,
+  PlayerView,
+} from '@fourfold/engine';
 import { useEffect, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import { pointsText } from '../cards/texts';
@@ -10,8 +17,8 @@ import { keepFocusInside } from '../ui/keepFocusInside';
 import styles from './ResultSheet.module.css';
 
 type Props = {
-  view: PlayerView;
-  opponent: TableGame['opponent'];
+  game: TableGame;
+  result: GameResult;
   onPlayAgain?(): void;
   onLook(): void;
   onHome(): void;
@@ -43,13 +50,28 @@ function partsOf(forest: readonly PlacedTree[], score: ForestScore): Record<Part
   return parts;
 }
 
-function titleOf({ result, seat }: PlayerView, opponent: string): string {
-  const winners = result!.winners;
+const REASONS: Record<Exclude<EndReason, 'completed'>, string> = {
+  resign: 'resigned',
+  timeout: 'did not play in time',
+};
+
+function titleOf({ winners }: GameResult, seat: PlayerView['seat'], opponent: string): string {
   if (winners.length > 1) return 'A draw';
   return winners[0] === seat ? 'You win' : `${opponent} wins`;
 }
 
-export function ResultSheet({ view, opponent, onPlayAgain, onLook, onHome }: Props) {
+function reasonOf(
+  { winners, reason }: GameResult,
+  seat: PlayerView['seat'],
+  opponent: string,
+): string | null {
+  if (reason === 'completed') return null;
+  return `${winners.includes(seat) ? opponent : 'You'} ${REASONS[reason]}`;
+}
+
+export function ResultSheet({ game, result, onPlayAgain, onLook, onHome }: Props) {
+  const { view, opponent } = game;
+  const reason = reasonOf(result, view.seat, sentenceName(opponent));
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
 
@@ -76,12 +98,18 @@ export function ResultSheet({ view, opponent, onPlayAgain, onLook, onHome }: Pro
         role="dialog"
         aria-modal="true"
         aria-labelledby="result-title"
+        aria-describedby={reason ? 'result-reason' : undefined}
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
         <h2 id="result-title" className={styles.title}>
-          {titleOf(view, sentenceName(opponent))}
+          {titleOf(result, view.seat, sentenceName(opponent))}
         </h2>
+        {reason && (
+          <p id="result-reason" className={styles.reason}>
+            {reason}
+          </p>
+        )}
         {players.map(({ name, total, parts }, index) => (
           <section key={index} className={styles.player} aria-label={name}>
             <h3>

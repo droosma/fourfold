@@ -66,8 +66,9 @@ These parts open on top of the table or in its middle:
 - **Floor card**: tap a card on the forest floor to read it and to take it.
 - **Tree sheet**: tap a tree in the forest to read its texts and points. The arrows
   go to the other trees.
-- **Result**: shows at the end of a game, with the points of both players, **Play
-  again** at the same level, **Look at the forests** and **Home**.
+- **Result**: shows at the end of a game, with the winner or a draw, the points of
+  both players and their parts, **Look at the forests** and **Home**. Against the
+  bot it also has **Play again** at the same level.
 
 ## An online game
 
@@ -79,6 +80,10 @@ server decides each move: the table shows it when the new state arrives, and sen
 no second move before that. When the server refuses a move, its reason takes the
 line under the forest. A move that you make while the connection is lost is not
 sent, and the same line says so. The result has no **Play again**.
+
+When a player resigns or does not play in time, the result also says who did it,
+for example "Ben resigned" or "You did not play in time". A reload after the end
+shows the result again while the server keeps the game.
 
 The table of an online game also shows:
 

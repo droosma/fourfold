@@ -1,7 +1,7 @@
-import { applyAction, newGame, viewFor } from '@fourfold/engine';
+import { applyAction, concede, newGame, viewFor } from '@fourfold/engine';
 import type { GameState, PlayerIndex } from '@fourfold/engine';
 import type { ErrorCode } from '@fourfold/protocol';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubWebSocket } from '../data/test-socket';
 import type { FakeSocket } from '../data/test-socket';
@@ -142,6 +142,22 @@ describe('GameScreen', () => {
     expect(screen.getByRole('dialog', { name: 'You win' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull();
     expect(document.activeElement?.textContent).toBe('Look at the forests');
+  });
+
+  it('shows the result again after a reload', async () => {
+    const ended = concede(newGame('seed', 0), 1, 'resign');
+    if (!ended.ok) throw new Error(ended.error);
+    await open();
+    join();
+    show(ended.value.state);
+    expect(screen.getByRole('dialog', { name: 'You win' })).toBeDefined();
+    cleanup();
+    sockets.length = 0;
+    await open();
+    join();
+    show(ended.value.state);
+    expect(screen.getByRole('dialog', { name: 'You win' })).toBeDefined();
+    expect(screen.getByText('Ben resigned')).toBeDefined();
   });
 
   it.each([
