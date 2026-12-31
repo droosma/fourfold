@@ -3,11 +3,19 @@ import type { ForestScore, Group, PlacedTree, PlayerView } from '@fourfold/engin
 import { useEffect, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import { pointsText } from '../cards/texts';
+import { sentenceName } from '../table/tableGame';
+import type { TableGame } from '../table/tableGame';
 import buttons from '../ui/Button.module.css';
 import { keepFocusInside } from '../ui/keepFocusInside';
 import styles from './ResultSheet.module.css';
 
-type Props = { view: PlayerView; onPlayAgain(): void; onLook(): void; onHome(): void };
+type Props = {
+  view: PlayerView;
+  opponent: TableGame['opponent'];
+  onPlayAgain(): void;
+  onLook(): void;
+  onHome(): void;
+};
 
 const PARTS = ['Trees', 'Animals', 'Plants', 'Fungi'] as const;
 type Part = (typeof PARTS)[number];
@@ -35,19 +43,19 @@ function partsOf(forest: readonly PlacedTree[], score: ForestScore): Record<Part
   return parts;
 }
 
-function titleOf({ result, seat }: PlayerView): string {
+function titleOf({ result, seat }: PlayerView, opponent: string): string {
   const winners = result!.winners;
   if (winners.length > 1) return 'A draw';
-  return winners[0] === seat ? 'You win' : 'The bot wins';
+  return winners[0] === seat ? 'You win' : `${opponent} wins`;
 }
 
-export function ResultSheet({ view, onPlayAgain, onLook, onHome }: Props) {
+export function ResultSheet({ view, opponent, onPlayAgain, onLook, onHome }: Props) {
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
 
   const players = [
     { name: 'You', forest: view.forest, score: view.score },
-    { name: 'Bot', forest: view.others[0]!.forest, score: view.others[0]!.score },
+    { name: opponent.name, forest: view.others[0]!.forest, score: view.others[0]!.score },
   ].map(({ name, forest, score }) => ({
     name,
     total: score.total,
@@ -72,10 +80,10 @@ export function ResultSheet({ view, onPlayAgain, onLook, onHome }: Props) {
         onKeyDown={onKeyDown}
       >
         <h2 id="result-title" className={styles.title}>
-          {titleOf(view)}
+          {titleOf(view, sentenceName(opponent))}
         </h2>
-        {players.map(({ name, total, parts }) => (
-          <section key={name} className={styles.player} aria-label={name}>
+        {players.map(({ name, total, parts }, index) => (
+          <section key={index} className={styles.player} aria-label={name}>
             <h3>
               {name} <span>{pointsText(total)}</span>
             </h3>

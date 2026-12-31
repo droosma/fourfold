@@ -7,16 +7,17 @@ import styles from './StatusBar.module.css';
 
 type Props = {
   view: PlayerView;
-  thinking: boolean;
+  opponent: string;
+  waiting: boolean;
   focusDraw?: boolean;
   onDraw(): void;
   onSwap(): void;
   onResult?(): void;
 };
 
-function lineOf({ result, step, hand }: PlayerView, thinking: boolean): string {
+function lineOf({ result, step, hand }: PlayerView, waiting: boolean, opponent: string): string {
   if (result) return 'The game is over';
-  if (thinking) return 'The bot is playing…';
+  if (waiting) return `${opponent} is playing…`;
   if (step === 'second-draw') return 'Draw 1 more card';
   if (hand.length >= HAND_LIMIT) return 'Hand is full: play a card';
   return 'Draw 2 cards or play 1';
@@ -30,9 +31,10 @@ function Flake({ hit }: { hit: boolean }) {
   );
 }
 
-export function StatusBar({ view, thinking, focusDraw, onDraw, onSwap, onResult }: Props) {
+export function StatusBar(props: Props) {
+  const { view, opponent, waiting, focusDraw, onDraw, onSwap, onResult } = props;
   const { result, step, floor, frost, pileCount, canSwap } = view;
-  const mine = !result && !thinking;
+  const mine = !result && !waiting;
   const line = useRef<HTMLParagraphElement>(null);
   const draw = useRef<HTMLButtonElement>(null);
 
@@ -44,7 +46,7 @@ export function StatusBar({ view, thinking, focusDraw, onDraw, onSwap, onResult 
     <div className={styles.bar}>
       <div className={styles.line}>
         <p ref={line} tabIndex={-1}>
-          {lineOf(view, thinking)}
+          {lineOf(view, waiting, opponent)}
           <small>
             {mine && step === 'second-draw'
               ? 'From the pile or the forest floor'

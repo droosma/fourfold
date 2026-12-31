@@ -16,7 +16,7 @@ export function PlayerTabs({ players, chosen, onChoose, onHome }: Props) {
     <nav className={styles.tabs} aria-label="Forests">
       {players.map(({ name, trees, cards, points }, index) => (
         <button
-          key={name}
+          key={index}
           type="button"
           className={styles.tab}
           aria-pressed={index === chosen}

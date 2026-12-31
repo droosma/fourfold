@@ -4,6 +4,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ResultSheet } from './ResultSheet';
 
+const bot = { name: 'Bot', bot: true };
+const ben = { name: 'Ben', bot: false };
+
 const forest: PlacedTree[] = [
   {
     cardId: 'first',
@@ -18,7 +21,7 @@ const forest: PlacedTree[] = [
   { cardId: 'last', kind: 'alder', guests: { below: { cardId: 'g5', kind: 'newt' } } },
 ];
 
-function show(winners: PlayerIndex[]) {
+function show(winners: PlayerIndex[], opponent = bot) {
   const score = scoreForest(forest, [[]]);
   const base = viewFor(newGame('result', 0), 0);
   const view: PlayerView = {
@@ -27,7 +30,7 @@ function show(winners: PlayerIndex[]) {
     score,
     result: { scores: [score.total, 0], winners, reason: 'completed' },
   };
-  const props = { view, onPlayAgain: vi.fn(), onLook: vi.fn(), onHome: vi.fn() };
+  const props = { view, opponent, onPlayAgain: vi.fn(), onLook: vi.fn(), onHome: vi.fn() };
   render(<ResultSheet {...props} />);
   return { ...props, total: score.total };
 }
@@ -46,6 +49,13 @@ describe('ResultSheet', () => {
   ])('has for the winners %j the title "%s"', (winners, title) => {
     show(winners);
     expect(screen.getByRole('dialog', { name: title })).toBeDefined();
+  });
+
+  it('calls a person by name in the title and the points', () => {
+    show([1], ben);
+    expect(screen.getByRole('dialog', { name: 'Ben wins' })).toBeDefined();
+    expect(within(player('Ben')).getByRole('heading').textContent).toBe('Ben 0 points');
+    expect(document.body.innerHTML).not.toMatch(/\bbot\b/i);
   });
 
   it('splits the points into parts that add up to the total', () => {
