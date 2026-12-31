@@ -16,7 +16,8 @@
     "typecheck": "tsc -p scripts/tsconfig.json && npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "balance": "tsx scripts/balance.ts",
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present && npm run deploy:check",
+    "deploy:check": "npm run build -w apps/web && node apps/server/scripts/deploy-config.mjs --check && wrangler deploy --dry-run -c apps/server/wrangler.deploy.toml",
     "e2e": "npm run e2e -w apps/web"
   },
   "devDependencies": {

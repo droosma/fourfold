@@ -29,6 +29,20 @@ describe('worker', () => {
     expect(await response.json()).toEqual({ ok: false, failed: 'database' });
   });
 
+  it('answers 503 when the newest migration is not there', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const newest = env.TEST_MIGRATIONS.at(-1)!.name;
+    const rename = (from: string, to: string) =>
+      env.DB.prepare('UPDATE d1_migrations SET name = ? WHERE name = ?').bind(to, from).run();
+    await rename(newest, 'not-applied');
+
+    const response = await SELF.fetch('https://example.com/api/health');
+    await rename('not-applied', newest);
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ ok: false, failed: 'database' });
+  });
+
   it('answers 404 for any other request', async () => {
     const unknownPath = await SELF.fetch('https://example.com/api/nope');
     const wrongMethod = await SELF.fetch('https://example.com/api/health', { method: 'POST' });

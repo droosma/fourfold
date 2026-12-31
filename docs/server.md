@@ -33,7 +33,7 @@ curl http://localhost:5173/api/health
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/health` | 200 `{ ok: true, version }`, or 503 `{ ok: false, failed: 'database' }` |
+| `GET /api/health` | 200 `{ ok: true, version }`, or 503 `{ ok: false, failed: 'database' }` when the database does not answer or lacks the newest migration |
 | `GET /api/auth/config` | 200 `{ dev }`: true when [the dev player](#dev-player) is allowed |
 | `GET /api/auth/google/start?returnTo=` | 302 to Google, or 503 without the Google keys |
 | `GET /api/auth/google/callback` | 302 to `returnTo` with a session, or to `#/signin?error=1` without one |
@@ -242,4 +242,23 @@ npx vitest run --project server
 ```
 
 `npm run build` bundles the server with `wrangler deploy --dry-run`, which deploys
-nothing.
+nothing. It also runs the [deploy check](#deploy-configuration).
+
+## Deploy configuration
+
+`apps/server/scripts/deploy-config.mjs` writes `apps/server/wrangler.deploy.toml`,
+which git ignores. It is `wrangler.toml` plus the database id, the files of
+`apps/web/dist`, `run_worker_first` for `/api/*` and the public variables
+`VAPID_PUBLIC_KEY` and `VAPID_CONTACT`. The script writes these two only when both
+are set in the environment. Nothing uses them yet.
+
+The script needs the database id in `D1_DATABASE_ID`. With `--check` it uses a
+placeholder id instead. It fails when `wrangler.toml` contains `DEV_SIGN_IN` or
+`APP_ORIGIN`.
+
+```sh
+npm run deploy:check
+```
+
+This builds the web app, writes the configuration with `--check` and does a dry
+run of the deploy. It needs no Cloudflare account and deploys nothing.
