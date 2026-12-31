@@ -5,11 +5,12 @@ import type { GameEvent, PlayerIndex, Result } from '@fourfold/engine';
 import { parseClientMessage } from '@fourfold/protocol';
 import type { ClientMessage, ErrorCode, ServerMessage } from '@fourfold/protocol';
 
-import { LIVE_TURN_MS, deadlineAfter, nextAlarm } from './clock.js';
+import { IDLE_GAME_MS, LIVE_TURN_MS, deadlineAfter, nextAlarm } from './clock.js';
 import type { Env } from './env.js';
+import { answerPings } from './pings.js';
 import { createSeed } from './shuffle.js';
 import { type Room, type StoredGame, getGame, getRoom, putGame, putRoom } from './storage.js';
-import { messagesFor } from './views.js';
+import { messagesFor, stateFor } from './views.js';
 
 export type InitBody = { playerId: string; name: string };
 
@@ -18,7 +19,10 @@ type Move = Extract<ClientMessage, { type: 'act' | 'resign' | 'claimTimeout' }>;
 type Attachment = {
   player: { id: string; name: string };
   seat: PlayerIndex | null;
+  hidden?: boolean;
 };
+
+const REPLACED_CLOSE_CODE = 4000;
 
 const ERROR_TEXT = {
   'bad-message': 'This message is not supported',
@@ -77,6 +81,11 @@ function claimTimeout(
 }
 
 export class GameRoom extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    answerPings(ctx);
+  }
+
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
       const { 0: client, 1: server } = new WebSocketPair();
@@ -96,7 +105,7 @@ export class GameRoom extends DurableObject<Env> {
     };
     await Promise.all([
       putRoom(this.ctx.storage, room),
-      this.ctx.storage.setAlarm(nextAlarm(room, null, createdAt)!),
+      this.ctx.storage.setAlarm(nextAlarm(room, null, createdAt)),
     ]);
     return new Response(null, { status: 204 });
   }
@@ -115,7 +124,9 @@ export class GameRoom extends DurableObject<Env> {
       } else {
         sendError(ws, 'not-joined');
       }
-    } else if (intent && intent.type !== 'join' && intent.type !== 'visibility') {
+    } else if (intent?.type === 'visibility') {
+      ws.serializeAttachment({ player, seat, hidden: intent.hidden } satisfies Attachment);
+    } else if (intent && intent.type !== 'join') {
       await this.ctx.blockConcurrencyWhile(() => this.move(ws, seat, intent));
     } else {
       sendError(ws, 'bad-message');
@@ -133,31 +144,54 @@ export class GameRoom extends DurableObject<Env> {
   override async alarm(): Promise<void> {
     await this.ctx.blockConcurrencyWhile(async () => {
       const room = await getRoom(this.ctx.storage);
-      const game = await getGame(this.ctx.storage);
-      if (room && game) {
+      if (room) {
         const now = Date.now();
-        const due = nextAlarm(room, game, now);
-        if (due === null) {
-          return;
-        }
+        const due = nextAlarm(room, (await getGame(this.ctx.storage)) ?? null, now);
         if (due > now) {
           await this.ctx.storage.setAlarm(due);
           return;
         }
       }
-      await this.ctx.storage.deleteAll();
-      for (const socket of this.ctx.getWebSockets()) {
-        if (socket.readyState === WebSocket.READY_STATE_OPEN) {
-          refuse(socket, 'expired');
-        }
-      }
+      await this.expire();
     });
   }
 
+  private async expire(): Promise<void> {
+    await this.ctx.storage.deleteAll();
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket.readyState === WebSocket.READY_STATE_OPEN) {
+        refuse(socket, 'expired');
+      }
+    }
+  }
+
+  // The alarm can be late, and a deploy can close a socket without `webSocketClose`.
+  private async settle(): Promise<void> {
+    const game = await getGame(this.ctx.storage);
+    if (!game) {
+      return;
+    }
+    if (!game.state.result && game.movedAt + IDLE_GAME_MS <= Date.now()) {
+      await this.expire();
+      return;
+    }
+    const open = new Set(this.joinedSockets().map(({ seat }) => seat));
+    const room = (await getRoom(this.ctx.storage))!;
+    for (const seat of [0, 1] as const) {
+      if (!open.has(seat) && room.seats[seat].version !== this.env.CF_VERSION.id) {
+        await this.disconnect(seat);
+      }
+    }
+  }
+
   private async join(ws: WebSocket, player: Attachment['player']): Promise<void> {
+    await this.settle();
     const room = await getRoom(this.ctx.storage);
     if (!room) {
-      refuse(ws, 'expired');
+      // `settle` turns every socket away when it expires the room.
+      if (ws.readyState === WebSocket.READY_STATE_OPEN) {
+        refuse(ws, 'expired');
+      }
       return;
     }
     let seat: PlayerIndex;
@@ -170,13 +204,17 @@ export class GameRoom extends DurableObject<Env> {
       room.seats[1] = { playerId: player.id, name: player.name, connected: true };
       const now = Date.now();
       room.waitingSince = now;
-      await this.ctx.storage.setAlarm(nextAlarm(room, null, now)!);
+      await this.ctx.storage.setAlarm(nextAlarm(room, null, now));
     } else {
       refuse(ws, 'room-full');
       return;
     }
+    const returning = !room.seats[seat].connected;
     room.seats[seat].connected = true;
+    room.seats[seat].version = this.env.CF_VERSION.id;
+    delete room.seats[seat].lostToDeploy;
     await putRoom(this.ctx.storage, room);
+    this.replaceSockets(seat);
     ws.serializeAttachment({ player, seat } satisfies Attachment);
     send(ws, {
       type: 'joined',
@@ -188,6 +226,9 @@ export class GameRoom extends DurableObject<Env> {
     if (game) {
       for (const message of messagesFor(room, game, [], seat)) {
         send(ws, message);
+      }
+      if (returning) {
+        this.showSeats(room, game, seat);
       }
     } else if (new Set(this.joinedSockets().map((joined) => joined.seat)).size === 2) {
       await this.deal(room);
@@ -203,11 +244,19 @@ export class GameRoom extends DurableObject<Env> {
       startedAt: now,
       movedAt: now,
     };
-    await Promise.all([putGame(this.ctx.storage, game), this.ctx.storage.deleteAlarm()]);
+    await Promise.all([
+      putGame(this.ctx.storage, game),
+      this.ctx.storage.setAlarm(nextAlarm(room, game, now)),
+    ]);
     this.broadcast(room, game, []);
   }
 
   private async move(ws: WebSocket, seat: PlayerIndex, move: Move): Promise<void> {
+    await this.settle();
+    // `settle` closes the socket when it expires the room.
+    if (ws.readyState !== WebSocket.READY_STATE_OPEN) {
+      return;
+    }
     const before = await getGame(this.ctx.storage);
     if (!before) {
       sendError(ws, 'not-started');
@@ -228,10 +277,9 @@ export class GameRoom extends DurableObject<Env> {
     const room = (await getRoom(this.ctx.storage))!;
     const moved: StoredGame = { ...before, state, movedAt: now };
     const after: StoredGame = { ...moved, deadline: deadlineAfter(events, moved, now) };
-    const due = nextAlarm(room, after, now);
     await Promise.all([
       putGame(this.ctx.storage, after),
-      ...(due === null ? [] : [this.ctx.storage.setAlarm(due)]),
+      this.ctx.storage.setAlarm(nextAlarm(room, after, now)),
     ]);
     this.broadcast(room, after, events);
   }
@@ -244,21 +292,58 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  private async drop(ws: WebSocket): Promise<void> {
-    const { seat } = attachmentOf(ws);
-    if (seat === null) {
-      return;
+  // A replaced socket loses its seat, so that its close is no drop.
+  private replaceSockets(seat: PlayerIndex): void {
+    for (const socket of this.ctx.getWebSockets()) {
+      const attachment = attachmentOf(socket);
+      if (attachment.seat !== seat) {
+        continue;
+      }
+      socket.serializeAttachment({ ...attachment, seat: null } satisfies Attachment);
+      if (socket.readyState === WebSocket.READY_STATE_OPEN) {
+        socket.close(REPLACED_CLOSE_CODE, 'replaced');
+      }
     }
+  }
+
+  private async drop(ws: WebSocket): Promise<void> {
     await this.ctx.blockConcurrencyWhile(async () => {
-      const room = await getRoom(this.ctx.storage);
-      const stillThere = this.joinedSockets().some(
-        (joined) => joined.socket !== ws && joined.seat === seat,
-      );
-      if (room && !stillThere) {
-        room.seats[seat].connected = false;
-        await putRoom(this.ctx.storage, room);
+      const { seat } = attachmentOf(ws);
+      if (seat !== null) {
+        await this.disconnect(seat);
       }
     });
+  }
+
+  private async disconnect(seat: PlayerIndex): Promise<void> {
+    const room = await getRoom(this.ctx.storage);
+    // A close can follow an error of the same socket.
+    if (!room || !room.seats[seat].connected) {
+      return;
+    }
+    const dropped = room.seats[seat];
+    const byDeploy = dropped.version !== this.env.CF_VERSION.id;
+    dropped.connected = false;
+    if (byDeploy) {
+      dropped.lostToDeploy = true;
+    }
+    const game = await getGame(this.ctx.storage);
+    if (!game) {
+      await putRoom(this.ctx.storage, room);
+      return;
+    }
+    const retimed =
+      byDeploy && !game.state.result ? { ...game, deadline: Date.now() + LIVE_TURN_MS } : game;
+    await Promise.all([putRoom(this.ctx.storage, room), putGame(this.ctx.storage, retimed)]);
+    this.showSeats(room, retimed, seat);
+  }
+
+  private showSeats(room: Room, game: StoredGame, changed: PlayerIndex): void {
+    for (const { socket, seat } of this.joinedSockets()) {
+      if (seat !== changed) {
+        send(socket, stateFor(room, game, seat));
+      }
+    }
   }
 
   private joinedSockets(): { socket: WebSocket; seat: PlayerIndex }[] {

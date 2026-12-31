@@ -83,7 +83,7 @@ describe('a refused move', () => {
       act(room.clients[seat]!, action);
       expect(await nextOf(room.clients[seat]!, 'error')).toMatchObject({ code });
     }
-    room.clients[onTurn]!.send(JSON.stringify({ type: 'visibility', hidden: true }));
+    room.clients[onTurn]!.send(JSON.stringify({ type: 'join' }));
     expect(await nextOf(room.clients[onTurn]!, 'error')).toMatchObject({ code: 'bad-message' });
 
     expect(await readStorage(room.stub)).toEqual(before);

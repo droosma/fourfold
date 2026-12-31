@@ -4,13 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { viewFor } from '@fourfold/engine';
 
-import { JOIN_WAIT_MS } from '../src/clock.js';
+import { IDLE_GAME_MS, JOIN_WAIT_MS } from '../src/clock.js';
 import {
   connect,
   createRoom,
   dealtRoom,
   nextOf,
-  openSockets,
   readStorage,
   setClock,
   signIn,
@@ -37,7 +36,7 @@ describe('join', () => {
 
     const states = [await nextOf(creator, 'state'), await nextOf(guest, 'state')] as const;
     const { game, alarm } = await readStorage(stub);
-    expect(alarm).toBeNull();
+    expect(alarm).toBe(START + IDLE_GAME_MS);
     for (const seat of [0, 1] as const) {
       expect(states[seat]).toEqual({
         type: 'state',
@@ -64,25 +63,6 @@ describe('join', () => {
 
     expect(room!.seats[1].playerId).toBeNull();
     expect(game).toBeUndefined();
-  });
-
-  it('keeps a seat connected until the last socket of its player closes', async () => {
-    const { gameId, host, stub } = await createRoom();
-    const first = await connect(gameId, host);
-    first.join();
-    await nextOf(first, 'joined');
-    const second = await connect(gameId, host);
-    second.join();
-    await nextOf(second, 'joined');
-
-    first.close();
-    await vi.waitFor(async () => expect(await openSockets(stub)).toBe(1));
-
-    expect((await readStorage(stub)).room!.seats[0].connected).toBe(true);
-    second.close();
-    await vi.waitFor(async () =>
-      expect((await readStorage(stub)).room!.seats[0].connected).toBe(false),
-    );
   });
 
   it('sends the same game to a player who joins again after the deal', async () => {
@@ -178,6 +158,12 @@ describe('a game that is not dealt', () => {
     await nextOf(guest, 'joined');
     expect((await readStorage(stub)).alarm).toBe(START + 60_000 + 10 * 60 * 1000);
 
+    // An alarm of the first 10 minutes keeps the room.
+    setClock(START + JOIN_WAIT_MS);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect((await readStorage(stub)).alarm).toBe(START + 60_000 + JOIN_WAIT_MS);
+
+    setClock(START + 60_000 + JOIN_WAIT_MS);
     expect(await runDurableObjectAlarm(stub)).toBe(true);
 
     expect(await guest.next()).toMatchObject({ type: 'error', code: 'expired' });
@@ -186,7 +172,9 @@ describe('a game that is not dealt', () => {
   });
 
   it('answers expired to a player who comes after the end', async () => {
+    setClock(START);
     const { gameId, host, stub } = await createRoom();
+    setClock(START + JOIN_WAIT_MS);
     await runDurableObjectAlarm(stub);
     const late = await connect(gameId, host);
 
