@@ -73,7 +73,7 @@ export const sentInvite = (gameId: string): SentInvite | null =>
   read().find((invite) => invite.gameId === gameId) ?? null;
 
 export const rememberInvite = (invite: SentInvite): void =>
-  write([...without(invite.gameId), invite]);
+  write([...without(invite.gameId).filter((other) => other.endsAt > Date.now()), invite]);
 
 export function forgetInvite(gameId: string): void {
   if (sentInvite(gameId)) write(without(gameId));

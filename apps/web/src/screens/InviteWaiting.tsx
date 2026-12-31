@@ -80,9 +80,10 @@ type OverProps = { sent: SentInvite; refusal: InviteEnd; onHome(): void };
 
 export function InviteOver({ sent, refusal, onHome }: OverProps) {
   const { gameId, friendshipId, name, pace, endsAt } = sent;
-  const { invite, busy, message } = useInvite(`#/game/${gameId}`, (next) =>
-    window.location.replace(`#/game/${next}`),
-  );
+  const { invite, busy, message } = useInvite(`#/game/${gameId}`, (next) => {
+    if (next !== gameId) forgetInvite(gameId);
+    window.location.replace(`#/game/${next}`);
+  });
   const [text] = useState(() => {
     if (refusal === 'invite-declined') return `${name} cannot play now.`;
     if (refusal === 'expired' && Date.now() < endsAt) return 'The invite is over.';

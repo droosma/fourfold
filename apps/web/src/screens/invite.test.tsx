@@ -1,5 +1,5 @@
 import { newGame, viewFor } from '@fourfold/engine';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { rememberInvite, sentInvite } from '../data/invite';
@@ -142,8 +142,9 @@ describe('invite a friend', () => {
     });
     const socket = await join();
     await press('Cancel invite');
-    socket.receive({ type: 'error', code: 'expired', message: 'over' });
-    expect(screen.queryByText('Ben cannot play now.')).toBeNull();
+    act(() => socket.receive({ type: 'error', code: 'expired', message: 'over' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Waiting for Ben' })).toBeDefined();
+    expect(screen.queryByText('The invite is over.')).toBeNull();
     answer(new Response(null, { status: 204 }));
     expect(await heading('Fourfold')).toBeDefined();
     expect(sentInvite('abc')).toBeNull();
@@ -160,6 +161,17 @@ describe('invite a friend', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(text);
     await press('Invite Ben again');
     await waitFor(() => expect(window.location.hash).toBe('#/game/def'));
+    expect(sentInvite('abc')).toBeNull();
+  });
+
+  it('drops invites that are over before it counts the ones to keep', () => {
+    const later = Date.now() + 60_000;
+    const remember = (gameId: string, endsAt: number) =>
+      rememberInvite({ gameId, friendshipId: 'f1', name: 'Ben', pace: 'relaxed', endsAt });
+    remember('open', later);
+    for (let i = 0; i < 10; i++) remember(`over${i}`, Date.now() - 1);
+    expect(sentInvite('open')).not.toBeNull();
+    expect(sentInvite('over8')).toBeNull();
   });
 
   it.each([
