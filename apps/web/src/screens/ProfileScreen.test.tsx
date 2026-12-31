@@ -80,7 +80,7 @@ describe('ProfileScreen', () => {
   });
 
   it('shows the new position of the switch while it is saved', async () => {
-    let answer = (_: Response) => {};
+    let answer: (response: Response) => void = () => {};
     show({ 'PATCH /api/me': () => new Promise<Response>((resolve) => (answer = resolve)) });
     const toggle = await screen.findByRole<HTMLInputElement>('switch');
     fireEvent.click(toggle);
