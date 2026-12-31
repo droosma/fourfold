@@ -19,13 +19,14 @@ export function SignInScreen({ returnTo, failed, onHome }: Props) {
   const { state, rename, reload } = usePlayer();
   const [dev, setDev] = useState(false);
   const confirmed = state.status === 'signed-in' && state.player.nameChosen;
+  const signedOut = state.status === 'signed-out';
 
   useEffect(() => {
     if (confirmed) window.location.replace(returnTo);
   }, [confirmed, returnTo]);
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
+    if (!import.meta.env.DEV || !signedOut) return;
     let mounted = true;
     void devSignInOffered().then((offered) => {
       if (mounted) setDev(offered);
@@ -33,7 +34,7 @@ export function SignInScreen({ returnTo, failed, onHome }: Props) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [signedOut]);
 
   return (
     <div className={styles.screen}>
@@ -82,7 +83,7 @@ export function SignInScreen({ returnTo, failed, onHome }: Props) {
         </button>
       </div>
       {state.status === 'signed-in' && !state.player.nameChosen && (
-        <NameSheet initial={state.player.name} onSubmit={rename} />
+        <NameSheet initial={state.player.name} onSubmit={rename} onClose={onHome} />
       )}
     </div>
   );

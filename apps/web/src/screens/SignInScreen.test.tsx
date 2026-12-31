@@ -69,6 +69,29 @@ describe('SignInScreen', () => {
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ name: 'Sam' });
   });
 
+  it('offers the test players after the server comes back', async () => {
+    let away = true;
+    const gone = () => new Response(null, { status: 502 });
+    fakeServer({
+      'GET /api/auth/config': () => (away ? gone() : Response.json({ dev: true })),
+      'GET /api/me': () => (away ? gone() : signedOut()),
+    });
+    show();
+    const retry = await button('Try again');
+    away = false;
+    fireEvent.click(retry);
+    expect(await button('Play as Ana')).toBeDefined();
+    expect(await button('Play as Ben')).toBeDefined();
+  });
+
+  it('leads Home from the name sheet', async () => {
+    fakeServer({ 'GET /api/me': () => Response.json({ ...robin, nameChosen: false }) });
+    const onHome = show();
+    fireEvent.click(await button('Cancel'));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Display name' }), { key: 'Escape' });
+    expect(onHome).toHaveBeenCalledTimes(2);
+  });
+
   it('offers to try again while the server is away', async () => {
     let away = true;
     fakeServer({
