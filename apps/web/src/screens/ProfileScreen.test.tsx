@@ -93,11 +93,11 @@ describe('ProfileScreen', () => {
     expect((await button('Delete my account')).disabled).toBe(true);
   });
 
-  it('keeps the account and says so when the delete fails', async () => {
+  it('says that a failed delete could not be confirmed', async () => {
     const { onHome } = show({ 'DELETE /api/me': broken });
     await press('Delete account');
     await press('Delete my account');
-    expect(await alert()).toContain('not deleted');
+    expect(await alert()).toContain('could not confirm');
     await press('Cancel');
     expect(screen.getByText('Robin')).toBeDefined();
     expect(onHome).not.toHaveBeenCalled();

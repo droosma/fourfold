@@ -179,6 +179,21 @@ describe('callback', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it('names the player Player when the ID token has no given name', async () => {
+    const { cookie, attempt } = await start();
+    const claims = { ...claimsFor(attempt.nonce), given_name: undefined };
+
+    const response = await finishGoogle(
+      callback({ code: CODE, state: attempt.state }, cookie),
+      configured,
+      granting(claims),
+    );
+
+    const player = await env.DB.prepare('SELECT id, name FROM players').first();
+    expect(player?.name).toBe('Player');
+    await expect(playerOfSession(response)).resolves.toBe(player?.id);
+  });
+
   it('finds the same player at the second sign-in', async () => {
     const first = await signIn();
     const second = await signIn();

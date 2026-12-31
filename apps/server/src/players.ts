@@ -1,4 +1,4 @@
-import { PlayerName } from '@fourfold/protocol';
+import { MAX_NAME_LENGTH, PlayerName } from '@fourfold/protocol';
 
 export type Player = {
   id: string;
@@ -16,7 +16,6 @@ type PlayerRow = {
 };
 
 const COLUMNS = 'id, name, name_chosen, created_at';
-const MAX_NAME = 20;
 
 const toPlayer = (row: PlayerRow): Player => ({
   id: row.id,
@@ -28,7 +27,7 @@ const toPlayer = (row: PlayerRow): Player => ({
 function toName(suggested: string): string {
   let cut = '';
   for (const char of suggested.trim()) {
-    if (cut.length + char.length > MAX_NAME) break;
+    if (cut.length + char.length > MAX_NAME_LENGTH) break;
     cut += char;
   }
   return cut.trim() || 'Player';

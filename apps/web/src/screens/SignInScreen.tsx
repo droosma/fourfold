@@ -5,6 +5,7 @@ import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
 import { NameSheet } from './NameSheet';
+import { ServerAway } from './ServerAway';
 import styles from './SignInScreen.module.css';
 
 const TEST_PLAYERS = ['Ana', 'Ben'];
@@ -44,14 +45,7 @@ export function SignInScreen({ returnTo, failed, onHome }: Props) {
       </header>
       <div className={styles.actions}>
         {state.status === 'loading' && <p role="status">Loading…</p>}
-        {state.status === 'unreachable' && (
-          <>
-            <p role="alert">The server does not answer. You can still play the bot.</p>
-            <button type="button" className={buttons.go} onClick={reload}>
-              Try again
-            </button>
-          </>
-        )}
+        {state.status === 'unreachable' && <ServerAway onRetry={reload} />}
         {state.status === 'signed-out' && (
           <>
             {failed && <p role="alert">Sign-in did not work. Try again.</p>}

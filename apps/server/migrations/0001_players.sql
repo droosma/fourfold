@@ -18,3 +18,4 @@ CREATE TABLE sessions (
   seen_at INTEGER NOT NULL
 );
 CREATE INDEX sessions_player ON sessions(player_id);
+CREATE INDEX sessions_seen ON sessions(seen_at);

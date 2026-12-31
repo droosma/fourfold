@@ -34,4 +34,12 @@ describe('NameSheet', () => {
     fireEvent.keyDown(input(), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('keeps the focus inside the sheet with Tab', () => {
+    render(<NameSheet initial="Robin" onSubmit={vi.fn()} onClose={vi.fn()} />);
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.keyDown(cancel, { key: 'Tab' });
+    expect(document.activeElement).toBe(input());
+  });
 });

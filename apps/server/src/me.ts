@@ -2,7 +2,7 @@ import { type Me, PatchMe } from '@fourfold/protocol';
 
 import type { Env } from './env.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
-import { endSession } from './sessions.js';
+import { clearedSessionCookie, endSession } from './sessions.js';
 
 export function getMe({ id, name, nameChosen, createdAt }: Player): Response {
   const me: Me = { id, name, nameChosen, createdAt };
@@ -18,12 +18,15 @@ export async function patchMe(request: Request, env: Env, player: Player): Promi
   return renamed ? getMe(renamed) : new Response('Unauthorized', { status: 401 });
 }
 
-export async function deleteMe(request: Request, env: Env, player: Player): Promise<Response> {
+const signedOut = (setCookie: string) =>
+  new Response(null, { status: 204, headers: { 'Set-Cookie': setCookie } });
+
+export async function deleteMe(env: Env, player: Player): Promise<Response> {
   await deletePlayer(env.DB, player.id);
-  return signOut(request, env);
+  return signedOut(clearedSessionCookie());
 }
 
 export async function signOut(request: Request, env: Env): Promise<Response> {
   const { setCookie } = await endSession(env.DB, request);
-  return new Response(null, { status: 204, headers: { 'Set-Cookie': setCookie } });
+  return signedOut(setCookie);
 }

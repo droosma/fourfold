@@ -1,5 +1,5 @@
 import { hostCookie, randomValue, readCookie } from './cookies.js';
-import { hashSeed as sha256Hex } from './shuffle.js';
+import { sha256Hex } from './hash.js';
 
 const COOKIE = '__Host-fourfold';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -23,6 +23,8 @@ async function deleteExpiredSessions(db: D1Database, now: number): Promise<void>
     console.error('could not delete the expired sessions', error);
   }
 }
+
+export const clearedSessionCookie = () => hostCookie(COOKIE, '', 0);
 
 export async function createSession(
   db: D1Database,
@@ -77,5 +79,5 @@ export async function endSession(db: D1Database, request: Request): Promise<{ se
       .bind(await sha256Hex(value))
       .run();
   }
-  return { setCookie: hostCookie(COOKIE, '', 0) };
+  return { setCookie: clearedSessionCookie() };
 }

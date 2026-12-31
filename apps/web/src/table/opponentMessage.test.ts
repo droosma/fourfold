@@ -64,7 +64,9 @@ describe('opponentMessage', () => {
       'You got 1 card. The bot drew 1 card from the pile.',
     ],
   ])('tells of %s', (_, events, message) => {
-    expect(opponentMessage(events, 1, 'The bot').toLowerCase()).toBe(message.toLowerCase());
+    expect(opponentMessage(events, 1, { name: 'Bot', bot: true }).toLowerCase()).toBe(
+      message.toLowerCase(),
+    );
   });
 
   it('calls a person by name, also when the own seat is 1', () => {
@@ -77,8 +79,15 @@ describe('opponentMessage', () => {
       { type: 'anotherTurn', player: 0 },
       { type: 'gained', player: 1, reason: 'effect', cards: [morel] },
     ];
-    expect(opponentMessage(events, 0, 'Ben')).toBe(
+    expect(opponentMessage(events, 0, { name: 'Ben', bot: false })).toBe(
       'Ben swapped their hand. Ben drew 1 card from the pile. Ben took Alder from the forest floor. Ben played Alder. Ben got 2 cards. Ben gets another turn. You got 1 card.',
+    );
+  });
+
+  it('says their of a person with the name of the bot', () => {
+    const events: GameEvent[] = [{ type: 'handSwapped', player: 1 }];
+    expect(opponentMessage(events, 1, { name: 'The bot', bot: false })).toBe(
+      'The bot swapped their hand.',
     );
   });
 });

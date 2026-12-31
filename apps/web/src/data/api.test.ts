@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeServer } from '../test/fakeServer';
-import { CHANGE_LIMIT_MS, READ_LIMIT_MS, apiFetch, chooseTestPlayer } from './api';
-import { forgetTestPlayer } from './api';
+import {
+  CHANGE_LIMIT_MS,
+  READ_LIMIT_MS,
+  apiFetch,
+  chooseTestPlayer,
+  forgetTestPlayer,
+} from './api';
 
 afterEach(() => {
   vi.useRealTimers();

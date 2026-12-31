@@ -93,3 +93,22 @@ describe('PATCH /api/me', () => {
     expect(await getPlayer(env.DB, player.id)).toEqual(player);
   });
 });
+
+describe('the account of another player', () => {
+  it('is not read, renamed or deleted by a request that names it', async () => {
+    const ana = await signIn(Date.now(), 'Ana');
+    const ben = await signIn(Date.now(), 'Ben');
+    const headers = { cookie: ana.cookie, origin: ORIGIN };
+    const asked = (method: string, body?: string) =>
+      SELF.fetch(`${ORIGIN}/api/me?id=${ben.player.id}`, { method, headers, body });
+
+    expect(await (await asked('GET')).json()).toEqual(ana.player);
+    const named = JSON.stringify({ id: ben.player.id, name: 'Mimi' });
+    expect((await asked('PATCH', named)).status).toBe(400);
+    expect((await asked('PATCH', MIMI)).status).toBe(200);
+    expect((await asked('DELETE')).status).toBe(204);
+
+    expect(await getPlayer(env.DB, ben.player.id)).toEqual(ben.player);
+    expect(await (await getMe(ben.cookie)).json()).toEqual(ben.player);
+  });
+});
