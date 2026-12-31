@@ -36,6 +36,8 @@ function madeFor(current: PushSubscription, key: string): boolean {
 
 const wantsTurns = (playerId: string) => localStorage.getItem(noTurnsKey(playerId)) === null;
 
+export const forgetNoTurns = (playerId: string) => localStorage.removeItem(noTurnsKey(playerId));
+
 async function call(method: 'PUT' | 'DELETE', body: unknown): Promise<void> {
   const response = await apiFetch('/api/me/push', {
     method,
@@ -164,7 +166,7 @@ export function usePush(playerId: string): {
     const current = await subscription();
     if (!current) return show('off');
     await put(current, on);
-    if (on) localStorage.removeItem(noTurnsKey(playerId));
+    if (on) forgetNoTurns(playerId);
     else localStorage.setItem(noTurnsKey(playerId), '1');
     show('on');
   };

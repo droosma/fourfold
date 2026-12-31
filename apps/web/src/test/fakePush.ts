@@ -6,23 +6,25 @@ type Options = {
   permission?: NotificationPermission;
   answer?: NotificationPermission;
   shown?: string[];
+  existingKey?: number[];
 };
 
-export function fakePush({ permission = 'default', answer = 'granted', shown = [] }: Options = {}) {
-  let subscribed: ReturnType<typeof made> | null = null;
+export function fakePush(options: Options = {}) {
+  const { permission = 'default', answer = 'granted', shown = [], existingKey } = options;
   const unsubscribe = vi.fn(async () => {
     subscribed = null;
     return true;
   });
-  const made = () => ({
+  const made = (key = [1, 0, 1]) => ({
     endpoint: 'https://fcm.googleapis.com/device',
-    options: { applicationServerKey: new Uint8Array([1, 0, 1]).buffer },
+    options: { applicationServerKey: new Uint8Array(key).buffer },
     toJSON: () => ({
       endpoint: 'https://fcm.googleapis.com/device',
       keys: { p256dh: 'p', auth: 'a' },
     }),
     unsubscribe,
   });
+  let subscribed: ReturnType<typeof made> | null = existingKey ? made(existingKey) : null;
   const notifications = shown.map((tag) => ({ tag, close: vi.fn() }));
   const registration = {
     pushManager: {
