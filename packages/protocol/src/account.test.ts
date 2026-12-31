@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { Me, PatchMe, PlayerName } from './index';
 
-const me = { id: 'p1', name: 'Robin', nameChosen: false, createdAt: 1_700_000_000_000 };
+const me = {
+  id: 'p1',
+  name: 'Robin',
+  nameChosen: false,
+  createdAt: 1_700_000_000_000,
+  showOnline: true,
+};
 
 describe('PlayerName', () => {
   it.each([1, 20])('accepts a name of %i characters', (length) => {
@@ -31,7 +37,7 @@ describe('Me', () => {
     expect(Me.parse(me)).toEqual(me);
   });
 
-  it.each(['id', 'name', 'nameChosen', 'createdAt'] as const)(
+  it.each(['id', 'name', 'nameChosen', 'createdAt', 'showOnline'] as const)(
     'refuses a reply without %s',
     (field) => {
       expect(Me.safeParse({ ...me, [field]: undefined }).success).toBe(false);
@@ -42,6 +48,14 @@ describe('Me', () => {
 describe('PatchMe', () => {
   it('trims the new name', () => {
     expect(PatchMe.parse({ name: ' Robin ' })).toEqual({ name: 'Robin' });
+  });
+
+  it('takes the switch for who is online', () => {
+    expect(PatchMe.parse({ showOnline: false })).toEqual({ showOnline: false });
+  });
+
+  it('refuses the name and the switch in one body', () => {
+    expect(PatchMe.safeParse({ name: 'Robin', showOnline: false }).success).toBe(false);
   });
 
   it('refuses a bad name', () => {

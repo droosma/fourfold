@@ -34,7 +34,9 @@ function crowded(current: 0 | 1): GameState {
 
 async function openTable(page: Page, current: 0 | 1, msLeft: number, opponentConnected: boolean) {
   await page.route('**/api/me', (route) =>
-    route.fulfill({ json: { id: 'p1', name: 'Ana', nameChosen: true, createdAt: 1 } }),
+    route.fulfill({
+      json: { id: 'p1', name: 'Ana', nameChosen: true, createdAt: 1, showOnline: true },
+    }),
   );
   await page.routeWebSocket('**/api/games/*', (socket) => {
     socket.onMessage((message) => {

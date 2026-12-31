@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-export const robin = { id: 'p1', name: 'Robin', nameChosen: true, createdAt: 1 };
+export const robin = { id: 'p1', name: 'Robin', nameChosen: true, createdAt: 1, showOnline: true };
 
 export const noStats = {
   games: 0,

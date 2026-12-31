@@ -6,19 +6,27 @@ import { listFinishedGames, readStatsCounts } from './games.js';
 import { endInvite } from './inviteRoutes.js';
 import { listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
+import { VISIBLE_HEADER, setShowOnline, signOfLife } from './presence.js';
 import { listRematchItems } from './rematchInvites.js';
 import { clearedSessionCookie, endSession } from './sessions.js';
 import { statsOf } from './stats.js';
 
-export function getMe({ id, name, nameChosen, createdAt }: Player): Response {
-  const me: Me = { id, name, nameChosen, createdAt };
+export function getMe({ id, name, nameChosen, createdAt, showOnline }: Player): Response {
+  const me: Me = { id, name, nameChosen, createdAt, showOnline };
   return uncached(me);
 }
 
 const uncached = (body: unknown) =>
   Response.json(body, { headers: { 'Cache-Control': 'no-store' } });
 
-export async function getMyGames(env: Env, player: Player): Promise<Response> {
+export async function getMyGames(request: Request, env: Env, player: Player): Promise<Response> {
+  if (request.headers.has(VISIBLE_HEADER)) {
+    try {
+      await signOfLife(env.DB, player.id, Date.now());
+    } catch (error) {
+      console.error('could not store the sign of life', error);
+    }
+  }
   const [open, finished, rematches, invites] = await Promise.all([
     listOpenGames(env.DB, player.id, Date.now()),
     listFinishedGames(env.DB, player.id),
@@ -37,9 +45,16 @@ export async function patchMe(request: Request, env: Env, player: Player): Promi
   if (!body.success) {
     return new Response('Bad request', { status: 400 });
   }
+  if ('showOnline' in body.data) {
+    const { showOnline } = body.data;
+    const stored = await setShowOnline(env.DB, player.id, showOnline);
+    return stored ? getMe({ ...player, showOnline }) : gone();
+  }
   const renamed = await renamePlayer(env.DB, player.id, body.data.name);
-  return renamed ? getMe(renamed) : new Response('Unauthorized', { status: 401 });
+  return renamed ? getMe(renamed) : gone();
 }
+
+const gone = () => new Response('Unauthorized', { status: 401 });
 
 const signedOut = (setCookie: string) =>
   new Response(null, { status: 204, headers: { 'Set-Cookie': setCookie } });

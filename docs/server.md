@@ -38,10 +38,10 @@ curl http://localhost:5173/api/health
 | `GET /api/auth/google/start?returnTo=` | 302 to Google, or 503 without the Google keys |
 | `GET /api/auth/google/callback` | 302 to `returnTo` with a session, or to `#/signin?error=1` without one |
 | `POST /api/auth/signout` | 204: ends the session |
-| `GET /api/me` | 200 `{ id, name, nameChosen, createdAt }` |
-| `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
+| `GET /api/me` | 200 `{ id, name, nameChosen, createdAt, showOnline }` |
+| `PATCH /api/me` with `{ name }` or `{ showOnline }` | 200 with the new account, or 400 for a bad body. `showOnline` sets [who sees that you are online](#who-is-online) |
 | `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [blocks](#blocks) and the [rematch](#rematches) requests and the [invites](#invites) of the player, removes the [friend links](#friend-links), takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
-| `GET /api/me/games` | 200 `{ open, finished, rematches, invites }`: the [open games](#open-games), the last [finished games](#finished-games), the [rematch](#rematches) requests and the [invites](#invites), with `Cache-Control: no-store` |
+| `GET /api/me/games` | 200 `{ open, finished, rematches, invites }`: the [open games](#open-games), the last [finished games](#finished-games), the [rematch](#rematches) requests and the [invites](#invites), with `Cache-Control: no-store`. With the header `X-Fourfold-Visible` it is a [sign of life](#who-is-online) |
 | `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
 | `GET /api/me/friends` | 200 `{ friends, requests }`: the [friends](#friends) and the requests that wait for you, with `Cache-Control: no-store` |
 | `POST /api/me/friends/:id` | 204: accepts a [friend](#friends) request, 404 without one, 409 `{ error, player }` at a limit |
@@ -308,8 +308,28 @@ wait. The 409 has `error` (`too-many-friends` or `too-many-requests`) and
 `player` (`you` or `opponent`), who is at the limit.
 
 Each item of `friends` and `requests` has an `id` and a `name`. The id is that of
-the friendship: no reply has the id of a player. `friends` is by name, and
-`requests` has the newest first.
+the friendship: no reply has the id of a player. `friends` has the friends who
+are [online](#who-is-online) first, and each part is by name. `requests` has the
+newest first.
+
+## Who is online
+
+A visible page gives a sign of life with the header `X-Fourfold-Visible` on
+`GET /api/me/games`. The server writes its time at most once in 60 seconds for
+each player. The web app does not send the header yet.
+
+An item of `friends` has `presence` while the last sign of life of the friend is
+younger than 90 seconds:
+
+| `presence` | The friend |
+| --- | --- |
+| `in-game` | is connected to a running `live` game |
+| `online` | is not in such a game |
+| absent | is away, or does not show it |
+
+No reply has the time of a sign of life. A new player shows it. With
+`showOnline` off, the server keeps no time and the friends see the player as away.
+The player still sees the friends.
 
 ## Friend links
 
@@ -418,7 +438,7 @@ are in `apps/server/migrations`.
 
 | Table | Content |
 | --- | --- |
-| `players` | the id, the name, whether the player confirmed the name, and the time of creation |
+| `players` | the id, the name, whether the player confirmed the name, the time of creation, whether friends see that the player is online, and the time of the last sign of life |
 | `identities` | the Google or dev sign-in that belongs to a player |
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
 | `rematch_invites` | one row for each rematch request that waits: the finished game, who asks, who is asked, the pace and the times |

@@ -7,6 +7,7 @@ export type Player = {
   name: string;
   nameChosen: boolean;
   createdAt: number;
+  showOnline: boolean;
 };
 export type Identity = { provider: 'google' | 'dev'; subject: string };
 
@@ -15,15 +16,17 @@ type PlayerRow = {
   name: string;
   name_chosen: number;
   created_at: number;
+  show_online: number;
 };
 
-const COLUMNS = 'id, name, name_chosen, created_at';
+const COLUMNS = 'id, name, name_chosen, created_at, show_online';
 
 const toPlayer = (row: PlayerRow): Player => ({
   id: row.id,
   name: row.name,
   nameChosen: row.name_chosen === 1,
   createdAt: row.created_at,
+  showOnline: row.show_online === 1,
 });
 
 function toName(suggested: string): string {
@@ -60,6 +63,7 @@ export async function findOrCreatePlayer(
     name: toName(suggestedName),
     nameChosen: false,
     createdAt: Date.now(),
+    showOnline: true,
   };
   try {
     await db.batch([

@@ -3,7 +3,14 @@ import { z } from 'zod';
 export const FriendStatus = z.enum(['friend', 'asked', 'none']);
 export type FriendStatus = z.infer<typeof FriendStatus>;
 
-export const FriendItem = z.object({ id: z.string(), name: z.string() });
+export const Presence = z.enum(['online', 'in-game']);
+export type Presence = z.infer<typeof Presence>;
+
+export const FriendItem = z.object({
+  id: z.string(),
+  name: z.string(),
+  presence: Presence.optional(),
+});
 export type FriendItem = z.infer<typeof FriendItem>;
 
 export const MyFriends = z.object({

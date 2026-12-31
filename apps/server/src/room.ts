@@ -55,6 +55,8 @@ export type AcceptInviteBody = { playerId: string; name: string };
 
 export type OpponentBody = { playerId: string };
 
+export type PlayingBody = { playerId: string };
+
 export type AnswerRematchBody = { playerId: string; accept: boolean };
 
 type Move = Extract<ClientMessage, { type: 'act' | 'resign' | 'claimTimeout' }>;
@@ -179,6 +181,9 @@ export class GameRoom extends DurableObject<Env> {
     if (pathname === '/opponent') {
       return this.opponentOf(await request.json<OpponentBody>());
     }
+    if (pathname === '/playing') {
+      return this.playing(await request.json<PlayingBody>());
+    }
     if (pathname === '/status') {
       const found = await getRoom(this.ctx.storage);
       return new Response(null, { status: found && !found.removalFailures ? 204 : 404 });
@@ -289,6 +294,16 @@ export class GameRoom extends DurableObject<Env> {
       return new Response(null, { status: 404 });
     }
     return Response.json({ opponentId: room!.seats[otherSeat(seat)].playerId });
+  }
+
+  private async playing({ playerId }: PlayingBody): Promise<Response> {
+    const room = await getRoom(this.ctx.storage);
+    const game = await getGame(this.ctx.storage);
+    const there =
+      room?.pace === 'live' &&
+      game?.state.result === null &&
+      this.joinedSockets().some(({ seat }) => room.seats[seat].playerId === playerId);
+    return new Response(null, { status: there ? 204 : 404 });
   }
 
   private async endInvite(playerId: string): Promise<204 | 404 | 409> {
