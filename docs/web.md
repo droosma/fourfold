@@ -54,7 +54,7 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile**, the open games, the [rematch](#rematch) requests and, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait |
+| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile**, the open games, the [invites and rematch requests](#what-waits-for-you) and, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
 | New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
@@ -153,8 +153,15 @@ A line says what happens:
 | The server is still making the game | Starting the new game… | none |
 | No connection to the game | Not connected. A rematch is not possible now. | none |
 
-Home and My games show each request that waits for your answer, with **Play** and
-**No thanks**. **Play** opens the new game. When no game can start, a line says why.
+Home and My games show each request that [waits for your answer](#what-waits-for-you).
+**Play** opens the new game. When no game can start, a line says why.
+
+### What waits for you
+
+Home and My games show the [invites](server.md#invites) of friends and the rematch
+requests together, the newest first. Each has Live or Anytime, the time left, **Play**
+and **No thanks**. **Play** on an invite opens the game. A request whose time is over
+goes away.
 
 ### Start a game
 
@@ -198,7 +205,8 @@ and comes back.
   both scores with your score first, and Live or Anytime. After a resignation or a
   timeout, the row also says who did it.
 
-The list loads again when the page comes back. When a load fails, the screen says so and
+The list loads again when the page comes back and once a minute while the page is
+visible. Home does the same. When a load fails, the screen says so and
 has **Try again**.
 
 ### Friends

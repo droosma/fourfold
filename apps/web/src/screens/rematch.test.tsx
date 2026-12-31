@@ -69,6 +69,7 @@ const request = {
   gameId: 'old',
   pace: 'live' as const,
   opponent: 'Ben',
+  askedAt: Date.now(),
   endsAt: Date.now() + 600_000,
 };
 const games = () => Response.json({ open: [], finished: [], rematches: [request], invites: [] });

@@ -218,7 +218,13 @@ describe('a rematch request', () => {
     room.clients[1]!.close();
 
     expect(await rematchesOf(guest)).toEqual([
-      { gameId: room.gameId, pace: 'live', opponent: 'Ana', endsAt: START + REMATCH_TTL_MS },
+      {
+        gameId: room.gameId,
+        pace: 'live',
+        opponent: 'Ana',
+        askedAt: START,
+        endsAt: START + REMATCH_TTL_MS,
+      },
     ]);
     expect(await rematchesOf(host)).toEqual([]);
     expect(await rematchesOf(await signIn())).toEqual([]);

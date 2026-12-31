@@ -9,10 +9,10 @@ import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
 import { useMounted } from '../ui/useMounted';
 import styles from './GamesScreen.module.css';
-import { RematchRequests } from './RematchRequests';
 import { REASONS } from './ResultSheet';
 import { ServerAway } from './ServerAway';
 import { StopGameSheet } from './StopGameSheet';
+import { WaitingRequests } from './WaitingRequests';
 
 const RETURN_TO = '#/games';
 const CLOCK_MS = 10_000;
@@ -162,16 +162,20 @@ function Games({ onHome, onOpenGame, onSignedOut }: ListProps) {
         </>
       )}
       {!games && !failed && <p role="status">Loading your games…</p>}
-      {games && [games.open, games.finished, games.rematches].every(({ length }) => !length) && (
-        <>
-          <p>No games yet.</p>
-          <button type="button" className={buttons.go} onClick={onHome}>
-            Play
-          </button>
-        </>
-      )}
-      <RematchRequests
-        requests={games?.rematches ?? []}
+      {games &&
+        [games.open, games.finished, games.rematches, games.invites].every(
+          ({ length }) => !length,
+        ) && (
+          <>
+            <p>No games yet.</p>
+            <button type="button" className={buttons.go} onClick={onHome}>
+              Play
+            </button>
+          </>
+        )}
+      <WaitingRequests
+        invites={games?.invites ?? []}
+        rematches={games?.rematches ?? []}
         returnTo={RETURN_TO}
         onOpenGame={onOpenGame}
         onChanged={reload}

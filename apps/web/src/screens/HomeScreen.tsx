@@ -8,7 +8,7 @@ import { useMyGames } from '../data/games';
 import { wasSignedIn } from '../data/signedIn';
 import buttons from '../ui/Button.module.css';
 import styles from './HomeScreen.module.css';
-import { RematchRequests } from './RematchRequests';
+import { WaitingRequests } from './WaitingRequests';
 
 type Props = {
   saved: boolean;
@@ -66,8 +66,9 @@ export function HomeScreen({
       </header>
       <div className={styles.menu}>
         {failed && wasSignedIn() && <p role="status">Your games did not load.</p>}
-        <RematchRequests
-          requests={games?.rematches ?? []}
+        <WaitingRequests
+          invites={games?.invites ?? []}
+          rematches={games?.rematches ?? []}
           returnTo="#/"
           onOpenGame={onOpenGame}
           onChanged={reload}
