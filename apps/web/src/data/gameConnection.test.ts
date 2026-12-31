@@ -1,6 +1,6 @@
 import { newGame, viewFor } from '@fourfold/engine';
 import type { GameEvent, PlayerView } from '@fourfold/engine';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createGameConnection } from './gameConnection';
 import { FakeSocket } from './test-socket';
 
@@ -295,6 +295,33 @@ describe('a connection to a game', () => {
     expect(sockets).toHaveLength(2);
     expect(connection.get()).toMatchObject({ phase: 'over', online: false, view, result });
     expect(connection.get().refusal).toBeUndefined();
+  });
+
+  it('takes no second move until the server answers the first', () => {
+    const connection = connect();
+    join();
+    deal();
+    const draw = { type: 'act', action: { type: 'draw', source: 'pile' } } as const;
+    expect(connection.send(draw)).toBe(true);
+    expect(connection.send(draw)).toBe(false);
+    deal();
+    expect(connection.get().pending).toBe(true);
+    deal({ ...view, pileCount: view.pileCount - 1 });
+    expect(connection.get().pending).toBe(false);
+    expect(connection.send(draw)).toBe(true);
+    last().receive({ type: 'error', code: 'hand-full', message: 'Your hand is full' });
+    expect(connection.get()).toMatchObject({ pending: false, error: 'Your hand is full' });
+    expect(connection.send(draw)).toBe(true);
+    expect(connection.get().error).toBeUndefined();
+    last().drop();
+    expect(connection.get().pending).toBe(false);
+  });
+
+  it('adds the test player to the address of the socket', () => {
+    sessionStorage.setItem('fourfold.dev', 'Ben');
+    onTestFinished(() => sessionStorage.clear());
+    connect();
+    expect(last().url).toBe('ws://localhost:3000/api/games/abc?dev=Ben');
   });
 
   it('keeps the connection after an error of a move', () => {

@@ -1,0 +1,168 @@
+import { applyAction, newGame, viewFor } from '@fourfold/engine';
+import type { GameState, PlayerIndex } from '@fourfold/engine';
+import type { ErrorCode } from '@fourfold/protocol';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeSocket } from '../data/test-socket';
+import { fakeServer, robin } from '../test/fakeServer';
+import { GameScreen } from './GameScreen';
+
+const sockets: FakeSocket[] = [];
+const last = () => sockets.at(-1)!;
+const onHome = vi.fn();
+
+async function open() {
+  render(<GameScreen gameId="abc" onHome={onHome} />);
+  await vi.waitFor(() => expect(sockets).toHaveLength(1));
+  act(() => {
+    last().open();
+  });
+}
+
+function join() {
+  act(() => last().receive({ type: 'joined', seat: 0, gameId: 'abc', opponentName: null }));
+}
+
+function show(state: GameState, seat: PlayerIndex = 0) {
+  act(() =>
+    last().receive({
+      type: 'state',
+      view: viewFor(state, seat),
+      seats: [
+        { name: 'Robin', connected: true },
+        { name: 'Ben', connected: true },
+      ],
+      deadline: null,
+    }),
+  );
+}
+
+function drawn(state: GameState, seat: PlayerIndex): GameState {
+  const applied = applyAction(state, seat, { type: 'draw', source: 'pile' });
+  if (!applied.ok) throw new Error(applied.error);
+  return applied.value.state;
+}
+
+const drawButton = () => screen.getByRole('button', { name: /^Draw, / });
+
+beforeEach(() => {
+  fakeServer({ 'GET /api/me': () => Response.json(robin) });
+  vi.stubGlobal(
+    'WebSocket',
+    class extends FakeSocket {
+      constructor(url: string) {
+        super(url);
+        sockets.push(this);
+      }
+    },
+  );
+});
+
+afterEach(() => {
+  sockets.length = 0;
+  onHome.mockClear();
+  vi.unstubAllGlobals();
+});
+
+describe('GameScreen', () => {
+  it('waits for the other player and then shows the table with their name', async () => {
+    await open();
+    expect(screen.getByRole('status').textContent).toBe('Opening your game…');
+    join();
+    expect(screen.getByRole('status').textContent).toBe('Waiting for the other player…');
+    show(newGame('seed', 0));
+    expect(screen.getByRole('button', { name: /^Ben, / })).toBeDefined();
+    expect(screen.getByText('Draw 2 cards or play 1')).toBeDefined();
+  });
+
+  it('sends one message for a move and shows the new state', async () => {
+    const state = newGame('seed', 0);
+    await open();
+    join();
+    show(state);
+    fireEvent.click(drawButton());
+    fireEvent.click(drawButton());
+    expect(last().sent).toEqual([
+      { type: 'join' },
+      { type: 'act', action: { type: 'draw', source: 'pile' } },
+    ]);
+    show(drawn(state, 0));
+    expect(screen.getByText('Draw 1 more card')).toBeDefined();
+  });
+
+  it('shows a move of the other player without a reload', async () => {
+    const state = newGame('seed', 1);
+    await open();
+    join();
+    show(state);
+    expect(screen.getByText('Ben is playing…')).toBeDefined();
+    const after = drawn(state, 1);
+    act(() =>
+      last().receive({
+        type: 'events',
+        events: [{ type: 'drew', player: 1, source: 'pile', card: null }],
+      }),
+    );
+    show(after);
+    expect(screen.getByText('Ben drew 1 card from the pile.')).toBeDefined();
+  });
+
+  it('shows one line for an error of the server and keeps the table', async () => {
+    const state = newGame('seed', 0);
+    await open();
+    join();
+    show(state);
+    fireEvent.click(drawButton());
+    act(() =>
+      last().receive({ type: 'error', code: 'not-your-turn', message: 'It is not your turn' }),
+    );
+    expect(screen.getByText('It is not your turn')).toBeDefined();
+    expect(screen.getByText('Draw 2 cards or play 1')).toBeDefined();
+    fireEvent.click(drawButton());
+    expect(screen.queryByText('It is not your turn')).toBeNull();
+    expect(last().sent).toHaveLength(3);
+  });
+
+  it('offers no new game against a person at the end', async () => {
+    const state = newGame('seed', 0);
+    await open();
+    join();
+    show({ ...state, result: { scores: [2, 1], winners: [0], reason: 'completed' } });
+    expect(screen.getByRole('dialog', { name: 'You win' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull();
+    expect(document.activeElement?.textContent).toBe('Look at the forests');
+  });
+
+  it.each([
+    ['room-full', 'This game already has two players.'],
+    ['expired', 'This game is over and no longer there.'],
+    ['too-many-games', 'You have too many open games. Finish one first.'],
+  ] satisfies [ErrorCode, string][])('says why after %s, with a way Home', async (code, text) => {
+    await open();
+    act(() => last().receive({ type: 'error', code, message: 'No.' }));
+    expect(screen.getByRole('alert').textContent).toBe(text);
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    expect(onHome).toHaveBeenCalled();
+  });
+
+  it('says that another page took over', async () => {
+    await open();
+    join();
+    act(() => last().drop(4000));
+    expect(screen.getByRole('alert').textContent).toBe('This game is open in another page.');
+  });
+
+  it('leads a signed-out player to the sign-in and back to this game', async () => {
+    fakeServer({ 'GET /api/me': () => new Response(null, { status: 401 }) });
+    render(<GameScreen gameId="abc" onHome={onHome} />);
+    await vi.waitFor(() => expect(window.location.hash).toBe('#/signin?returnTo=%23%2Fgame%2Fabc'));
+    expect(sockets).toHaveLength(0);
+  });
+
+  it('offers to try again when the server is away', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+    render(<GameScreen gameId="abc" onHome={onHome} />);
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Home' })).toBeDefined();
+  });
+});

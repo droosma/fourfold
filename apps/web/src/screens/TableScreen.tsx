@@ -17,9 +17,15 @@ import { usePlay } from '../table/usePlay';
 import { ResultSheet } from './ResultSheet';
 import styles from './TableScreen.module.css';
 
-type TableProps = { game: TableGame; onHome(): void; onPlayAgain(): void };
+type TableProps = {
+  game: TableGame;
+  /** A line that takes the place of what the opponent did. */
+  notice?: string;
+  onHome(): void;
+  onPlayAgain?(): void;
+};
 
-export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
+export function TableScreen({ game, notice, onHome, onPlayAgain }: TableProps) {
   const { view, opponent, waiting, recent, act } = game;
   const name = sentenceName(opponent);
   const [tab, setTab] = useState(0);
@@ -103,7 +109,7 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
         onPress={target ? play.pressTree : setOpenedTree}
       />
       <p className={styles.message} role="status">
-        {opponentMessage(recent, other.seat, opponent)}
+        {notice ?? opponentMessage(recent, other.seat, opponent)}
       </p>
       <div className={styles.middle}>
         {drafted ? (

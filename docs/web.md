@@ -1,10 +1,10 @@
 # The web app
 
 `apps/web` (`@fourfold/web`) is the game in the browser: one player against the bot,
-made for a phone. It uses React and Vite, and gets all rules and the bot from
+made for a phone, and the table for a game between two people. It uses React and Vite, and gets all rules and the bot from
 [the engine](engine.md). The home screen and the game against the bot need no server
-and no account. Only [sign-in](web/sign-in.md) and the
-profile call the server.
+and no account. Only [sign-in](web/sign-in.md), the
+profile and an online game call the server.
 
 ## Run it
 
@@ -29,12 +29,13 @@ The part of the address after `#` selects the screen.
 | Screen | Address | Content |
 | --- | --- | --- |
 | Home | `#/` | the level of the bot (Easy, Normal or Hard), **Start a game**, **Continue** when there is a saved game, **How to play** and **Profile** |
-| Game | `#/game` | the table |
+| Bot game | `#/bot` | the table. `#/game` without an id leads here |
+| Online game | `#/game/<id>` | the table of a game against a person. See [an online game](#an-online-game) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
 | Profile | `#/profile` | the name of the player, **Change name**, **Sign out** and **Delete account**. See [sign-in](web/sign-in.md#the-profile) |
 | Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
 
-**Start a game** replaces the saved game. When you open `#/game` without a saved
+**Start a game** replaces the saved game. When you open `#/bot` without a saved
 game, a new game starts.
 
 ### The table
@@ -65,6 +66,21 @@ These parts open on top of the table or in its middle:
 - **Result**: shows at the end of a game, with the points of both players, **Play
   again** at the same level, **Look at the forests** and **Home**.
 
+## An online game
+
+`#/game/<id>` shows the game `<id>` of [the server](server.md). A signed-out player
+signs in first and comes back. Nothing in the app makes a game yet.
+
+The table is the same as against the bot, with the name of the other player. The
+server decides each move: the table shows it when the new state arrives, and sends
+no second move before that. When the server refuses a move, its reason takes the
+line under the forest. The result has no **Play again**.
+
+Before the table, the screen says that it opens the game or waits for the other
+player. When you cannot join, it says why, and **Home** leads back: the game has two
+players, you have too many open games, the game is no longer there, or the game is
+open in another page.
+
 ## The parts
 
 All folders are in `apps/web/src`.
@@ -72,13 +88,13 @@ All folders are in `apps/web/src`.
 | Path | Content |
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
-| `screens/` | the home, table, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
+| `screens/` | the home, table, online game, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
 | `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |
-| `game/` | the game against the bot (`useBotGame`), the saved game and the seed |
+| `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
-| `data/` | the calls to the server, the signed-in player, the sign-in address and the connection to an online game (`gameConnection.ts`); no screen uses that connection yet |
+| `data/` | the calls to the server, the signed-in player, the sign-in address and the connection to an online game (`gameConnection.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 
@@ -103,7 +119,7 @@ the seat (close code 4000), or after `room-full`, `too-many-games` or `expired`.
 game stays `over` after such an error, so the result stays on the screen.
 
 The page never sends a move again by itself. `send` gives false while there is no
-connection.
+connection, and for a move while the server has not answered the last one.
 
 ## Where a game is saved
 
