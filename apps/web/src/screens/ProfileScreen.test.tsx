@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fakeServer, robin } from '../test/fakeServer';
+import { fakeServer, noStats, robin } from '../test/fakeServer';
 import { ProfileScreen } from './ProfileScreen';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const me = () => Response.json(robin);
+const stats = () => Response.json(noStats);
 const done = () => new Response(null, { status: 204 });
 const broken = () => new Response(null, { status: 500 });
 const button = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name });
@@ -20,7 +21,7 @@ const rename = async (name: string) => {
 };
 
 function show(routes: Parameters<typeof fakeServer>[0]) {
-  const calls = fakeServer({ 'GET /api/me': me, ...routes });
+  const calls = fakeServer({ 'GET /api/me': me, 'GET /api/me/stats': stats, ...routes });
   const onHome = vi.fn();
   render(<ProfileScreen onHome={onHome} />);
   return { calls, onHome };
@@ -43,6 +44,11 @@ describe('ProfileScreen', () => {
     expect(await alert()).toContain('not saved');
     await press('Cancel');
     expect(screen.getByText('Robin')).toBeDefined();
+  });
+
+  it('shows the numbers of the signed-in player', async () => {
+    show({ 'GET /api/me/stats': () => Response.json({ ...noStats, games: 2 }) });
+    expect(await screen.findByText('2 games')).toBeDefined();
   });
 
   it('links to the privacy page', () => {

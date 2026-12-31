@@ -61,7 +61,7 @@ The part of the address after `#` selects the screen.
 | Online game | `#/game/<id>` | the table of a game against a person. See [an online game](#an-online-game) |
 | My games | `#/games` | the open and the finished games. See [my games](#my-games) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
-| Profile | `#/profile` | the name of the player, **Change name**, **Sign out**, **Delete account** and the offer to [install the app](#install-on-the-home-screen). See [sign-in](web/sign-in.md#the-profile) |
+| Profile | `#/profile` | the name of the player, [the numbers of the player](web/sign-in.md#the-profile), **Change name**, **Sign out**, **Delete account** and the offer to [install the app](#install-on-the-home-screen). See [sign-in](web/sign-in.md#the-profile) |
 | Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
 
 **Play against the bot** replaces the saved game. When you open `#/bot` without a saved

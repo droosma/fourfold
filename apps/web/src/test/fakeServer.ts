@@ -2,6 +2,18 @@ import { vi } from 'vitest';
 
 export const robin = { id: 'p1', name: 'Robin', nameChosen: true, createdAt: 1 };
 
+export const noStats = {
+  games: 0,
+  won: 0,
+  lost: 0,
+  drawn: 0,
+  winRate: null,
+  averageScore: null,
+  bestScore: null,
+  streak: null,
+  strikes: 0,
+};
+
 type Call = { method: string; path: string; search: string; body: unknown };
 type Answer = (call: Call) => Response | Promise<Response>;
 
