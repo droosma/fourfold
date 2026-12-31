@@ -16,6 +16,7 @@ const onHome = vi.fn();
 async function open() {
   render(<GameScreen gameId="abc" onHome={onHome} />);
   await vi.waitFor(() => expect(sockets).toHaveLength(1));
+  await act(() => new Promise((done) => setTimeout(done)));
   act(() => {
     last().open();
   });

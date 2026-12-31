@@ -81,6 +81,18 @@ describe('HomeScreen', () => {
     expect(onContinue).toHaveBeenCalledOnce();
   });
 
+  it('shows the level choice, then Play against the bot, then Continue', () => {
+    show(true);
+    const names = screen.getAllByRole('button').map((each) => each.textContent!.replace('✓ ', ''));
+    expect(names.slice(0, 5)).toEqual([
+      'Easy',
+      'Normal',
+      'Hard',
+      'Play against the bot',
+      'Continue',
+    ]);
+  });
+
   it('plays with someone', () => {
     const { onPlayWithSomeone } = show();
     press('Play with someone');

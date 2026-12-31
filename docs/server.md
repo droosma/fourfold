@@ -258,7 +258,7 @@ npx vitest run --project server
 ```
 
 `npm run build` bundles the server with `wrangler deploy --dry-run`, which deploys
-nothing. It also runs the [deploy check](#deploy-configuration).
+nothing. It also does a dry run with the [deploy configuration](#deploy-configuration).
 
 ## Deploy configuration
 
@@ -287,10 +287,11 @@ an update and a return to an older version.
 Only the owner starts the GitHub workflow `Deploy`, by hand and from `main`. It
 needs the secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the environment `production`. It
-runs the lint, type, test and build checks, makes or finds the D1 database
-`fourfold`, applies the migrations, deploys and checks the site. A migration stays
-when the deploy fails, so it must also work with the previous version of the
-server.
+stops unless the CI run of this commit on `main` succeeded, because the browser
+tests run only there. It runs the lint, type, test and build checks, makes or finds
+the D1 database `fourfold`, applies the migrations, deploys and checks the site. A
+migration stays when the deploy fails, so it must also work with the previous
+version of the server.
 
 To check a running site from outside:
 

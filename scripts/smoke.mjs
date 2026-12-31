@@ -107,7 +107,7 @@ export const line = ({ name, error }) =>
 
 async function main() {
   const [url, version] = process.argv.slice(2);
-  if (!url || !URL.canParse(url)) {
+  if (!url || !URL.canParse(url) || !['http:', 'https:'].includes(new URL(url).protocol)) {
     process.stderr.write('Usage: node scripts/smoke.mjs <url> [version]\n');
     process.exit(2);
   }

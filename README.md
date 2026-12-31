@@ -3,14 +3,14 @@
 A card game for phone and computer in which you build your own landscape: large
 cards in a row, with smaller cards tucked in on their four sides.
 
-**Status: first version.** You can play one game against the bot in the web app.
-You can also sign in to an account and play a live game with someone through a
-link. Nothing is deployed: the owner puts the site online with
+**Status: first version.** You can play one game against the bot in the web app. You
+can also sign in to an account and play a live game with someone through a link.
+Nothing is deployed: the owner puts the site online with
 [docs/deploy.md](docs/deploy.md). Read [DESIGN.md](DESIGN.md) for what is decided,
-[HANDOFF.md](HANDOFF.md) for where the work stands, [docs/rules.md](docs/rules.md) for the rules,
-[docs/engine.md](docs/engine.md) for how to use the engine,
-[docs/web.md](docs/web.md) for the web app and
-[docs/server.md](docs/server.md) for the server.
+[HANDOFF.md](HANDOFF.md) for where the work stands, [docs/rules.md](docs/rules.md)
+for the rules, [docs/engine.md](docs/engine.md) for how to use the engine,
+[docs/web.md](docs/web.md) for the web app and [docs/server.md](docs/server.md) for
+the server.
 
 ## Play
 

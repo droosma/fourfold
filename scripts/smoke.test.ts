@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { line, smoke } from './smoke.mjs';
 
@@ -185,6 +185,33 @@ describe('smoke', () => {
     expect(time).toBe(0);
   });
 
+  it('gives a request 10 seconds, and less at the end of the minute', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+    await run({ '/api/me': () => new Response(null) });
+
+    const limits = timeout.mock.calls.map(([ms]) => ms);
+    timeout.mockRestore();
+    expect(limits[0]).toBe(10_000);
+    expect(limits.at(-1)).toBeLessThan(10_000);
+    expect(Math.min(...limits)).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('ends a request that gets no answer', async () => {
+    let calls = 0;
+    const results = await smoke(SITE, {
+      now: () => (calls++ === 0 ? 0 : 60_000),
+      fetch: (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
+        }),
+    });
+
+    expect(results.map((result) => result.error)).toEqual(
+      Array(8).fill(expect.stringContaining('timeout')),
+    );
+  });
+
   it('reports why a request did not get through', async () => {
     const { failed } = await run({
       '/api/me': () => {
@@ -273,8 +300,13 @@ describe('smoke against a local server', () => {
     });
   });
 
-  it('exits with 2 without an address', async () => {
-    await expect(cli([])).rejects.toMatchObject({
+  it.each([
+    ['without an address', []],
+    ['for a text that is no address', ['fourfold']],
+    ['for an address without http', ['localhost:8787']],
+    ['for an address of another kind', ['ftp://fourfold.example']],
+  ])('exits with 2 %s', async (_case, args) => {
+    await expect(cli(args)).rejects.toMatchObject({
       code: 2,
       stderr: 'Usage: node scripts/smoke.mjs <url> [version]\n',
     });

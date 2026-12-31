@@ -1,11 +1,12 @@
 # The web app
 
 `apps/web` (`@fourfold/web`) is the game in the browser: one player against the bot,
-made for a phone, and the table for a game between two people. It uses React and Vite, and gets all rules and the bot from
-[the engine](engine.md). The home screen and the game against the bot need no server
-and no account. Only [sign-in](web/sign-in.md), the
-profile and [a game with someone](#an-online-game) call the server. Home asks for the
-open games only on a device where a player signed in.
+made for a phone, and the table for a game between two people. It uses React and
+Vite, and gets all rules and the bot from [the engine](engine.md). The home screen
+and the game against the bot need no server and no account. Only
+[sign-in](web/sign-in.md), the profile and [a game with someone](#an-online-game)
+call the server. Home asks for the open games only on a device where a player signed
+in.
 
 ## Run it
 
@@ -123,9 +124,10 @@ The table of an online game also shows:
 The game against the bot shows none of these.
 
 Before the table, the screen says that it opens the game or waits for the other
-player. The maker of the game sees [the link](#start-a-game) instead. When you cannot join, it says why, and **Home** leads back: the game has two
-players, you have too many open games, the game is no longer there, or the game is
-open in another page.
+player. The maker of the game sees [the link](#start-a-game) instead. When you
+cannot join, it says why, and **Home** leads back: the game has two players, you
+have too many open games, the game is no longer there, or the game is open in
+another page.
 
 ### Start a game
 
@@ -137,8 +139,9 @@ the game is made. The app then shows the link of the game,
   does not open, the button copies the link and the screen says so.
 - **Cancel game** asks once, then ends the game. The link stops working.
 
-The link works for 10 minutes, and the screen shows the time that is left. When the server gives no answer to the request for a
-game, the app does not ask again: Home lists the game if it was made.
+The link works for 10 minutes, and the screen shows the time that is left. When the
+server gives no answer to the request for a game, the app does not ask again: Home
+lists the game if it was made.
 
 Home lists the open games, with **Your turn** or **Their turn**. A game before the
 deal shows **Share the link** while nobody else has a seat, and else
@@ -189,9 +192,9 @@ can die without a `close`, so the page asks the server with the text `ping`.
 
 After a loss it connects again after 0.5, 1, 2 and 4 seconds, then every 5 seconds
 in the first minute and every 15 seconds after that. A hidden page sends no `ping`
-and tries at most once a minute. The page stops only when another page took over
-the seat (close code 4000), or after `room-full`, `too-many-games` or `expired`. A finished
-game stays `over` after such an error, so the result stays on the screen.
+and tries at most once a minute. The page stops only when another page took over the
+seat (close code 4000), or after `room-full`, `too-many-games` or `expired`. A
+finished game stays `over` after such an error, so the result stays on the screen.
 
 The page never sends a move again by itself. `send` gives false while there is no
 connection, and for a move while the server has not answered the last one.
