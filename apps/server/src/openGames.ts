@@ -18,6 +18,7 @@ export async function claimOpenGame(
   playerId: string,
   now: number,
   pace: Pace,
+  replaces: string | null = null,
 ): Promise<boolean> {
   const { meta } = await db
     .prepare(
@@ -25,9 +26,10 @@ export async function claimOpenGame(
        SELECT ?1, ?2, ?3, ?4
        WHERE (SELECT COUNT(*) FROM open_games
               WHERE player_id = ?2
+                AND game_id IS NOT ?8
                 AND COALESCE(moved_at, opened_at) >= IIF(pace = 'relaxed', ?6, ?5)) < ?7`,
     )
-    .bind(gameId, playerId, now, pace, ...openGameCutoffs(now), MAX_OPEN_GAMES)
+    .bind(gameId, playerId, now, pace, ...openGameCutoffs(now), MAX_OPEN_GAMES, replaces)
     .run();
   if (meta.changes > 0) {
     return true;

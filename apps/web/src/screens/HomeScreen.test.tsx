@@ -106,6 +106,7 @@ describe('HomeScreen', () => {
       'GET /api/me/games': () =>
         Response.json({
           finished: [],
+          rematches: [],
           open: [
             { ...item, gameId: 'a', waits: 'link' },
             { ...item, gameId: 'b', opponent: 'Ben', yourTurn: true, endsAt: 2 },

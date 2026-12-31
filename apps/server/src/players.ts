@@ -104,6 +104,7 @@ export async function deletePlayer(db: D1Database, id: string, now: number): Pro
       'DELETE FROM open_games WHERE player_id = ?1',
       'UPDATE game_players SET player_id = NULL WHERE player_id = ?1',
       'DELETE FROM sessions WHERE player_id = ?1',
+      'DELETE FROM rematch_invites WHERE (asker_id = ?1 OR asked_id = ?1)',
       'DELETE FROM identities WHERE player_id = ?1',
       'DELETE FROM players WHERE id = ?1',
     ].map((statement) =>

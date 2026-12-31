@@ -4,6 +4,7 @@ import type { Env } from './env.js';
 import { listFinishedGames, readStatsCounts } from './games.js';
 import { listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
+import { listRematchItems } from './rematchInvites.js';
 import { clearedSessionCookie, endSession } from './sessions.js';
 import { statsOf } from './stats.js';
 
@@ -16,11 +17,12 @@ const uncached = (body: unknown) =>
   Response.json(body, { headers: { 'Cache-Control': 'no-store' } });
 
 export async function getMyGames(env: Env, player: Player): Promise<Response> {
-  const [open, finished] = await Promise.all([
+  const [open, finished, rematches] = await Promise.all([
     listOpenGames(env.DB, player.id, Date.now()),
     listFinishedGames(env.DB, player.id),
+    listRematchItems(env.DB, player.id, Date.now()),
   ]);
-  return uncached({ open, finished } satisfies MyGames);
+  return uncached({ open, finished, rematches } satisfies MyGames);
 }
 
 export async function getMyStats(env: Env, player: Player): Promise<Response> {

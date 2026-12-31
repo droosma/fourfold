@@ -7,7 +7,7 @@ import { getHealth } from './health.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
-import type { EndInviteBody, InitBody } from './room.js';
+import type { AnswerRematchBody, EndInviteBody, InitBody } from './room.js';
 
 export { GameRoom } from './room.js';
 
@@ -90,6 +90,26 @@ async function endInvite(env: Env, player: Player, gameId: string): Promise<Resp
   });
 }
 
+async function answerRematch(
+  env: Env,
+  player: Player,
+  gameId: string,
+  accept: boolean,
+): Promise<Response> {
+  let id: DurableObjectId;
+  try {
+    id = env.GAME_ROOM.idFromString(gameId);
+  } catch {
+    return new Response('Not found', { status: 404 });
+  }
+  const body: AnswerRematchBody = { playerId: player.id, accept };
+  const response = await env.GAME_ROOM.get(id).fetch('https://room/rematch', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  return new Response(response.body, response);
+}
+
 async function openSocket(
   request: Request,
   env: Env,
@@ -152,6 +172,11 @@ export default {
     const inviteOf = /^\/api\/games\/([^/]+)\/invite$/.exec(pathname)?.[1];
     if (request.method === 'DELETE' && inviteOf !== undefined) {
       return forPlayer(request, env, (player) => endInvite(env, player, inviteOf));
+    }
+    const rematchOf = /^\/api\/games\/([^/]+)\/rematch$/.exec(pathname)?.[1];
+    if ((request.method === 'POST' || request.method === 'DELETE') && rematchOf !== undefined) {
+      const accept = request.method === 'POST';
+      return forPlayer(request, env, (player) => answerRematch(env, player, rematchOf, accept));
     }
     const gameId = /^\/api\/games\/([^/]+)$/.exec(pathname)?.[1];
     if (

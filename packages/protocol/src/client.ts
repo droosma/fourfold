@@ -40,6 +40,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('act'), action: Action }),
   z.strictObject({ type: z.literal('resign') }),
   z.strictObject({ type: z.literal('claimTimeout') }),
+  z.strictObject({ type: z.literal('rematch') }),
   /** A hidden page does not count as having the game open. */
   z.strictObject({ type: z.literal('visibility'), hidden: z.boolean() }),
 ]);

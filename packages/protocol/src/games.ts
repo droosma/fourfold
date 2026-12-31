@@ -34,8 +34,18 @@ export const FinishedGameItem = z.object({
 });
 export type FinishedGameItem = z.infer<typeof FinishedGameItem>;
 
+export const RematchItem = z.object({
+  gameId: z.string(),
+  pace: Pace,
+  opponent: z.string(),
+  endsAt: z.number().int(),
+});
+export type RematchItem = z.infer<typeof RematchItem>;
+
 export const MyGames = z.object({
   open: z.array(OpenGameItem),
   finished: z.array(FinishedGameItem),
+  /** The rematch requests that wait for your answer. */
+  rematches: z.array(RematchItem),
 });
 export type MyGames = z.infer<typeof MyGames>;

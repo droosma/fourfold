@@ -10,12 +10,21 @@ export type Seat = {
   version?: string;
 };
 
+export type Rematch = {
+  votes: [boolean, boolean];
+  askedAt: number;
+  gameId?: string;
+  retryAt?: number;
+};
+
 export type Room = {
   gameId: string;
   pace: Pace;
   createdAt: number;
   waitingSince?: number;
   removalFailures?: number;
+  starter?: PlayerIndex;
+  rematch?: Rematch;
   seats: [Seat, Seat];
 };
 

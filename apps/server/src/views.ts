@@ -24,6 +24,24 @@ export function stateFor(
   };
 }
 
+export type RematchRefusal = Extract<ServerMessage, { type: 'gameOver' }>['rematchRefused'];
+
+export function gameOverFor(
+  { rematch }: Room,
+  { state, startedAt, movedAt }: StoredGame,
+  rematchRefused?: RematchRefusal,
+): ServerMessage {
+  return {
+    type: 'gameOver',
+    result: state.result!,
+    startedAt,
+    endedAt: movedAt,
+    rematchVotes: rematch?.votes ?? [false, false],
+    rematchGameId: rematch?.gameId ?? null,
+    ...(rematchRefused && { rematchRefused }),
+  };
+}
+
 export function messagesFor(
   room: Room,
   game: StoredGame,
@@ -36,14 +54,8 @@ export function messagesFor(
     messages.push({ type: 'events', events: eventsFor(events, seat) });
   }
   messages.push(stateFor(room, game, seat, lastMoves));
-  const { result } = game.state;
-  if (result) {
-    messages.push({
-      type: 'gameOver',
-      result,
-      startedAt: game.startedAt,
-      endedAt: game.movedAt,
-    });
+  if (game.state.result) {
+    messages.push(gameOverFor(room, game));
   }
   return messages;
 }

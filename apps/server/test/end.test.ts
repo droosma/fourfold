@@ -70,6 +70,8 @@ describe('a game over two sockets', () => {
       result: game!.state.result,
       startedAt: START,
       endedAt: START,
+      rematchVotes: [false, false],
+      rematchGameId: null,
     });
     expect(results[1]).toEqual(results[0]);
     expect(results[0]!.result.reason).toBe('completed');

@@ -59,6 +59,7 @@ describe('DELETE /api/me', () => {
       'identities',
       'open_games',
       'players',
+      'rematch_invites',
       'sessions',
     ]);
     for (const [table, rows] of Object.entries(after)) {
