@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
+import { InstallOffer } from '../pwa/InstallOffer';
 import buttons from '../ui/Button.module.css';
 import { PrivacyLink } from '../ui/PrivacyLink';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
@@ -102,6 +103,7 @@ export function ProfileScreen({ onHome }: Props) {
           )}
         </>
       )}
+      <InstallOffer />
       <PrivacyLink />
       {deleting && (
         <DeleteAccountSheet

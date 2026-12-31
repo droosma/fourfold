@@ -60,7 +60,7 @@ The part of the address after `#` selects the screen.
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
 | Online game | `#/game/<id>` | the table of a game against a person. See [an online game](#an-online-game) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
-| Profile | `#/profile` | the name of the player, **Change name**, **Sign out** and **Delete account**. See [sign-in](web/sign-in.md#the-profile) |
+| Profile | `#/profile` | the name of the player, **Change name**, **Sign out**, **Delete account** and the offer to [install the app](#install-on-the-home-screen). See [sign-in](web/sign-in.md#the-profile) |
 | Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
 
 **Play against the bot** replaces the saved game. When you open `#/bot` without a saved
@@ -189,7 +189,25 @@ All folders are in `apps/web/src`.
 | `data/` | the calls to the server, the signed-in player, the games of the player, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
-| `pwa/` | the test of `public/recover.js` |
+| `pwa/` | the offer to install (`install.ts`, `InstallOffer.tsx`) and the tests of the manifest, `public/sw.js` and `public/recover.js` |
+
+## Install on the home screen
+
+`public/manifest.webmanifest` lets a browser open the site as an app, without the
+bars of the browser. The icons in `public/icons` show the tree of `public/icon.svg`.
+The maskable icon and the icon for an iPhone fill the whole square.
+
+Profile shows the offer that fits the browser:
+
+| Browser | Profile shows |
+| --- | --- |
+| Gives an install offer, for example Chrome or Edge | **Install the app**, which opens the dialog of the browser |
+| A browser on an iPhone | the steps through **Share** and **Add to Home Screen** |
+| The installed app, or any other browser | nothing |
+
+A production build registers `public/sw.js`. It has no `fetch` handler and no
+cache, so each page and each call goes to the network and a new version shows at
+once. It does not show notifications yet.
 
 ## Lost connections
 
