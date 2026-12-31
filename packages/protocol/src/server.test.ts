@@ -48,6 +48,8 @@ function expectChangeToPass(state: GameState, events: GameEvent[]) {
     result: state.result,
     startedAt: 1_800_000_000_000,
     endedAt: 1_800_000_120_000,
+    rematchVotes: [false, false],
+    rematchGameId: null,
   });
 }
 
@@ -74,7 +76,14 @@ const view = viewFor(newGame('seed', 0), 0);
 const state = { type: 'state', view, seats, deadline: 1_800_000_000_000, msLeft: 60_000 };
 const joined = { type: 'joined', seat: 1, gameId: 'game-1', pace: 'live', opponentName: 'Ada' };
 const result = { scores: [3, 4], winners: [1], reason: 'completed' };
-const gameOver = { type: 'gameOver', result, startedAt: 1, endedAt: 2 };
+const gameOver = {
+  type: 'gameOver',
+  result,
+  startedAt: 1,
+  endedAt: 2,
+  rematchVotes: [false, false],
+  rematchGameId: null,
+};
 
 describe('parseServerMessage', () => {
   it(

@@ -41,9 +41,11 @@ curl http://localhost:5173/api/health
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt }` |
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
 | `DELETE /api/me` | 204: removes the player, the identities and the sessions, takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
-| `GET /api/me/games` | 200 `{ open, finished }`: the [open games](#open-games) and the last [finished games](#finished-games), with `Cache-Control: no-store` |
+| `GET /api/me/games` | 200 `{ open, finished, rematches }`: the [open games](#open-games), the last [finished games](#finished-games) and the [rematch](#rematches) requests, with `Cache-Control: no-store` |
 | `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
 | `POST /api/games` with `{ pace? }` | 201 `{ gameId }`, 400 for a bad body, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
+| `POST /api/games/:id/rematch` | 200 `{ gameId }` of the [rematch](#rematches), 404 without a request to accept, 409 `{ error, player }` when a player cannot start, 503 `{ error: 'unavailable' }` when the database or the new room fails |
+| `DELETE /api/games/:id/rematch` | 204: declines a [rematch](#rematches) request, or 404 without one |
 | `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, 404 when the player has no seat in such a game, 409 when the second seat is taken |
 | `GET /api/games/:id` as a WebSocket | 101: the connection to an [online game](#online-games), or 404 for a text that is not a game id |
 
@@ -85,6 +87,7 @@ The player sends:
 | `{ type: 'act', action }` | a move: an [action of the engine](engine.md#actions) |
 | `{ type: 'resign' }` | gives up. The other player wins |
 | `{ type: 'claimTimeout' }` | ends the game when the [time](#the-clock) of the other player is over |
+| `{ type: 'rematch' }` | asks for or agrees to a [rematch](#rematches) after the end |
 | `{ type: 'visibility', hidden }` | says that the page is hidden or visible. The room keeps it with the socket and does not use it yet |
 
 The server sends:
@@ -94,7 +97,7 @@ The server sends:
 | `joined` | `seat` (0 or 1), `gameId`, `pace` and `opponentName`, or `null` while the second seat is free. Then also `linkMsLeft`, the time left of the invite link |
 | `events` | `events`: what the last move did, as [`eventsFor`](engine.md#events) gives it to this seat |
 | `state` | `view` of this seat, `seats` (`name` and `connected` of each), `deadline` and `msLeft`. After a `join`, also [`lastMoves`](#reconnects) |
-| `gameOver` | `result`, `startedAt` and `endedAt` |
+| `gameOver` | `result`, `startedAt`, `endedAt`, [`rematchVotes`, `rematchGameId` and `rematchRefused`](#rematches) |
 | `error` | `code` and `message` |
 
 After a move, each player gets `events` and then `state`, and at the end also
@@ -161,6 +164,9 @@ turn gets 60 new seconds.
 | running, `relaxed` | 14 days after the last move, without a result |
 | finished | 24 hours after the end, and never before the game is [saved](#finished-games) |
 
+A finished room stays longer than 24 hours while a [rematch](#rematches) request
+waits.
+
 `DELETE /api/games/:id/invite` ends a room that waits for its second player.
 
 ## Open games
@@ -219,6 +225,31 @@ newest first:
 | `outcome` | `won`, `lost` or `draw` |
 | `reason` | `completed`, `resign` or `timeout` |
 | `scores` | two scores, the score of the player first |
+
+## Rematches
+
+After a game with a result, a player sends `rematch`. The other player agrees with
+`rematch` or `POST /api/games/:id/rematch`, or declines with
+`DELETE /api/games/:id/rematch`. Two votes make exactly one new game with the same
+pace and the same players. The player who did not start the last game starts. A
+`relaxed` rematch is dealt at once.
+
+A request waits 10 minutes in a `live` game and 7 days in a `relaxed` game.
+`rematches` in `GET /api/me/games` shows it to the player who is asked:
+`gameId` of the finished game, `pace`, `opponent` and `endsAt`.
+
+`gameOver` has `rematchVotes` by seat and `rematchGameId`, which is `null` until
+the new game exists. A player gets `gameOver` again when these change. After a
+refusal it also has `rematchRefused` with a `seat` and a `reason`:
+
+| Reason | `seat` |
+| --- | --- |
+| `declined` | declined the request |
+| `too-many-games` | is at the [limit of open games](#open-games) |
+| `player-gone` | has deleted the account |
+
+When the database or the new room fails after two votes, the votes stay and the
+room tries again after 5 seconds while a player is connected.
 
 ## Statistics
 
@@ -280,6 +311,7 @@ are in `apps/server/migrations`.
 | `players` | the id, the name, whether the player confirmed the name, and the time of creation |
 | `identities` | the Google or dev sign-in that belongs to a player |
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
+| `rematch_invites` | one row for each rematch request that waits: the finished game, who asks, who is asked, the pace and the times |
 | `open_games` | one row for each player of an open game: the pace, the turn and the end of the turn |
 | `games` | one row for each [finished game](#finished-games): the pace, the times of the deal and of the end, who started and how it ended |
 | `game_players` | one row for each seat of a finished game: the player or nothing, `won`, `lost` or `draw`, and the summary as JSON |

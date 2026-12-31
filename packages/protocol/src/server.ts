@@ -158,6 +158,13 @@ export const ServerMessage = z.discriminatedUnion('type', [
     result: GameResult,
     startedAt: Time,
     endedAt: Time,
+    /** Who asked for a rematch, by seat. */
+    rematchVotes: z.tuple([z.boolean(), z.boolean()]),
+    rematchGameId: z.string().nullable(),
+    /** Only when a rematch was just refused: the seat that cannot start it or declined it. */
+    rematchRefused: z
+      .object({ reason: z.enum(['too-many-games', 'player-gone', 'declined']), seat: Seat })
+      .optional(),
   }),
   z.object({ type: z.literal('error'), code: ErrorCode, message: z.string() }),
 ]);

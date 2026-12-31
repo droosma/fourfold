@@ -58,6 +58,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const noRematch = { rematchVotes: [false, false] as [boolean, boolean], rematchGameId: null };
+
 describe('a connection to a game', () => {
   it('joins the game and follows it from connecting to over', () => {
     const connection = connect();
@@ -81,7 +83,7 @@ describe('a connection to a game', () => {
     });
 
     const result = { scores: [3, 1], winners: [0 as const], reason: 'resign' as const };
-    last().receive({ type: 'gameOver', result, startedAt: 1, endedAt: 2 });
+    last().receive({ type: 'gameOver', result, startedAt: 1, endedAt: 2, ...noRematch });
     expect(connection.get()).toMatchObject({ phase: 'over', deadline: null, result });
     expect(listener).toHaveBeenCalledTimes(3);
   });
@@ -301,7 +303,7 @@ describe('a connection to a game', () => {
     join();
     deal();
     const result = { scores: [3, 1], winners: [0 as const], reason: 'resign' as const };
-    last().receive({ type: 'gameOver', result, startedAt: 1, endedAt: 2 });
+    last().receive({ type: 'gameOver', result, startedAt: 1, endedAt: 2, ...noRematch });
     last().drop(4000);
     expect(connection.get()).toMatchObject({ phase: 'over', online: false, result });
   });
@@ -352,7 +354,7 @@ describe('a connection to a game', () => {
     join();
     deal();
     const result = { scores: [3, 1], winners: [0 as const], reason: 'resign' as const };
-    last().receive({ type: 'gameOver', result, startedAt: 1, endedAt: 2 });
+    last().receive({ type: 'gameOver', result, startedAt: 1, endedAt: 2, ...noRematch });
     last().drop();
     vi.advanceTimersByTime(500);
     last().open();

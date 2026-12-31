@@ -12,6 +12,9 @@ export const MAX_REMOVALS = 35;
 export const RELAXED_TURN_MS = 3 * 24 * 60 * 60 * 1000;
 export const RELAXED_IDLE_GAME_MS = 14 * 24 * 60 * 60 * 1000;
 export const RELAXED_LINK_MS = 7 * 24 * 60 * 60 * 1000;
+export const REMATCH_TTL_MS = 10 * 60 * 1000;
+export const RELAXED_REMATCH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const REMATCH_RETRY_MS = 5000;
 
 export const turnMs = (pace: Pace) => (pace === 'relaxed' ? RELAXED_TURN_MS : LIVE_TURN_MS);
 
@@ -40,6 +43,11 @@ export function deadlineAfter(
 export const rowRetryDelay = (attempts: number) =>
   Math.min(5_000 * 2 ** (attempts - 1), 60 * 60 * 1000);
 
+export const voteEndsAt = ({ pace, rematch }: Room): number | null =>
+  rematch && rematch.gameId === undefined
+    ? rematch.askedAt + (pace === 'relaxed' ? RELAXED_REMATCH_TTL_MS : REMATCH_TTL_MS)
+    : null;
+
 export function roomEndsAt(room: Room, game: StoredGame | null): number {
   if (!game) {
     if (relaxedLinkWaits(room)) {
@@ -50,10 +58,14 @@ export function roomEndsAt(room: Room, game: StoredGame | null): number {
   if (game.unsaved) {
     return Infinity;
   }
-  return game.movedAt + (game.state.result ? KEEP_FINISHED_MS : idleGameMs(room.pace));
+  if (game.state.result) {
+    return Math.max(game.movedAt + KEEP_FINISHED_MS, voteEndsAt(room) ?? 0);
+  }
+  return game.movedAt + idleGameMs(room.pace);
 }
 
 export function nextAlarm(room: Room, game: StoredGame | null, now: number): number {
   const end = roomEndsAt(room, game);
-  return Math.max(now, Math.min(end, game?.rowDue?.at ?? end));
+  const due = [game?.rowDue?.at, voteEndsAt(room), room.rematch?.retryAt];
+  return Math.max(now, Math.min(end, ...due.map((at) => at ?? end)));
 }
