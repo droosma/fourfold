@@ -1,3 +1,4 @@
+import { waitUntil } from 'cloudflare:workers';
 import {
   FriendLinkCode,
   type FriendLinkId,
@@ -20,6 +21,7 @@ import {
 } from './friendLinks.js';
 import { areFriends, befriendByLink, friendLimit } from './friends.js';
 import type { Player } from './players.js';
+import { notify } from './push.js';
 
 const uncached = (body: unknown) =>
   Response.json(body, { headers: { 'Cache-Control': 'no-store' } });
@@ -120,5 +122,6 @@ export async function acceptFriendLink(
   if (result === 'gone') return new Response('Not found', { status: 404 });
   if (result === 'already-friends') return refused(409, { error: result });
   if (result !== null) return refused(409, result);
+  waitUntil(notify(env, ownerId, { kind: 'friend', from: player.name }));
   return new Response(null, { status: 204 });
 }

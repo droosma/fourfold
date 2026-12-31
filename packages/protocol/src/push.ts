@@ -20,3 +20,7 @@ export type PushSubscriptionBody = z.infer<typeof PushSubscriptionBody>;
 
 /** The body of `DELETE /api/me/push`. */
 export const PushUnsubscribeBody = PushSubscriptionBody.pick({ endpoint: true });
+
+/** What the server sends to a device. A newer message with the same `tag` replaces the older one. */
+export const PushMessage = z.object({ body: z.string(), tag: z.string() });
+export type PushMessage = z.infer<typeof PushMessage>;
