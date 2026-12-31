@@ -61,6 +61,7 @@ The part of the address after `#` selects the screen.
 | Online game | `#/game/<id>` | the table of a game against a person. See [an online game](#an-online-game) |
 | My games | `#/games` | the open and the finished games. See [my games](#my-games) |
 | Friends | `#/friends` | the friend requests and the friends. See [friends](#friends) |
+| Friend link | `#/friend/<code>` | what a friend link opens. See [friend links](#friend-links) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
 | Profile | `#/profile` | the name of the player, [the numbers of the player](web/sign-in.md#the-profile), **Change name**, **Sign out**, **Delete account** and the offer to [install the app](#install-on-the-home-screen). See [sign-in](web/sign-in.md#the-profile) |
 | Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
@@ -214,12 +215,32 @@ has **Try again**.
 `#/friends` shows the [friends](server.md#friends) of the signed-in player. A
 signed-out player signs in first and comes back.
 
+- **Invite a friend** makes a [friend link](#friend-links) and shares it. **Your
+  links** lists the links that work.
 - **Requests** shows when a request waits, each with **Accept** and **No thanks**.
 - **Your friends** has each friend with **End friendship**, which asks once.
 
 When an answer does not work, a line says why. The list loads again when the page
 comes back. When a load fails, the screen says so and has **Try again**. On a device
 where a player signed in, Home has **Friends**, with how many requests wait.
+
+### Friend links
+
+**Invite a friend** makes a new [friend link](server.md#friend-links),
+`/#/friend/<code>`, and opens the share sheet of the phone, or copies the link. The
+server keeps only a hash of the code, so the device that made the link keeps the code.
+
+Each row of **Your links** has the name of the link (or its date), the time left and
+how many friends joined. **⋯** gives **Share** (or **Copy**), **Rename**, **7 more
+days** and **Stop**, which asks once. With two or more links there is **Stop all
+links**. A link that this device did not make has no **Share**, and the row says so.
+
+The app takes the code out of the address at once, goes to `#/friend` and keeps the
+code in the tab, also through the sign-in. So no address of the server has the code. A
+signed-out player signs in first and comes back. The screen asks **Accept** or **No
+thanks**. **Accept** leads to Friends. When there is nothing to accept, a line says why:
+the link is over, it is your own, you are friends already, a player has 100 friends, or
+you tried too many links that did not work.
 
 ### The invite link
 
@@ -236,14 +257,14 @@ All folders are in `apps/web/src`.
 | Path | Content |
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
-| `screens/` | the home, my games, friends, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
+| `screens/` | the home, my games, friends, friend link, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
 | `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
 | `noEval.ts` | turns `eval` off in `zod` |
-| `data/` | the calls to the server, the signed-in player, the games, friends, statistics and rematches of the player, the choice between Live and Anytime, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
+| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, statistics and rematches of the player, the choice between Live and Anytime, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 | `pwa/` | the offer to install (`install.ts`, `InstallOffer.tsx`) and the tests of the manifest, `public/sw.js` and `public/recover.js` |
@@ -303,6 +324,10 @@ The game is in the local storage of the browser:
 | `fourfold.pace` | the kind of game that you chose last, `live` or `relaxed` |
 | `fourfold.signedIn` | present while a player is signed in here |
 | `fourfold.made` | the ids of the last 20 games that this device made, until sign-out or account deletion |
+| `fourfold.friendLinks.<player id>` | the codes of the friend links that this device made, until account deletion |
+
+The code of an opened friend link is in `sessionStorage` under `fourfold.friendLink`,
+until you answer it or close the tab.
 
 The app saves after each action, so you can close the page and continue later. A
 finished game stays saved until you start a new one.

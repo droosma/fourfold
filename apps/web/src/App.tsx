@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { isSignInHash, readSignInHash } from './data/signInRoute';
+import { FRIEND_LINK_ROUTE, friendCodeOf, keepOpenedCode } from './data/friendLink';
 import { loadGame } from './game/savedGame';
 import { newSeed } from './game/newSeed';
 import { useBotGame } from './game/useBotGame';
@@ -15,6 +16,7 @@ import { InvitedScreen } from './screens/InvitedScreen';
 import { NewGameScreen } from './screens/NewGameScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { FriendsScreen } from './screens/FriendsScreen';
+import { FriendLinkScreen } from './screens/FriendLinkScreen';
 
 export type Route =
   | 'home'
@@ -22,13 +24,14 @@ export type Route =
   | 'new'
   | 'games'
   | 'friends'
+  | 'friend'
   | 'online'
   | 'invited'
   | 'rules'
   | 'profile'
   | 'signin';
 
-const HASHES: Record<Exclude<Route, 'online' | 'invited' | 'signin'>, string> = {
+const HASHES: Record<Exclude<Route, 'friend' | 'online' | 'invited' | 'signin'>, string> = {
   home: '#/',
   bot: '#/bot',
   new: '#/new',
@@ -50,6 +53,7 @@ function routeOf(hash: string): Route {
   if (hash === HASHES.new) return 'new';
   if (hash === HASHES.games) return 'games';
   if (hash === HASHES.friends) return 'friends';
+  if (hash === FRIEND_LINK_ROUTE || friendCodeOf(hash)) return 'friend';
   if (hash === HASHES.rules) return 'rules';
   if (hash === HASHES.profile) return 'profile';
   if (isSignInHash(hash)) return 'signin';
@@ -84,6 +88,7 @@ export function App() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   const route = routeOf(hash);
   const gameId = gameIdOf(hash);
+  const friendCode = friendCodeOf(hash);
   const [start, setStart] = useState<GameProps['start']>('saved');
   const [round, setRound] = useState(0);
   const resume = useCallback(() => setStart('saved'), []);
@@ -93,6 +98,11 @@ export function App() {
   useEffect(() => {
     if (lacksGameId(hash)) window.location.replace(HASHES.bot);
   }, [hash]);
+  useEffect(() => {
+    if (!friendCode) return;
+    keepOpenedCode(friendCode);
+    window.location.replace(FRIEND_LINK_ROUTE);
+  }, [friendCode]);
   return (
     <AppFrame>
       {route === 'home' && (
@@ -135,6 +145,7 @@ export function App() {
       {route === 'new' && <NewGameScreen onHome={() => go('home')} />}
       {route === 'games' && <GamesScreen onHome={() => go('home')} onOpenGame={openGame} />}
       {route === 'friends' && <FriendsScreen onHome={() => go('home')} />}
+      {route === 'friend' && !friendCode && <FriendLinkScreen onHome={() => go('home')} />}
       {route === 'rules' && <RulesScreen onBack={() => go('home')} />}
       {route === 'profile' && <ProfileScreen onHome={() => go('home')} />}
       {route === 'signin' && <SignInScreen {...readSignInHash(hash)} onHome={() => go('home')} />}
