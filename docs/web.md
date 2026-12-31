@@ -324,8 +324,10 @@ the loads of the games are that sign. A hidden page sends none. See
 ## Install on the home screen
 
 `public/manifest.webmanifest` lets a browser open the site as an app, without the
-bars of the browser. The icons in `public/icons` show the tree of `public/icon.svg`.
-The maskable icon and the icon for an iPhone fill the whole square.
+bars of the browser. `public/icon.png` (for the tab) and the icons in `public/icons`
+show the hornbeam of `src/art/t-hornbeam.webp` on a dark green ground. The maskable
+icon and the icon for an iPhone fill the whole square. To make them again:
+`uv run --with pillow==13.0.0 python docs/design/art/icons.py`.
 
 Profile shows the offer that fits the browser:
 
