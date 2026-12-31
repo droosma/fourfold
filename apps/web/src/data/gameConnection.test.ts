@@ -216,6 +216,40 @@ describe('a connection to a game', () => {
     expect(sockets).toHaveLength(2);
   });
 
+  it('sends no ping while the page is hidden and asks at once on return', () => {
+    const connection = connect();
+    join();
+    setVisibility('hidden');
+    connection.send({ type: 'resign' });
+    deal();
+    vi.advanceTimersByTime(20_000);
+    expect(last().sent).not.toContain('ping');
+    expect(sockets).toHaveLength(1);
+
+    setVisibility('visible');
+    expect(last().sent).toContain('ping');
+    vi.advanceTimersByTime(5000);
+    expect(sockets[0]!.closedWith).toBe(4001);
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it('does not wait for a PONG while the page is hidden', () => {
+    connect();
+    join();
+    vi.advanceTimersByTime(10_000);
+    setVisibility('hidden');
+    vi.advanceTimersByTime(20_000);
+    expect(sockets).toHaveLength(1);
+  });
+
+  it.each(['pageshow', 'online'])('asks a live socket at once on %s', (event) => {
+    connect();
+    join();
+    window.dispatchEvent(new Event(event));
+    expect(last().sent.at(-1)).toBe('ping');
+  });
+
   it('tells the server when the page is hidden', () => {
     connect();
     join();
@@ -245,6 +279,22 @@ describe('a connection to a game', () => {
     vi.advanceTimersByTime(120_000);
     expect(sockets).toHaveLength(1);
     expect(connection.get()).toMatchObject({ phase: 'refused', refusal: code });
+  });
+
+  it('keeps a finished game over when it has expired on return', () => {
+    const connection = connect();
+    join();
+    deal();
+    const result = { scores: [3, 1], winners: [0 as const], reason: 'resign' as const };
+    last().receive({ type: 'gameOver', result, startedAt: 1, endedAt: 2 });
+    last().drop();
+    vi.advanceTimersByTime(500);
+    last().open();
+    last().receive({ type: 'error', code: 'expired', message: 'No.' });
+    vi.advanceTimersByTime(120_000);
+    expect(sockets).toHaveLength(2);
+    expect(connection.get()).toMatchObject({ phase: 'over', online: false, view, result });
+    expect(connection.get().refusal).toBeUndefined();
   });
 
   it('keeps the connection after an error of a move', () => {
