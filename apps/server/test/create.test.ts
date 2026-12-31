@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
 import worker from '../src/index.js';
-import { JOIN_WAIT_MS } from '../src/room.js';
+import { JOIN_WAIT_MS } from '../src/clock.js';
 import { ORIGIN, createRoom, postGame, readStorage, signIn, upgrade } from './helpers.js';
 
 describe('POST /api/games', () => {

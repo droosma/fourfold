@@ -1,10 +1,10 @@
 import { runDurableObjectAlarm } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { viewFor } from '@fourfold/engine';
 
-import { JOIN_WAIT_MS } from '../src/room.js';
+import { JOIN_WAIT_MS } from '../src/clock.js';
 import {
   connect,
   createRoom,
@@ -12,18 +12,15 @@ import {
   nextOf,
   openSockets,
   readStorage,
+  setClock,
   signIn,
 } from './helpers.js';
 
 const START = 1_900_000_000_000;
 
-function setClock(now: number) {
-  const spy = vi.spyOn(Date, 'now').mockReturnValue(now);
-  onTestFinished(() => spy.mockRestore());
-}
-
 describe('join', () => {
   it('gives two connected players their own view after the deal', async () => {
+    setClock(START);
     const { gameId, host, stub } = await createRoom('Zoë 山');
     const creator = await connect(gameId, host);
     creator.join();
@@ -49,7 +46,7 @@ describe('join', () => {
           { name: 'Zoë 山', connected: true },
           { name: 'Bo', connected: true },
         ],
-        deadline: null,
+        deadline: START + 60_000,
       });
       expect(states[seat].view.hand).toEqual(game!.state.players[seat].hand);
     }

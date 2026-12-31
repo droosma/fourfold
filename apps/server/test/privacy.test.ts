@@ -88,7 +88,7 @@ describe('privacy of a whole game', () => {
       const seed = `privacy-${game}`;
       const faceDown: [string[], string[]] = [[], []];
       const dealt = stored(newGame(seed, 0));
-      const leaksOf = (before: StoredGame, after: StoredGame, events: GameEvent[]) =>
+      const leaksOf = (after: StoredGame, events: GameEvent[]) =>
         ([0, 1] as const).flatMap((seat) => {
           const other = seat === 0 ? 1 : 0;
           faceDown[other].push(...laidFaceDown(events, other));
@@ -98,13 +98,13 @@ describe('privacy of a whole game', () => {
             ...after.state.players[other].hand.map((card) => card.id),
             ...faceDown[other],
           ].filter((id) => !known.includes(id));
-          const frames = JSON.stringify(messagesFor(room, before, after, events, seat));
+          const frames = JSON.stringify(messagesFor(room, after, events, seat));
           return hidden.filter((id) => frames.includes(`"${id}"`));
         });
 
-      expect(leaksOf(dealt, dealt, [])).toEqual([]);
-      const { state } = playGame(seed, ['easy', 'easy'], ({ before, after, events }) => {
-        expect(leaksOf(stored(before), stored(after), events)).toEqual([]);
+      expect(leaksOf(dealt, [])).toEqual([]);
+      const { state } = playGame(seed, ['easy', 'easy'], ({ after, events }) => {
+        expect(leaksOf(stored(after), events)).toEqual([]);
       });
       expect(state.result).not.toBeNull();
     }

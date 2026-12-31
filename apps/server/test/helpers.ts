@@ -2,13 +2,18 @@ import { parseServerMessage } from '@fourfold/protocol';
 import type { ServerMessage } from '@fourfold/protocol';
 import { SELF, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { expect } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 
 import { findOrCreatePlayer } from '../src/players.js';
 import { createSession } from '../src/sessions.js';
 import { getGame, getRoom } from '../src/storage.js';
 
 export const ORIGIN = 'https://fourfold.test';
+
+export function setClock(now: number) {
+  const spy = vi.spyOn(Date, 'now').mockReturnValue(now);
+  onTestFinished(() => spy.mockRestore());
+}
 
 export async function signIn(seenAt = Date.now(), name = 'Mira') {
   const identity = { provider: 'dev', subject: crypto.randomUUID() } as const;
