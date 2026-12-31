@@ -21,7 +21,16 @@ import { RENEW_AFTER_MS, claimOpenGame, followOpenGame, removeOpenGame } from '.
 import { answerPings } from './pings.js';
 import { getPlayer } from './players.js';
 import { createSeed } from './shuffle.js';
-import { type Room, type StoredGame, getGame, getRoom, putGame, putRoom } from './storage.js';
+import {
+  type Room,
+  type StoredGame,
+  appendEvent,
+  getGame,
+  getRoom,
+  listEvents,
+  putGame,
+  putRoom,
+} from './storage.js';
 import { messagesFor, stateFor } from './views.js';
 
 export type InitBody = { playerId: string; name: string; pace: Pace };
@@ -98,6 +107,23 @@ function claimTimeout(
     return err('claim-too-early');
   }
   return concede(state, state.current, 'timeout');
+}
+
+export function movesSince(storage: DurableObjectStorage, seat: PlayerIndex): GameEvent[] {
+  const since: GameEvent[] = [];
+  for (const move of listEvents(storage).reverse()) {
+    if (move.seat !== seat) {
+      since.unshift(...move.events);
+    } else if (
+      move.events.some(
+        (event) =>
+          event.type === 'gameEnded' || (event.type === 'turnEnded' && event.player === seat),
+      )
+    ) {
+      break;
+    }
+  }
+  return since;
 }
 
 export class GameRoom extends DurableObject<Env> {
@@ -306,7 +332,8 @@ export class GameRoom extends DurableObject<Env> {
     });
     const game = await getGame(this.ctx.storage);
     if (game) {
-      for (const message of messagesFor(room, game, [], seat)) {
+      const moves = room.pace === 'relaxed' ? movesSince(this.ctx.storage, seat) : [];
+      for (const message of messagesFor(room, game, [], seat, moves)) {
         send(ws, message);
       }
       if (returning) {
@@ -448,6 +475,9 @@ export class GameRoom extends DurableObject<Env> {
     const room = (await getRoom(this.ctx.storage))!;
     const moved: StoredGame = { ...before, state, movedAt: now };
     const after: StoredGame = { ...moved, deadline: deadlineAfter(events, moved, now, room.pace) };
+    if (room.pace === 'relaxed') {
+      appendEvent(this.ctx.storage, now, { seat, events });
+    }
     await Promise.all([
       putGame(this.ctx.storage, after),
       this.ctx.storage.setAlarm(nextAlarm(room, after, now)),

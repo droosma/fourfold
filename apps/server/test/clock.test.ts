@@ -7,6 +7,7 @@ import {
   JOIN_WAIT_MS,
   KEEP_FINISHED_MS,
   LIVE_TURN_MS,
+  RELAXED_TURN_MS,
   deadlineAfter,
   nextAlarm,
 } from '../src/clock.js';
@@ -31,6 +32,14 @@ describe('deadlineAfter', () => {
     { type: 'anotherTurn', player: 0 },
   ])('gives a full turn after $type', (event) => {
     expect(deadlineAfter([drew, event], game(60_000), 5_000, 'live')).toBe(5_000 + LIVE_TURN_MS);
+  });
+
+  it('gives the next turn of a relaxed game 3 days', () => {
+    const turnEnded: GameEvent = { type: 'turnEnded', player: 0, next: 1 };
+
+    expect(deadlineAfter([turnEnded], game(60_000), 5_000, 'relaxed')).toBe(
+      5_000 + RELAXED_TURN_MS,
+    );
   });
 
   it('has no deadline after the end', () => {

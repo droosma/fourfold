@@ -1,4 +1,4 @@
-import type { GameState } from '@fourfold/engine';
+import type { GameEvent, GameState, PlayerIndex } from '@fourfold/engine';
 import type { Pace } from '@fourfold/protocol';
 
 export type Seat = {
@@ -37,3 +37,25 @@ export const getGame = (storage: DurableObjectStorage) => storage.get<StoredGame
 
 export const putGame = (storage: DurableObjectStorage, game: StoredGame) =>
   storage.put('game', game);
+
+export type LoggedMove = { seat: PlayerIndex; events: GameEvent[] };
+
+// Not made when the room wakes: a join of a deleted room must leave its storage empty.
+function createEventsTable(storage: DurableObjectStorage): void {
+  storage.sql.exec(
+    'CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL)',
+  );
+}
+
+export function appendEvent(storage: DurableObjectStorage, at: number, move: LoggedMove): void {
+  createEventsTable(storage);
+  storage.sql.exec('INSERT INTO events (at, json) VALUES (?, ?)', at, JSON.stringify(move));
+}
+
+export function listEvents(storage: DurableObjectStorage): LoggedMove[] {
+  createEventsTable(storage);
+  return storage.sql
+    .exec<{ json: string }>('SELECT json FROM events ORDER BY seq')
+    .toArray()
+    .map(({ json }) => JSON.parse(json) as LoggedMove);
+}
