@@ -5,14 +5,17 @@ type Props = { on: boolean; onChange(on: boolean): Promise<boolean> };
 
 export function OnlineSwitch({ on, onChange }: Props) {
   const [failed, setFailed] = useState(false);
+  const [pending, setPending] = useState<boolean | null>(null);
   const busy = useRef(false);
 
   async function change(next: boolean) {
     if (busy.current) return;
     busy.current = true;
     setFailed(false);
+    setPending(next);
     const saved = await onChange(next);
     busy.current = false;
+    setPending(null);
     setFailed(!saved);
   }
 
@@ -23,7 +26,8 @@ export function OnlineSwitch({ on, onChange }: Props) {
         <input
           type="checkbox"
           role="switch"
-          checked={on}
+          checked={pending ?? on}
+          aria-busy={pending !== null}
           onChange={(event) => void change(event.target.checked)}
         />
       </label>

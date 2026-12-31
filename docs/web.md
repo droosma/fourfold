@@ -310,10 +310,10 @@ All folders are in `apps/web/src`.
 
 ## Sign of life
 
-While the page is visible and a player is signed in here, each screen asks for
-`/api/me/games` with the header `X-Fourfold-Visible`: when it opens, when the page
-comes back and once a minute. On Home and My games the loads of the games are that
-sign. A hidden page sends none. See
+While the page is visible and a player is signed in here, the app asks for
+`/api/me/games` with the header `X-Fourfold-Visible`: when the app opens, when the
+player signs in, when the page comes back and once a minute. On Home and My games
+the loads of the games are that sign. A hidden page sends none. See
 [who is online](server.md#who-is-online).
 
 ## Install on the home screen
