@@ -1,6 +1,6 @@
-import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import { NewGame } from '@fourfold/protocol';
 
+import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';

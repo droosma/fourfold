@@ -26,7 +26,10 @@ export type StoredGame = {
   rowDue?: { at: number; attempts: number };
 };
 
-export const getRoom = (storage: DurableObjectStorage) => storage.get<Room>('room');
+export const getRoom = async (storage: DurableObjectStorage): Promise<Room | undefined> => {
+  const room = await storage.get<Omit<Room, 'pace'> & { pace?: Pace }>('room');
+  return room && { ...room, pace: room.pace ?? 'live' };
+};
 
 export const putRoom = (storage: DurableObjectStorage, room: Room) => storage.put('room', room);
 
