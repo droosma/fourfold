@@ -57,11 +57,19 @@ afterEach(() => {
 });
 
 describe('GameScreen', () => {
+  it('tells the invited player to wait for the maker', async () => {
+    await open();
+    act(() => last().receive({ type: 'joined', seat: 1, gameId: 'abc', opponentName: 'Robin' }));
+    expect(screen.getByRole('status').textContent).toBe('Waiting for the other player…');
+    expect(screen.queryByRole('button', { name: 'Cancel game' })).toBeNull();
+  });
+
   it('waits for the other player and then shows the table with their name', async () => {
     await open();
     expect(screen.getByRole('status').textContent).toBe('Opening your game…');
     join();
-    expect(screen.getByRole('status').textContent).toBe('Waiting for the other player…');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Waiting for someone');
+    expect(screen.getByRole('button', { name: 'Cancel game' })).toBeDefined();
     show(newGame('seed', 0));
     expect(screen.getByRole('button', { name: /^Ben, / })).toBeDefined();
     expect(screen.getByText('Draw 2 cards or play 1')).toBeDefined();

@@ -4,7 +4,8 @@
 made for a phone, and the table for a game between two people. It uses React and Vite, and gets all rules and the bot from
 [the engine](engine.md). The home screen and the game against the bot need no server
 and no account. Only [sign-in](web/sign-in.md), the
-profile and an online game call the server.
+profile and [a game with someone](#an-online-game) call the server. Home asks for the
+open games only on a device where a player signed in.
 
 ## Run it
 
@@ -28,8 +29,10 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Start a game**, **Continue** when there is a saved game, **How to play** and **Profile** |
+| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Start a game**, **Play with someone**, **Continue** when there is a saved game, **How to play**, **Profile** and the open games |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
+| New game | `#/new` | makes a game, then leads to `#/game/<id>`. See [start a game](#start-a-game) |
+| Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
 | Online game | `#/game/<id>` | the table of a game against a person. See [an online game](#an-online-game) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
 | Profile | `#/profile` | the name of the player, **Change name**, **Sign out** and **Delete account**. See [sign-in](web/sign-in.md#the-profile) |
@@ -69,7 +72,7 @@ These parts open on top of the table or in its middle:
 ## An online game
 
 `#/game/<id>` shows the game `<id>` of [the server](server.md). A signed-out player
-signs in first and comes back. Nothing in the app makes a game yet.
+signs in first and comes back.
 
 The table is the same as against the bot, with the name of the other player. The
 server decides each move: the table shows it when the new state arrives, and sends
@@ -78,9 +81,31 @@ line under the forest. A move that you make while the connection is lost is not
 sent, and the same line says so. The result has no **Play again**.
 
 Before the table, the screen says that it opens the game or waits for the other
-player. When you cannot join, it says why, and **Home** leads back: the game has two
+player. The maker of the game sees [the link](#start-a-game) instead. When you cannot join, it says why, and **Home** leads back: the game has two
 players, you have too many open games, the game is no longer there, or the game is
 open in another page.
+
+### Start a game
+
+**Play with someone** on Home opens `#/new`. A signed-out player signs in first, then
+the game is made. The app then shows the link of the game,
+`/#/game/<id>?invite=1`:
+
+- **Share the link** opens the share sheet of the phone. Where there is none, or it
+  does not open, the button copies the link and the screen says so.
+- **Cancel game** asks once, then ends the game. The link no longer works.
+
+The link works for 10 minutes. When the server gives no answer to the request for a
+game, the app does not ask again: Home lists the game if it was made.
+
+Home lists the open games, with **Your turn** or **Their turn**. Tap one to open it.
+
+### The invite link
+
+The link shows that it is a game of Fourfold, with **Play** and **No thanks**.
+**Play** opens the game, and a signed-out player signs in first. **No thanks** leads
+Home and takes no seat. A player who has a seat in the game, and the device that made
+it, go straight to the game.
 
 ## The parts
 
@@ -89,13 +114,13 @@ All folders are in `apps/web/src`.
 | Path | Content |
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
-| `screens/` | the home, table, online game, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
+| `screens/` | the home, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
 | `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
-| `data/` | the calls to the server, the signed-in player, the sign-in address and the connection to an online game (`gameConnection.ts`) |
+| `data/` | the calls to the server, the signed-in player, the games of the player, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 
@@ -130,6 +155,8 @@ The game is in the local storage of the browser:
 | --- | --- |
 | `fourfold.game` | the level of the bot and the full state of one game |
 | `fourfold.level` | the level that you chose last |
+| `fourfold.signedIn` | present while a player is signed in here |
+| `fourfold.made` | the ids of the last 20 games that this device made |
 
 The app saves after each action, so you can close the page and continue later. A
 finished game stays saved until you start a new one.

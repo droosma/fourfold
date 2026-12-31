@@ -1,0 +1,8 @@
+.link {
+  padding: 10px;
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

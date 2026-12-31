@@ -1,14 +1,20 @@
 import { Me } from '@fourfold/protocol';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, forgetTestPlayer } from './api';
+import { noteSignedIn } from './signedIn';
 
 export type PlayerState =
   { status: 'loading' | 'signed-out' | 'unreachable' } | { status: 'signed-in'; player: Me };
 
 async function stateFrom(response: Response): Promise<PlayerState> {
-  if (response.status === 401) return { status: 'signed-out' };
+  if (response.status === 401) {
+    noteSignedIn(false);
+    return { status: 'signed-out' };
+  }
   if (!response.ok) throw new Error(`/api/me answered HTTP ${response.status}`);
-  return { status: 'signed-in', player: Me.parse(await response.json()) };
+  const player = Me.parse(await response.json());
+  noteSignedIn(true);
+  return { status: 'signed-in', player };
 }
 
 export function usePlayer() {
@@ -50,6 +56,7 @@ export function usePlayer() {
       throw new Error(`/api/auth/signout answered HTTP ${response.status}`);
     }
     forgetTestPlayer();
+    noteSignedIn(false);
     setState({ status: 'signed-out' });
     return true;
   }, []);
@@ -60,6 +67,7 @@ export function usePlayer() {
       throw new Error(`DELETE /api/me answered HTTP ${response.status}`);
     }
     forgetTestPlayer();
+    noteSignedIn(false);
     setState({ status: 'signed-out' });
     return response.ok;
   }, []);

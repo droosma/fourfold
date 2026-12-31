@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { noteSignedIn } from '../data/signedIn';
+import { fakeServer } from '../test/fakeServer';
 import { HomeScreen } from './HomeScreen';
 
 function show(saved = false) {
@@ -7,6 +9,8 @@ function show(saved = false) {
     saved,
     onStart: vi.fn(),
     onContinue: vi.fn(),
+    onPlayWithSomeone: vi.fn(),
+    onOpenGame: vi.fn(),
     onRules: vi.fn(),
     onProfile: vi.fn(),
   };
@@ -75,6 +79,41 @@ describe('HomeScreen', () => {
     const { onContinue } = show(true);
     press('Continue');
     expect(onContinue).toHaveBeenCalledOnce();
+  });
+
+  it('plays with someone', () => {
+    const { onPlayWithSomeone } = show();
+    press('Play with someone');
+    expect(onPlayWithSomeone).toHaveBeenCalledOnce();
+  });
+
+  it('lists the open games of a player who signed in here and opens one', async () => {
+    noteSignedIn(true);
+    const item = { openedAt: 1, endsAt: null, yourTurn: false, opponent: null };
+    fakeServer({
+      'GET /api/me/games': () =>
+        Response.json({
+          open: [
+            { ...item, gameId: 'a', waits: 'link' },
+            { ...item, gameId: 'b', opponent: 'Ben', yourTurn: true, endsAt: 2 },
+          ],
+        }),
+    });
+    onTestFinished(() => void vi.unstubAllGlobals());
+
+    const { onOpenGame } = show();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Waiting for someone/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Game with Ben.*Your turn/ }));
+    expect(onOpenGame.mock.calls).toEqual([['a'], ['b']]);
+  });
+
+  it('says so when the games do not load', async () => {
+    noteSignedIn(true);
+    fakeServer({ 'GET /api/me/games': () => new Response(null, { status: 500 }) });
+    onTestFinished(() => void vi.unstubAllGlobals());
+    show();
+    expect(await screen.findByText('Your games did not load.')).toBeDefined();
   });
 
   it('opens the rules', () => {

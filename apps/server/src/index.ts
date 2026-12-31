@@ -5,7 +5,7 @@ import { getHealth } from './health.js';
 import { deleteMe, getMe, getMyGames, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
-import type { InitBody } from './room.js';
+import type { EndInviteBody, InitBody } from './room.js';
 
 export { GameRoom } from './room.js';
 
@@ -58,6 +58,20 @@ async function createGame(env: Env, player: Player): Promise<Response> {
     console.error('could not remove the open game', error);
   }
   return new Response('Could not create the game', { status: 500 });
+}
+
+async function endInvite(env: Env, player: Player, gameId: string): Promise<Response> {
+  let id: DurableObjectId;
+  try {
+    id = env.GAME_ROOM.idFromString(gameId);
+  } catch {
+    return new Response('Not found', { status: 404 });
+  }
+  const body: EndInviteBody = { playerId: player.id };
+  return env.GAME_ROOM.get(id).fetch('https://room/end-invite', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 }
 
 async function openSocket(
@@ -115,6 +129,10 @@ export default {
     }
     if (request.method === 'POST' && pathname === '/api/games') {
       return forPlayer(request, env, (player) => createGame(env, player));
+    }
+    const inviteOf = /^\/api\/games\/([^/]+)\/invite$/.exec(pathname)?.[1];
+    if (request.method === 'DELETE' && inviteOf !== undefined) {
+      return forPlayer(request, env, (player) => endInvite(env, player, inviteOf));
     }
     const gameId = /^\/api\/games\/([^/]+)$/.exec(pathname)?.[1];
     if (
