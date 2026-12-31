@@ -91,7 +91,8 @@ can die without a `close`, so the page asks the server with the text `ping`.
 After a loss it connects again after 0.5, 1, 2 and 4 seconds, then every 5 seconds
 in the first minute and every 15 seconds after that. A hidden page sends no `ping`
 and tries at most once a minute. The page stops only when another page took over
-the seat (close code 4000), or after `room-full`, `too-many-games` or `expired`.
+the seat (close code 4000), or after `room-full`, `too-many-games` or `expired`. A finished
+game stays `over` after such an error, so the result stays on the screen.
 
 The page never sends a move again by itself. `send` gives false while there is no
 connection.

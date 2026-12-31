@@ -113,7 +113,8 @@ export function createGameConnection(
         socket.answered();
         if (FATAL_ERRORS.includes(message.code)) {
           stop();
-          publish({ phase: 'refused', online: false, refusal: message.code });
+          if (state.phase === 'over') publish({ online: false });
+          else publish({ phase: 'refused', online: false, refusal: message.code });
         }
         break;
     }
