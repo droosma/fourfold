@@ -52,6 +52,16 @@ describe('DELETE /api/me', () => {
       .bind(other.player.id, player.id)
       .run();
     await env.DB.prepare(
+      'INSERT INTO friend_links (code_hash, player_id, ends_at, made_at) VALUES (?, ?, 0, 0)',
+    )
+      .bind('hash', player.id)
+      .run();
+    await env.DB.prepare(
+      'INSERT INTO friend_link_misses (player_id, misses, since) VALUES (?, 1, 0)',
+    )
+      .bind(player.id)
+      .run();
+    await env.DB.prepare(
       'INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?1, ?2, 0), (?2, ?1, 0)',
     )
       .bind(player.id, other.player.id)
@@ -72,6 +82,8 @@ describe('DELETE /api/me', () => {
     const after = await dump();
     expect(Object.keys(after).sort()).toEqual([
       'blocks',
+      'friend_link_misses',
+      'friend_links',
       'friendships',
       'game_invites',
       'game_players',

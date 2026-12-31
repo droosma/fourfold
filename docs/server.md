@@ -40,12 +40,21 @@ curl http://localhost:5173/api/health
 | `POST /api/auth/signout` | 204: ends the session |
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt }` |
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
-| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [blocks](#blocks) and the [rematch](#rematches) requests and the [invites](#invites) of the player, takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
+| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [blocks](#blocks) and the [rematch](#rematches) requests and the [invites](#invites) of the player, removes the [friend links](#friend-links), takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
 | `GET /api/me/games` | 200 `{ open, finished, rematches, invites }`: the [open games](#open-games), the last [finished games](#finished-games), the [rematch](#rematches) requests and the [invites](#invites), with `Cache-Control: no-store` |
 | `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
 | `GET /api/me/friends` | 200 `{ friends, requests }`: the [friends](#friends) and the requests that wait for you, with `Cache-Control: no-store` |
 | `POST /api/me/friends/:id` | 204: accepts a [friend](#friends) request, 404 without one, 409 `{ error, player }` at a limit |
 | `DELETE /api/me/friends/:id` | 204: declines a request or ends a friendship, or 404 without either |
+| `GET /api/me/friend-links` | 200 `{ links }`: your working [friend links](#friend-links), with `Cache-Control: no-store` |
+| `POST /api/me/friend-links` | 200 `{ id, code, endsAt }`: a new [friend link](#friend-links), or 409 `{ error: 'too-many-links' }` |
+| `DELETE /api/me/friend-links` | 204: stops all your friend links |
+| `POST /api/me/friend-links/own` with `{ code }` | 200 `{ id }` of your working link with that code, 400 or 404 |
+| `PATCH /api/me/friend-links/:id` with `{ name }` | 204: names the link, 400 or 404 |
+| `POST /api/me/friend-links/:id/extend` | 204: the link works 7 days from now, or 404 |
+| `DELETE /api/me/friend-links/:id` | 204: stops the link, or 404 |
+| `POST /api/friend-link/open` with `{ code }` | 200 `{ state }`: what the [friend link](#friend-links) means to you, 400, 404 or 429 `{ error: 'too-many-tries' }` |
+| `POST /api/friend-link/accept` with `{ code }` | 204: you are friends, 400, 404, 429, or 409 `{ error }`: `own-link` or `already-friends`, or `{ error, player }` at a limit |
 | `POST /api/me/blocks` with `{ gameId }` | 204: [blocks](#blocks) the other player of the game, 400 for a bad body, 404 when you have no seat in a dealt game, 409 `{ error }`: `player-gone` or `too-many-blocks` |
 | `DELETE /api/me/blocks` with `{ gameId }` | 204: takes back the [block](#blocks) of the other player of the game, or 400, 404 or 409 as for `POST` |
 | `GET /api/me/blocks` | 200 `{ blocks }`: the [blocks](#blocks) of the player, with `Cache-Control: no-store` |
@@ -59,7 +68,7 @@ curl http://localhost:5173/api/health
 | `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, or declines an [invite](#invites), 404 when the player has no seat in such a game and no invite to it, 409 when the second seat is taken |
 | `GET /api/games/:id` as a WebSocket | 101: the connection to an [online game](#online-games), or 404 for a text that is not a game id |
 
-The sign-out route, the `/api/me` routes and the `/api/games` routes answer 401
+The sign-out route, the `/api/me`, `/api/friend-link` and `/api/games` routes answer 401
 without a signed-in player. A request that changes something, and the WebSocket,
 need the `Origin` header of the app, else the answer is 403. The app is at
 `APP_ORIGIN`, or else at the origin of the request.
@@ -302,6 +311,36 @@ Each item of `friends` and `requests` has an `id` and a `name`. The id is that o
 the friendship: no reply has the id of a player. `friends` is by name, and
 `requests` has the newest first.
 
+## Friend links
+
+A player makes a link and sends it to other people. Each person who accepts it is
+a friend at once, without a request. A link works for more than one person until
+it ends or its owner stops it. Acceptance also turns an open or declined request
+between the two into a friendship.
+
+The code of a link is 32 random bytes. It is only in the reply that makes the
+link, and requests send it in the body, not in the address. The database holds its
+SHA-256 hash. A link works for 7 days, and `extend` starts the 7 days again while
+it works. A player has at most 5 working links.
+
+Each item of `links`, newest first, has `id`, `name` (or `null`), `madeAt`,
+`endsAt` and `joins`, the number of players who became a friend through it. The
+`id` cannot open the link. Only the owner sees the name, of at most 30
+characters. An empty name removes it.
+
+`open` answers with one of these:
+
+| `state` | Also | Meaning |
+| --- | --- | --- |
+| `ask` | `name` of the owner | you can accept |
+| `own` | | it is your link |
+| `friends` | `name` | you are friends |
+| `full` | `name`, `player` (`you` or `opponent`) | a list of 100 friends is full |
+
+A wrong, stopped or ended code gives 404, as does a link between two players of
+whom one [blocked](#blocks) the other. After 10 wrong, stopped or ended codes in
+one hour, `open` and `accept` give 429 until the hour ends.
+
 ## Blocks
 
 A player blocks the other player of a dealt game, during the game or after it. A
@@ -385,6 +424,8 @@ are in `apps/server/migrations`.
 | `rematch_invites` | one row for each rematch request that waits: the finished game, who asks, who is asked, the pace and the times |
 | `game_invites` | one row for each [invite](#invites) that waits: the game, who asks, who is asked, the pace and the times |
 | `friendships` | one row for each pair of players with a friend request or a friendship: who asked, who is asked, when, and `asked`, `friends` or `declined` |
+| `friend_links` | one row for each [friend link](#friend-links): the hash of the code, the owner, the id, the name, the times it was made and ends, and the number of friends from it |
+| `friend_link_misses` | for a player with wrong codes in the current hour: their number and the start of the hour |
 | `blocks` | one row for each block: its id, who blocked, who is blocked and when |
 | `open_games` | one row for each player of an open game: the pace, the turn and the end of the turn |
 | `games` | one row for each [finished game](#finished-games): the pace, the times of the deal and of the end, who started and how it ended |
