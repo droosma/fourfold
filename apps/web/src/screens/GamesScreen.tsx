@@ -13,6 +13,7 @@ import { ServerAway } from './ServerAway';
 import { StopGameSheet } from './StopGameSheet';
 
 const RETURN_TO = '#/games';
+const CLOCK_MS = 10_000;
 
 const OUTCOME_TEXT: Record<Outcome, string> = {
   won: 'Won against',
@@ -91,6 +92,11 @@ function LinkActions({ game, onChanged }: { game: OpenGameItem; onChanged(): voi
 type OpenProps = { games: OpenGameItem[]; onOpenGame(gameId: string): void; onChanged(): void };
 
 function OpenGames({ games, onOpenGame, onChanged }: OpenProps) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTick((tick) => tick + 1), CLOCK_MS);
+    return () => clearInterval(timer);
+  }, []);
   const now = Date.now();
   return (
     <section aria-labelledby="open-title">
@@ -102,7 +108,7 @@ function OpenGames({ games, onOpenGame, onChanged }: OpenProps) {
               <strong>
                 {game.waits ? 'Waiting for someone' : (game.opponent ?? 'Deleted player')}
               </strong>
-              {!game.waits && (
+              {!game.waits && game.endsAt !== null && (
                 <span className={game.yourTurn ? styles.yourTurn : styles.turn}>
                   {game.yourTurn ? 'Your turn' : 'Their turn'}
                 </span>
@@ -146,16 +152,16 @@ function FinishedGames({ games }: { games: FinishedGameItem[] }) {
   );
 }
 
-type ListProps = { onHome(): void; onOpenGame(gameId: string): void; onRetry(): void };
+type ListProps = { onHome(): void; onOpenGame(gameId: string): void; onSignedOut(): void };
 
-function Games({ onHome, onOpenGame, onRetry }: ListProps) {
-  const { games, failed, reload } = useMyGames();
+function Games({ onHome, onOpenGame, onSignedOut }: ListProps) {
+  const { games, failed, signedOut, reload } = useMyGames();
   return (
     <>
       {failed && (
         <>
           <p role="alert">Your games did not load.</p>
-          <button type="button" className={buttons.go} onClick={onRetry}>
+          <button type="button" className={buttons.go} onClick={signedOut ? onSignedOut : reload}>
             Try again
           </button>
         </>
@@ -198,7 +204,7 @@ export function GamesScreen({ onHome, onOpenGame }: Props) {
       {state.status === 'loading' && <p role="status">Loading…</p>}
       {state.status === 'unreachable' && <ServerAway onRetry={reload} />}
       {state.status === 'signed-in' && (
-        <Games onHome={onHome} onOpenGame={onOpenGame} onRetry={reload} />
+        <Games onHome={onHome} onOpenGame={onOpenGame} onSignedOut={reload} />
       )}
     </div>
   );
