@@ -96,7 +96,7 @@ export async function askFriend(
   askedId: string,
   askedAt: number,
   /** Called for a new request that the asked player can see, not for a repeat. */
-  onAsked?: () => void,
+  onAsked?: (friendshipId: string) => void,
 ): Promise<'asked' | 'friend' | 'blocked' | FriendLimit> {
   if (await hasBlocked(db, askerId, askedId)) return 'blocked';
   let row = await pairRow(db, askerId, askedId);
@@ -114,7 +114,7 @@ export async function askFriend(
       .bind(id, askerId, askedId, askedAt, MAX_FRIENDS, MAX_REQUESTS)
       .first<Pick<Row, 'state'>>();
     if (added) {
-      if (added.state === 'asked') onAsked?.();
+      if (added.state === 'asked') onAsked?.(id);
       return 'asked';
     }
     row = await pairRow(db, askerId, askedId);
@@ -135,6 +135,10 @@ export async function friendStatus(
   const row = await pairRow(db, playerId, otherId);
   if (row?.state === 'friends') return 'friend';
   return row?.askerId === playerId ? 'asked' : 'none';
+}
+
+export async function friendshipIdOf(db: D1Database, a: string, b: string): Promise<string | null> {
+  return (await pairRow(db, a, b))?.id ?? null;
 }
 
 export async function areFriends(db: D1Database, a: string, b: string): Promise<boolean> {

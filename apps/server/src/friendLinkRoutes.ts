@@ -19,7 +19,7 @@ import {
   stopFriendLink,
   stopFriendLinks,
 } from './friendLinks.js';
-import { areFriends, befriendByLink, friendLimit } from './friends.js';
+import { areFriends, befriendByLink, friendLimit, friendshipIdOf } from './friends.js';
 import type { Player } from './players.js';
 import { notify } from './push.js';
 
@@ -122,6 +122,9 @@ export async function acceptFriendLink(
   if (result === 'gone') return new Response('Not found', { status: 404 });
   if (result === 'already-friends') return refused(409, { error: result });
   if (result !== null) return refused(409, result);
-  waitUntil(notify(env, ownerId, { kind: 'friend', from: player.name }));
+  const friendshipId = await friendshipIdOf(env.DB, ownerId, player.id);
+  if (friendshipId !== null) {
+    waitUntil(notify(env, ownerId, { kind: 'friend', from: player.name, friendshipId }));
+  }
   return new Response(null, { status: 204 });
 }

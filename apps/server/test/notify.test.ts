@@ -123,22 +123,26 @@ async function received(sent: Sent[], { player }: SignedIn) {
 }
 
 async function expectOnly(sent: Sent[], player: SignedIn, expected: PushMessage[] = []) {
-  await notify(env, player.player.id, { kind: 'friend', from: 'Marker' });
+  await notify(env, player.player.id, { kind: 'friend', from: 'Marker', friendshipId: 'marker' });
   await vi.waitFor(async () =>
     expect(await received(sent, player)).toEqual([
       ...expected,
-      { body: 'Marker is now your friend', tag: 'friend:Marker' },
+      { body: 'Marker is now your friend', tag: 'friend:marker' },
     ]),
   );
+}
+
+async function friendshipOf({ player }: SignedIn) {
+  const row = await env.DB.prepare('SELECT id FROM friendships WHERE asker_id = ?')
+    .bind(player.id)
+    .first<{ id: string }>();
+  return row!.id;
 }
 
 async function friends(ana: SignedIn, bo: SignedIn) {
   await askFriend(env.DB, ana.player.id, bo.player.id, 0);
   await askFriend(env.DB, bo.player.id, ana.player.id, 0);
-  const row = await env.DB.prepare('SELECT id FROM friendships WHERE asker_id = ?')
-    .bind(ana.player.id)
-    .first<{ id: string }>();
-  return row!.id;
+  return friendshipOf(ana);
 }
 
 type Client = Awaited<ReturnType<typeof connect>>;
@@ -432,6 +436,18 @@ describe('requests', () => {
     await expectOnly(game.sent, game.bo);
   });
 
+  it('says nothing of a rematch to a player who blocked the one who asks', async () => {
+    const { game, client } = await resigned();
+    const blocked = await call('POST', '/api/me/blocks', game.bo, { gameId: game.gameId });
+    expect(blocked.status).toBe(204);
+
+    client.send(JSON.stringify({ type: 'rematch' }));
+    await nextOf(client, 'gameOver');
+    await stored(game.gameId);
+
+    await expectOnly(game.sent, game.bo);
+  });
+
   async function rematchStartingWith(starter: 0 | 1) {
     const { game, client } = await resigned();
     client.send(JSON.stringify({ type: 'rematch' }));
@@ -486,10 +502,11 @@ describe('requests', () => {
     expect((await ask()).status).toBe(200);
     expect((await ask()).status).toBe(200);
 
+    const tag = `friend-request:${await friendshipOf(ana)}`;
     await vi.waitFor(async () =>
-      expect((await received(sent, bo)).map(({ tag }) => tag)).toContain('friend-request:Ana'),
+      expect((await received(sent, bo)).map((message) => message.tag)).toContain(tag),
     );
-    await expectOnly(sent, bo, [{ body: 'Ana wants to be friends', tag: 'friend-request:Ana' }]);
+    await expectOnly(sent, bo, [{ body: 'Ana wants to be friends', tag }]);
   });
 
   it('says nothing to a player who blocked the one who asks', async () => {
@@ -517,12 +534,24 @@ describe('requests', () => {
 
     expect(response.status).toBe(204);
     await vi.waitFor(() => expect(sent).toHaveLength(1));
-    await expectOnly(sent, ana, [{ body: 'Ben is now your friend', tag: 'friend:Ben' }]);
+    const tag = `friend:${await friendshipOf(ana)}`;
+    await expectOnly(sent, ana, [{ body: 'Ben is now your friend', tag }]);
   });
 });
 
 describe('a push service', () => {
-  const marker = { kind: 'friend', from: 'Ana' } as const;
+  it('gets the address of the site of the device as the contact', async () => {
+    const bo = await subscribed('Bo');
+    const sent = pushService();
+
+    await notify(env, bo.player.id, { kind: 'friend', from: 'Ana', friendshipId: 'contact' });
+
+    const token = /^vapid t=([^,]+),/.exec(sent[0]!.headers.get('Authorization')!)![1]!;
+    const claims = new TextDecoder().decode(fromBase64url(token.split('.')[1]!));
+    expect(JSON.parse(claims)).toMatchObject({ sub: ORIGIN });
+  });
+
+  const marker = { kind: 'friend', from: 'Ana', friendshipId: 'marker' } as const;
 
   const devicesOf = async ({ player }: SignedIn) =>
     (

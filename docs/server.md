@@ -511,8 +511,8 @@ older one on the device.
 | less than 12 hours of that turn are left, once | `Your turn against Ana: less than 12 hours left` | `turn:<gameId>` | 12 hours |
 | an [invite](#invites) | `Ana invites you to a game` | `invite:<gameId>` | as long as the invite waits |
 | a [rematch](#rematches) request | `Ana wants a rematch` | `rematch:<gameId>` | as long as the request waits |
-| a new [friend](#friends) request | `Ana wants to be friends` | `friend-request:Ana` | 28 days |
-| somebody used your [friend link](#friend-links) | `Ana is now your friend` | `friend:Ana` | 28 days |
+| a new [friend](#friends) request | `Ana wants to be friends` | `friend-request:<friendshipId>` | 28 days |
+| somebody used your [friend link](#friend-links) | `Ana is now your friend` | `friend:<friendshipId>` | 28 days |
 
 The `body` of an invite or a rematch request of an Anytime game ends with
 ` · Anytime`. A turn, a reminder and a rematch request are not sent to a player

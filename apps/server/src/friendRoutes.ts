@@ -35,8 +35,9 @@ export async function postGameFriend(env: Env, gameId: string, player: Player): 
   if (opponentId === null || !(await getPlayer(env.DB, opponentId))) {
     return Response.json({ error: 'player-gone' }, { status: 409 });
   }
-  const result = await askFriend(env.DB, player.id, opponentId, Date.now(), () => {
-    waitUntil(notify(env, opponentId, { kind: 'friend-request', from: player.name }));
+  const result = await askFriend(env.DB, player.id, opponentId, Date.now(), (friendshipId) => {
+    const notice = { kind: 'friend-request', from: player.name, friendshipId } as const;
+    waitUntil(notify(env, opponentId, notice));
   });
   if (result === 'blocked') return Response.json({ error: 'blocked' }, { status: 409 });
   return typeof result === 'string'
