@@ -1,6 +1,6 @@
 # Handoff
 
-State on 2026-12-30: the design of the table and the rules are approved. The owner
+State on 2026-12-31: the design of the table and the rules are approved. The owner
 said to start building and is away: the Chief of Staff decides and merges. The plan
 is `.factory/plans/first-version.toml`, and its work items are on GitHub.
 
@@ -9,11 +9,11 @@ app with a game against the bot ([docs/web.md](docs/web.md)). Nothing is deploye
 
 ## Next steps
 
-1. The owner plays it ([README.md](README.md#play)). Then the numbers of the cards
-   are changed where needed.
-2. Agree on the name with the owner.
-3. Online play, with the parts copied from Milestones ([DESIGN.md](DESIGN.md),
-   section 5). The owner has to create the accounts and settings for it.
+1. Online play, the way Milestones does it. The plan is
+   `.factory/plans/online-play.toml`. The owner has to approve it before its work items
+   are made, and has to make the Google sign-in and the secrets before the first deploy.
+2. The owner plays the game against the bot ([README.md](README.md#play)). Then the
+   numbers of the cards are changed where needed.
 
 ## Known from the discussion
 

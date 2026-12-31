@@ -1,8 +1,7 @@
 # Fourfold
 
 A card game for phone and computer in which you build your own landscape: large
-cards in a row, with smaller cards tucked in on their four sides. "Fourfold" is
-a working name.
+cards in a row, with smaller cards tucked in on their four sides.
 
 **Status: first version.** You can play one game against the bot in the web app.
 Nothing is deployed, and there is no online play. Read [DESIGN.md](DESIGN.md) for

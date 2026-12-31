@@ -9,12 +9,12 @@ Decided and Proposed topics, and keep a Proposed one easy to change.
   repository and its own factory. It is not a mode of Milestones.
 - **Decided**: original work only. Mechanics are free to use. Names, theme, art,
   card list and all texts are our own.
-- **Open**: the name. "Fourfold" is a working name.
+- **Decided** (owner, 2026-12-31): the name is "Fourfold".
 - **Decided** (owner, 2026-12-29): the theme is a forest, with forest flora and
   fauna. Trees are the base cards. Animals, plants and fungi are the guests.
   Real species are fine; the selection, drawings, texts and values are our own.
-- **Proposed**: a web app for phone and computer, online, each player on their
-  own device.
+- **Decided** (owner, 2026-12-31): a web app for phone and computer, online, each
+  player on their own device.
 
 ## 2. The game in short
 
@@ -75,5 +75,15 @@ The largest risk of this project, so it comes first.
   there). Then the online parts of Milestones are copied: accounts, friends, invites,
   the game room, reconnecting and notifications. Copied, not shared: a change for one
   game cannot break the other, and a fix has to be made in both.
-- **Open**: hosting. The free plan of Cloudflare counts per account, so a second
-  game shares its daily limits with Milestones when it uses the same account.
+- **Decided** (owner, 2026-12-31): online play works the way Milestones does it. That
+  gives: sign in with Google, a game by link, live and Anytime games, the list of
+  games, rematches, statistics, friends, invites, friend links, blocks, who is online,
+  notifications, and finding an opponent. When a detail is not written here or in a
+  work item, the behavior of Milestones is the answer.
+- **Decided** (owner, 2026-12-31): hosting is Cloudflare, in the account that Milestones
+  uses, on the free plan. Fourfold has its own Worker and database there. Both games
+  share the daily limits of the account.
+- **Proposed**: differences with Milestones. No groups: the rules are for two players.
+  No quick reactions and sounds in the first online version. The bot stays on the
+  device and needs no account, so a live search that finds nobody within 60 seconds
+  asks if the player wants to play the bot, instead of starting that game by itself.
