@@ -89,6 +89,17 @@ describe('who is online', () => {
     },
   );
 
+  it('keeps a visible page online when its signs arrive unevenly', async () => {
+    const { ana, ben } = await two();
+    await poll(ben);
+    setClock(START + 29_999);
+    await poll(ben);
+
+    setClock(START + 29_999 + SIGN_MS + 2_000);
+
+    expect(await seen(ana)).toEqual([['Ben', 'online']]);
+  });
+
   it('takes no sign of life from a hidden page', async () => {
     const { ana, ben } = await two();
 
@@ -129,7 +140,7 @@ describe('who is online', () => {
     expect(response.status).toBe(401);
   });
 
-  it('writes the sign of life at most once in 30 seconds, from all devices together', async () => {
+  it('writes the sign of life at most once in 25 seconds, from all devices together', async () => {
     const { ben } = await two();
     await poll(ben);
 

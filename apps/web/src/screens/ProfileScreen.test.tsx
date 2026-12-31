@@ -79,6 +79,16 @@ describe('ProfileScreen', () => {
     expect((await toggle()).checked).toBe(false);
   });
 
+  it('shows the new position of the switch while it is saved', async () => {
+    let answer = (_: Response) => {};
+    show({ 'PATCH /api/me': () => new Promise<Response>((resolve) => (answer = resolve)) });
+    const toggle = await screen.findByRole<HTMLInputElement>('switch');
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
+    await act(async () => answer(Response.json({ ...robin, showOnline: false })));
+    expect(toggle.checked).toBe(false);
+  });
+
   it('says so when the switch is not saved', async () => {
     show({ 'PATCH /api/me': broken });
     fireEvent.click(await screen.findByRole('switch'));

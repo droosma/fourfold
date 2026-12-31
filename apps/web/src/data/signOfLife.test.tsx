@@ -68,6 +68,17 @@ describe('useSignOfLife', () => {
     expect(signs).toBe(0);
   });
 
+  it('sends one at once when the player signs in', async () => {
+    noteSignedIn(false);
+    renderHook(() => useSignOfLife(true));
+    await wait(0);
+    expect(signs).toBe(0);
+
+    act(() => noteSignedIn(true));
+    await wait(0);
+    expect(signs).toBe(1);
+  });
+
   it('stops when the session ended', async () => {
     status = 401;
     renderHook(() => useSignOfLife(true));

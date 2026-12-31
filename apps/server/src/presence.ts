@@ -6,7 +6,7 @@ import { findRoom } from './rooms.js';
 
 export const ONLINE_MS = 90_000;
 
-export const SIGN_EVERY_MS = 30_000;
+export const SIGN_EVERY_MS = 25_000;
 
 export async function signOfLife(db: D1Database, playerId: string, now: number): Promise<void> {
   await db
