@@ -32,14 +32,20 @@ echo "$1 $2 $3" >> "$CALLS"
 case "$1 $2" in
   'd1 list')
     if [ -f "$DATABASE" ]; then echo '[{"name":"fourfold","uuid":"the-id"}]'; else echo '[]'; fi ;;
-  'd1 create') touch "$DATABASE" ;;
+  'd1 create') [ -n "\${CREATE_LOST-}" ] || touch "$DATABASE" ;;
   'd1 migrations') exit "\${MIGRATION_EXIT:-0}" ;;
   deploy*)
     cp "\${@: -1}" "$SEEN_SECRETS"
     [ "\${DEPLOY_EXIT:-0}" = 0 ] || exit "$DEPLOY_EXIT"
     echo '{"type":"wrangler-session"}' > "$WRANGLER_OUTPUT_FILE_PATH"
-    echo '{"type":"deploy","version_id":"'"\${VERSION_ID-the-version}"'","targets":["https://fourfold.example.workers.dev"]}' >> "$WRANGLER_OUTPUT_FILE_PATH" ;;
+    echo '{"type":"deploy","version_id":"'"\${VERSION_ID-the-version}"'","targets":["'"\${TARGET-https://fourfold.example.workers.dev}"'"]}' >> "$WRANGLER_OUTPUT_FILE_PATH" ;;
 esac
+`;
+
+const GH = `#!/usr/bin/env bash
+echo "$*" >> "$CALLS"
+[ "\${GH_EXIT:-0}" = 0 ] || exit "$GH_EXIT"
+echo "$CI_RUNS"
 `;
 
 const SECRETS = {
@@ -60,6 +66,8 @@ beforeEach(() => {
   mkdirSync(join(dir, 'bin'));
   writeFileSync(join(dir, 'bin/wrangler'), WRANGLER);
   chmodSync(join(dir, 'bin/wrangler'), 0o755);
+  writeFileSync(join(dir, 'bin/gh'), GH);
+  chmodSync(join(dir, 'bin/gh'), 0o755);
 });
 
 afterEach(() => {
@@ -111,7 +119,7 @@ describe('the Deploy workflow', () => {
   });
 
   it('gives the token of the run only read access', () => {
-    expect(workflow).toMatch(/^permissions:\n {2}contents: read\n(?! )/m);
+    expect(workflow).toMatch(/^permissions:\n {2}actions: read\n {2}contents: read\n(?! )/m);
     expect(workflow.match(/permissions:/g)).toHaveLength(1);
   });
 
@@ -160,6 +168,49 @@ describe('the Deploy workflow', () => {
     expect(run.output).not.toContain('CLOUDFLARE_API_TOKEN is missing');
   });
 
+  const CI = 'Check the CI run of this commit';
+  const ci = (runs: object[], env: Record<string, string> = {}) =>
+    runSteps([CI], {
+      GITHUB_REPOSITORY: 'owner/fourfold',
+      GITHUB_SHA: 'the-sha',
+      CI_RUNS: JSON.stringify({ workflow_runs: runs }),
+      ...env,
+    });
+
+  it('goes on when the CI run of this commit on main succeeded', () => {
+    const run = ci([{ conclusion: 'success' }]);
+
+    expect(run.status, run.output).toBe(0);
+    expect(calls()).toEqual([
+      'api repos/owner/fourfold/actions/workflows/ci.yml/runs?head_sha=the-sha&branch=main&event=push',
+    ]);
+  });
+
+  it.each<[string, object[]]>([
+    ['failed', [{ conclusion: 'failure' }]],
+    ['was cancelled', [{ conclusion: 'cancelled' }]],
+    ['still runs', [{ conclusion: null }]],
+    ['does not exist', []],
+  ])('stops when the CI run %s', (_case, runs) => {
+    const run = ci(runs);
+
+    expect(run.status).toBe(1);
+    expect(run.output).toContain('The CI run of this commit on main did not succeed');
+  });
+
+  it('stops when GitHub gives no answer about the CI run', () => {
+    const run = ci([{ conclusion: 'success' }], { GH_EXIT: '1' });
+
+    expect(run.status).toBe(1);
+  });
+
+  it('checks the CI run before it touches Cloudflare', () => {
+    const at = (text: string) => workflow.indexOf(text);
+
+    expect(at(`name: ${CI}`)).toBeGreaterThan(0);
+    expect(at(`name: ${CI}`)).toBeLessThan(at('name: Write the deploy configuration'));
+  });
+
   it('deploys to the database that exists', () => {
     writeFileSync(join(dir, 'database'), '');
 
@@ -187,6 +238,14 @@ describe('the Deploy workflow', () => {
     expect(read('apps/server/wrangler.deploy.toml')).toContain('database_id = "the-id"');
   });
 
+  it('stops when the new database is not in the list', () => {
+    const run = runSteps(DEPLOY_STEPS, { CREATE_LOST: 'yes' });
+
+    expect(run.status).toBe(1);
+    expect(run.output).toContain("'fourfold' is not in the list after its creation");
+    expect(calls()).toEqual(['d1 list --json', 'd1 create fourfold', 'd1 list --json']);
+  });
+
   it('does not deploy when a migration fails', () => {
     const run = runSteps(DEPLOY_STEPS, { MIGRATION_EXIT: '1' });
 
@@ -200,6 +259,16 @@ describe('the Deploy workflow', () => {
     expect(run.status).toBe(1);
     expect(run.output).toContain('The deploy gave no version id');
   });
+
+  it.each(['', 'http://fourfold.example.workers.dev'])(
+    'fails the deploy step when the address is %j',
+    (target) => {
+      const run = runSteps(DEPLOY_STEPS, { TARGET: target });
+
+      expect(run.status).toBe(1);
+      expect(run.output).toContain('The deploy gave no address');
+    },
+  );
 
   it('gives the deployed version id to the smoke test', () => {
     expect(workflow).toMatch(/^ {10}SITE_VERSION: \$\{\{ steps\.deploy\.outputs\.version \}\}$/m);

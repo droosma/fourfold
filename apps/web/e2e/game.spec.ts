@@ -55,20 +55,34 @@ async function startGame(page: Page) {
   await expect(page.getByRole('heading', { name: 'Game' })).toBeAttached();
 }
 
+async function seedOf(page: Page): Promise<string> {
+  return page.evaluate(() => JSON.parse(localStorage.getItem('fourfold.game')!).state.seed);
+}
+
+async function tableOf(page: Page) {
+  return {
+    scores: await scoresOf(page),
+    hand: await handCards(page).evaluateAll((cards) =>
+      cards.map((card) => card.getAttribute('aria-label')?.replace(/, new$/, '')),
+    ),
+  };
+}
+
 async function playGame(page: Page, testInfo: TestInfo) {
   await startGame(page);
+  console.log(`${testInfo.title}: seed ${await seedOf(page)}`);
 
   let reloaded = false;
   for (let action = 0; ; action += 1) {
     await waitForTurn(page);
     if (await result(page).isVisible()) break;
     await expectNoSidewaysScroll(page);
-    const scores = await scoresOf(page);
-    if (!reloaded && action >= 10 && !scores[0]!.endsWith(' 0 points')) {
+    if (!reloaded && action >= 10) {
+      const table = await tableOf(page);
       await capture(page, testInfo, 'table');
       await page.reload();
       await waitForTurn(page);
-      expect(await scoresOf(page)).toEqual(scores);
+      expect(await tableOf(page)).toEqual(table);
       reloaded = true;
     }
     await takeAction(page);
@@ -101,7 +115,7 @@ test('the built site plays a full game under its own policy', async ({ page }, t
   expect(response!.headers()['content-security-policy']).toContain("default-src 'self'");
   await playGame(page, testInfo);
   await page.goto(`${BUILT_URL}/#/rules`);
-  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('heading', { name: 'How to play', level: 1 })).toBeVisible();
   await page.goto(`${BUILT_URL}/404.html`);
   await expect(page.getByRole('link', { name: 'Open Fourfold' })).toBeVisible();
   expect(errors).toEqual([]);

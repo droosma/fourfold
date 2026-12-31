@@ -28,9 +28,11 @@ anyone: not by mail or chat, not in an issue or a pull request, not to a helper
 or an AI assistant. Never put one in a file of the repository: the repository is
 public.
 
-If the API token or the client secret leaks, make a new one (step 1 or 2.3),
-replace it in GitHub, deploy again and delete the old one. The account id and the
-client id are not passwords: one of them alone gives no access.
+If the API token leaks, delete it first, then make a new one (step 1) and replace
+it in GitHub. The running site does not need the token. If the client secret
+leaks, add a new one (step 2.3), replace it in GitHub, deploy again and then
+delete the old one. The account id and the client id are not passwords: one of
+them alone gives no access.
 
 ## 1. Create the API token
 
@@ -110,7 +112,8 @@ Then open **Branding**, enter these values and press **Save**:
 | Application privacy policy link | `<site>/privacy`          |
 
 Both pages work after the first deploy. Do not upload a logo: a logo needs a
-review by Google.
+review by Google. Without that review, the sign-in screen of Google can show the
+domain `<your-name>.workers.dev` instead of the name Fourfold. This is no error.
 
 Then open **Data Access**, press **Add or Remove Scopes**, select `openid` and
 `.../auth/userinfo.profile` (`profile`), and save. Add no other scope. Then open
@@ -172,20 +175,23 @@ Use environment secrets, not repository secrets. See
 
 ## 4. Run the first deploy
 
-1. Open the **Actions** tab, choose **Deploy** on the left and press
+1. Open the **Actions** tab. Check that the run of **ci** for the newest commit
+   of `main` has a green mark. The deploy stops without it.
+2. Choose **Deploy** on the left and press
    **Run workflow**. Keep the branch `main` and press the green **Run workflow**.
    See
    [Manually running a workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
-2. Open the new run, then the job **deploy**. It runs these steps, among others:
+3. Open the new run, then the job **deploy**. It runs these steps, among others:
 
-   | Step                           | Does                                                |
-   | ------------------------------ | --------------------------------------------------- |
-   | Check the secrets              | stops when one of the four is missing               |
-   | `npm run lint` and the next    | checks, tests and builds the code                   |
-   | Write the deploy configuration | creates the database `fourfold` the first time      |
-   | Apply the database migrations  | brings the tables of the database up to date        |
-   | Deploy                         | uploads the site, the server and the Google secrets |
-   | Check the site                 | checks the running site from outside                |
+   | Step                            | Does                                                |
+   | ------------------------------- | --------------------------------------------------- |
+   | Check the secrets               | stops when one of the four is missing               |
+   | Check the CI run of this commit | stops when **ci** did not succeed for this commit   |
+   | `npm run lint` and the next     | checks, tests and builds the code                   |
+   | Write the deploy configuration  | creates the database `fourfold` the first time      |
+   | Apply the database migrations   | brings the tables of the database up to date        |
+   | Deploy                          | uploads the site, the server and the Google secrets |
+   | Check the site                  | checks the running site from outside                |
 
 **Check:** the run has a green mark. **Check the site** shows eight lines that
 start with `ok`. The log of **Deploy** shows the address of the site; it must be
@@ -220,12 +226,12 @@ browser inside a chat or mail app: Google refuses to sign in there.
 hand, a move on one phone shows on the other, and Google shows no warning that
 the app is not verified.
 
-| What you see                             | Look at                                                |
-| ---------------------------------------- | ------------------------------------------------------ |
-| Google says `redirect_uri_mismatch`      | the redirect URI in step 2.3; a change takes some time |
-| Google says that access is blocked       | **Publish app** and **External** in step 2.2           |
-| The site says that sign-in did not work  | the client id and secret in step 3; then deploy again  |
-| The second phone says the game is gone   | a game that is not started is deleted after 10 minutes |
+| What you see                            | Look at                                                |
+| --------------------------------------- | ------------------------------------------------------ |
+| Google says `redirect_uri_mismatch`     | the redirect URI in step 2.3; a change takes some time |
+| Google says that access is blocked      | **Publish app** and **External** in step 2.2           |
+| The site says that sign-in did not work | the client id and secret in step 3; then deploy again  |
+| The second phone says the game is gone  | a game that is not started is deleted after 10 minutes |
 
 ## Update the site
 
@@ -241,15 +247,16 @@ workflow.
 
 Open the failed run, the job **deploy**, and the first step with a red mark.
 
-| Failed step                    | What to do                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------ |
-| The job did not start          | run it from `main`, and check the branch rule of step 3                                          |
-| Check the secrets              | add the secret that the error names to `production`                                              |
-| lint, typecheck, test or build | the code is wrong, not your setup: report it in an issue                                         |
-| Write the deploy configuration | usually the token or the account id: see step 1                                                  |
-| Apply the database migrations  | the same; else report it in an issue                                                             |
-| Deploy                         | read the error. An authentication error means the token or the account id                        |
-| Check the site                 | each line with `FAIL` says what is wrong. Wait some minutes and run again; then report the lines |
+| Failed step                     | What to do                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| The job did not start           | run it from `main`, and check the branch rule of step 3                                          |
+| Check the secrets               | add the secret that the error names to `production`                                              |
+| Check the CI run of this commit | wait until **ci** is green on `main`; if it failed, run it again or report it in an issue        |
+| lint, typecheck, test or build  | the code is wrong, not your setup: report it in an issue                                         |
+| Write the deploy configuration  | usually the token or the account id: see step 1                                                  |
+| Apply the database migrations   | the same; else report it in an issue                                                             |
+| Deploy                          | read the error. An authentication error means the token or the account id                        |
+| Check the site                  | each line with `FAIL` says what is wrong. Wait some minutes and run again; then report the lines |
 
 A failure before **Deploy** leaves the old version online. Migrations that were
 applied stay. A failure in **Check the site** means that the new version **is**
@@ -283,8 +290,9 @@ also work with the version before it.
   reverted it. See
   [Rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
 - **Run an old deploy again.** Open a good run of **Deploy** and press
-  **Re-run jobs** > **Re-run all jobs**. It deploys the commit of that run. GitHub
-  allows this for 30 days. See
+  **Re-run jobs** > **Re-run all jobs**. It deploys the commit of that run. The
+  next deploy from `main` brings the broken code back unless you have reverted it.
+  GitHub allows a re-run for 30 days. See
   [Re-running workflows](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
 
 ## The shared limits
@@ -293,15 +301,15 @@ Fourfold and Milestones are in one account, so they **share** the daily limits o
 the free plan. Much play in one game can stop the other. The daily limits reset at
 00:00 UTC. These were the numbers on 2026-12-31; check the linked pages.
 
-| What                                        | Free limit, for the whole account      |
-| ------------------------------------------- | -------------------------------------- |
-| Requests to the servers                     | 100,000 a day                          |
-| Durable Object (game) requests              | 100,000 a day                          |
-| Durable Object duration                     | 13,000 GB-s a day                      |
-| Rows read, in D1 and in the Durable Objects | 5 million a day, each of the two       |
-| Rows written, in D1 and in the objects      | 100,000 a day, each of the two         |
-| D1 databases                                | 10, of 500 MB each, and 5 GB together  |
-| Durable Object storage                      | 5 GB                                   |
+| What                                        | Free limit, for the whole account     |
+| ------------------------------------------- | ------------------------------------- |
+| Requests to the servers                     | 100,000 a day                         |
+| Durable Object (game) requests              | 100,000 a day                         |
+| Durable Object duration                     | 13,000 GB-s a day                     |
+| Rows read, in D1 and in the Durable Objects | 5 million a day, each of the two      |
+| Rows written, in D1 and in the objects      | 100,000 a day, each of the two        |
+| D1 databases                                | 10, of 500 MB each, and 5 GB together |
+| Durable Object storage                      | 5 GB                                  |
 
 Requests for the files of the app are free and are not counted. One request can
 use 10 ms of processor time. Past a daily limit, requests or database calls fail

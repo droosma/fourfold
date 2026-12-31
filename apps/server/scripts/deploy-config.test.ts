@@ -85,7 +85,7 @@ describe('deploy-config.mjs', () => {
   });
 
   /** Runs a copy of the script, so it reads and writes only in a temporary folder. */
-  function run(source: string, args: string[], databaseId = '') {
+  function run(source: string, args: string[], databaseId = '', vars = {}) {
     const folder = mkdtempSync(join(tmpdir(), 'deploy-config-'));
     folders.push(folder);
     const script = join(folder, 'scripts', 'deploy-config.mjs');
@@ -94,7 +94,7 @@ describe('deploy-config.mjs', () => {
     writeFileSync(join(folder, 'wrangler.toml'), source);
 
     const { status, stderr } = spawnSync(process.execPath, [script, ...args], {
-      env: { D1_DATABASE_ID: databaseId },
+      env: { D1_DATABASE_ID: databaseId, ...vars },
       encoding: 'utf8',
     });
 
@@ -108,6 +108,18 @@ describe('deploy-config.mjs', () => {
 
     expect(status).toBe(0);
     expect(written).toBe(deployConfig(base, { databaseId: 'the-id' }));
+  });
+
+  it('writes the public variables of VAPID_PUBLIC_KEY and VAPID_CONTACT', () => {
+    const { status, written } = run(base, [], 'the-id', {
+      VAPID_PUBLIC_KEY: 'the-key',
+      VAPID_CONTACT: 'https://example.com',
+    });
+
+    expect(status).toBe(0);
+    expect(written).toContain(
+      '[vars]\nVAPID_PUBLIC_KEY = "the-key"\nVAPID_CONTACT = "https://example.com"',
+    );
   });
 
   it('needs no id with --check', () => {

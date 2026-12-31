@@ -15,19 +15,32 @@ const SENTENCE_OF_TABLE: Record<string, string> = {
   open_games: 'A list of your open games',
 };
 
+const tablesOf = (sql: string) =>
+  [...sql.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["'`[]?(\w+)/gi)].map(
+    ([, name]) => name!,
+  );
+
 const parsed = new DOMParser().parseFromString(page, 'text/html');
 const text = parsed.body.textContent!.replace(/\s+/g, ' ');
 
 describe('privacy.html', () => {
   it('has a sentence for every table of the migrations', () => {
-    const tables = Object.values(migrations).flatMap((sql) =>
-      [...sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(\w+)/gi)].map(([, name]) => name!),
-    );
+    const tables = Object.values(migrations).flatMap(tablesOf);
 
     expect(tables.sort()).toEqual(Object.keys(SENTENCE_OF_TABLE).sort());
     for (const sentence of Object.values(SENTENCE_OF_TABLE)) {
       expect(text).toContain(sentence);
     }
+  });
+
+  it.each([
+    'CREATE TABLE games (id TEXT)',
+    'create  table\n  if not  exists games (id TEXT)',
+    'CREATE TABLE "games" (id TEXT)',
+    'CREATE TABLE IF NOT EXISTS `games` (id TEXT)',
+    'CREATE TABLE [games] (id TEXT)',
+  ])('finds the table of %j', (sql) => {
+    expect(tablesOf(sql)).toEqual(['games']);
   });
 
   it('has no script or inline style, which the policy does not allow', () => {
