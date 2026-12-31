@@ -67,6 +67,7 @@ const stored = (state: GameState): StoredGame => ({
   deadline: null,
   startedAt: 0,
   movedAt: 0,
+  turns: [0, 0],
 });
 
 const shownToAll = (events: readonly GameEvent[]) =>
