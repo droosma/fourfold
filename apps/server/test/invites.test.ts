@@ -133,6 +133,37 @@ describe('an invite to a game', () => {
     expect(await openIds(bo)).toEqual([]);
   });
 
+  it('tells the maker who waits the name of the friend who accepts', async () => {
+    const { bo, gameId, host } = await invited('relaxed');
+
+    expect((await accept(gameId, bo)).status).toBe(200);
+
+    expect((await nextOf(host, 'state')).seats[1]).toMatchObject({ name: 'Bo' });
+  });
+
+  it('does not list an accepted invite whose row could not be removed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { bo, gameId } = await invited('relaxed');
+    await env.DB.prepare(
+      "CREATE TRIGGER keep_invite BEFORE DELETE ON game_invites BEGIN SELECT RAISE(ABORT, 'no'); END",
+    ).run();
+    try {
+      expect((await accept(gameId, bo)).status).toBe(200);
+    } finally {
+      await env.DB.prepare('DROP TRIGGER keep_invite').run();
+    }
+
+    expect(await inviteRows()).toBe(1);
+    expect(await invitesOf(bo)).toEqual([]);
+  });
+
+  it('names the invited friend with the open game of the maker', async () => {
+    const { ana, gameId } = await invited('relaxed');
+
+    expect((await gamesOf(ana)).open).toMatchObject([{ gameId, waits: 'link', invited: 'Bo' }]);
+    expect((await gamesOf(ana)).now).toBe(START);
+  });
+
   it('lets the friend take the seat with the id from the list', async () => {
     const { ana, bo, host } = await invited();
     const gameId = (await invitesOf(bo))[0]!.gameId;

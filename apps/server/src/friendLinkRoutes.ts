@@ -83,7 +83,7 @@ export async function deleteFriendLink(env: Env, player: Player, id: string): Pr
 
 async function linkOf(request: Request, env: Env, player: Player) {
   const body = FriendLinkCode.safeParse(await request.json().catch(() => undefined));
-  if (!body.success) return new Response('Bad request', { status: 400 });
+  if (!body.success) return badRequest();
   const link = await findFriendLink(env.DB, player.id, body.data.code, Date.now());
   if (link === 'limited') return refused(429, { error: 'too-many-tries' });
   if (link === 'not-found') return notFound();
@@ -119,12 +119,12 @@ export async function acceptFriendLink(
   const { ownerId, codeHash } = link;
   if (ownerId === player.id) return refused(409, { error: 'own-link' });
   const result = await befriendByLink(env.DB, ownerId, player.id, codeHash, Date.now());
-  if (result === 'gone') return new Response('Not found', { status: 404 });
+  if (result === 'gone') return notFound();
   if (result === 'already-friends') return refused(409, { error: result });
   if (result !== null) return refused(409, result);
   const friendshipId = await friendshipIdOf(env.DB, ownerId, player.id);
   if (friendshipId !== null) {
     waitUntil(notify(env, ownerId, { kind: 'friend', from: player.name, friendshipId }));
   }
-  return new Response(null, { status: 204 });
+  return done();
 }

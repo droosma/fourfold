@@ -51,7 +51,7 @@ function TimeLeft({ endsAt }: { endsAt: number }) {
 }
 
 type WaitingProps = {
-  sent: SentInvite;
+  sent: Pick<SentInvite, 'name' | 'pace'>;
   endsAt: number;
   takeBack: ReturnType<typeof useTakeBack>;
   onHome(): void;

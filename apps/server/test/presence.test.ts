@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MyFriends, MyGames, SIGN_MS, VISIBLE_HEADER } from '@fourfold/protocol';
 
 import { askFriend, removeFriend } from '../src/friends.js';
+import { claimOpenGame } from '../src/openGames.js';
 import { patchMe } from '../src/me.js';
 import { ONLINE_MS, SIGN_EVERY_MS } from '../src/presence.js';
 import { ORIGIN, type SignedIn, connect, nextOf, setClock, signIn } from './helpers.js';
@@ -125,6 +126,32 @@ describe('who is online', () => {
     expect(MyGames.parse(await response.json()).open).toEqual([]);
     expect(log).toHaveBeenCalledWith('could not store the sign of life', expect.any(Error));
     expect(await seenAt(ben)).toBeNull();
+    log.mockRestore();
+  });
+
+  it('shows a friend as online when the room of their live game does not answer', async () => {
+    const { ana, ben } = await two();
+    await poll(ben);
+    await claimOpenGame(
+      env.DB,
+      env.GAME_ROOM.newUniqueId().toString(),
+      ben.player.id,
+      START,
+      'live',
+    );
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const room = vi.spyOn(env.GAME_ROOM, 'get').mockReturnValue({
+      fetch: () => Promise.reject(new Error('no room')),
+    } as unknown as ReturnType<typeof env.GAME_ROOM.get>);
+
+    const response = await call('GET', '/api/me/friends', ana);
+    room.mockRestore();
+
+    expect(response.status).toBe(200);
+    expect(MyFriends.parse(await response.json()).friends).toMatchObject([
+      { name: 'Ben', presence: 'online' },
+    ]);
+    expect(log).toHaveBeenCalledWith('could not ask the room', expect.any(Error));
     log.mockRestore();
   });
 

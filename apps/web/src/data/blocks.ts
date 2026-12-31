@@ -45,12 +45,14 @@ export async function loadBlocks(): Promise<MyBlocks | null> {
 const BLOCKED_KEY = 'fourfold.blocked';
 const listeners = new Set<() => void>();
 
+let unstored: string[] = [];
+
 function blockedGames(): string[] {
   try {
     const stored: unknown = JSON.parse(sessionStorage.getItem(BLOCKED_KEY) ?? '[]');
-    return Array.isArray(stored) ? (stored as string[]) : [];
+    return [...(Array.isArray(stored) ? (stored as string[]) : []), ...unstored];
   } catch {
-    return [];
+    return unstored;
   }
 }
 
@@ -59,12 +61,21 @@ function changed(): void {
 }
 
 export function rememberBlocked(gameId: string): void {
-  sessionStorage.setItem(BLOCKED_KEY, JSON.stringify([...blockedGames(), gameId]));
+  try {
+    sessionStorage.setItem(BLOCKED_KEY, JSON.stringify([...blockedGames(), gameId]));
+  } catch {
+    unstored = [...unstored, gameId];
+  }
   changed();
 }
 
 export function forgetBlocked(): void {
-  sessionStorage.removeItem(BLOCKED_KEY);
+  unstored = [];
+  try {
+    sessionStorage.removeItem(BLOCKED_KEY);
+  } catch {
+    console.error('could not forget the blocked games');
+  }
   changed();
 }
 

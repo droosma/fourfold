@@ -238,6 +238,17 @@ describe('a friend link', () => {
     expect(await list(ana)).toMatchObject([{ id, name: null }]);
   });
 
+  it.each([`${OWN}/own`, '/api/friend-link/open', '/api/friend-link/accept'])(
+    'answers 400 at %s to a missing, an empty and a too long code',
+    async (path) => {
+      const [ana] = await two();
+
+      for (const body of [undefined, {}, { code: '' }, { code: 'a'.repeat(101) }]) {
+        expect((await call('POST', path, ana, body)).status).toBe(400);
+      }
+    },
+  );
+
   it('says which own link has a code', async () => {
     const [ana] = await two();
     const { id, code } = await make(ana);

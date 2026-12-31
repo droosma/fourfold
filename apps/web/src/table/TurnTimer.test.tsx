@@ -221,7 +221,7 @@ describe('the menu of the table', () => {
     expect(fireEvent.keyDown(button('Keep playing'), { key: 'Tab' })).toBe(false);
   });
 
-  it('offers only Home after the end of the game', () => {
+  it('offers Home, adding the other player and blocking after the end of the game', () => {
     render(
       <TableMenu
         gameId="g"

@@ -80,6 +80,18 @@ export async function cancelGame(gameId: string): Promise<CancelResult> {
   }
 }
 
+function inDeviceTime(games: MyGames): MyGames {
+  const ahead = games.now === undefined ? 0 : Date.now() - games.now;
+  const shifted = <T extends { endsAt: number | null }>(item: T): T =>
+    item.endsAt === null ? item : { ...item, endsAt: item.endsAt + ahead };
+  return {
+    ...games,
+    open: games.open.map(shifted),
+    rematches: games.rematches.map(shifted),
+    invites: games.invites.map(shifted),
+  };
+}
+
 type Loaded = { games: MyGames | null; failed: boolean; signedOut?: boolean };
 
 export async function loadGames(): Promise<Loaded> {
@@ -90,7 +102,7 @@ export async function loadGames(): Promise<Loaded> {
       return { games: null, failed: true, signedOut: true };
     }
     if (!response.ok) return { games: null, failed: true };
-    return { games: MyGames.parse(await response.json()), failed: false };
+    return { games: inDeviceTime(MyGames.parse(await response.json())), failed: false };
   } catch {
     return { games: null, failed: true };
   }

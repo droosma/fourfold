@@ -78,7 +78,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('Invite a friend', () => {
+describe('Add a friend', () => {
   it('shows no list without links', async () => {
     showFriends();
     expect(await says('No friends yet.')).toBeDefined();
@@ -90,7 +90,7 @@ describe('Invite a friend', () => {
     share(shared);
     showFriends();
 
-    await press('Invite a friend');
+    await press('Add a friend');
 
     expect(await says('Link shared. Who opens it can become your friend.')).toBeDefined();
     expect(shared).toHaveBeenCalledWith({ text: 'Be my friend on Fourfold', url: LINK });
@@ -105,13 +105,19 @@ describe('Invite a friend', () => {
     clipboard(write);
     showFriends();
 
-    await press('Invite a friend');
+    await press('Add a friend');
     expect(await says('Link copied. Send it to your friend.')).toBeDefined();
     expect(write).toHaveBeenCalledWith(LINK);
 
     fails = true;
-    await press('Invite a friend');
+    await press('Add a friend');
     expect(await says(LINK)).toBeDefined();
+
+    fails = false;
+    write.mockClear();
+    await press('Copy');
+    expect(await says('Link copied. Send it to your friend.')).toBeDefined();
+    expect(write).toHaveBeenCalledWith(LINK);
   });
 
   it.each([
@@ -119,13 +125,13 @@ describe('Invite a friend', () => {
     ['fails', 500, 'Could not make the link. Try again.'],
   ])('says so when the request %s', async (_, status, text) => {
     showFriends({ 'POST /api/me/friend-links': answers(status) });
-    await press('Invite a friend');
+    await press('Add a friend');
     expect(await says(text)).toBeDefined();
   });
 
   it('leads to the sign-in when the session ended', async () => {
     showFriends({ 'POST /api/me/friend-links': answers(401) });
-    await press('Invite a friend');
+    await press('Add a friend');
     await waitFor(() => expect(window.location.hash).toBe(signInRoute));
   });
 });

@@ -18,6 +18,8 @@ export const OpenGameItem = z.object({
   yourTurn: z.boolean(),
   endsAt: z.number().int().nullable(),
   waits: z.literal('link').optional(),
+  /** The friend for whom the second seat is kept. */
+  invited: z.string().optional(),
 });
 export type OpenGameItem = z.infer<typeof OpenGameItem>;
 
@@ -57,6 +59,8 @@ export const AlreadyInvited = z.object({
 export type AlreadyInvited = z.infer<typeof AlreadyInvited>;
 
 export const MyGames = z.object({
+  /** The time of the server, to correct the clock of the device. */
+  now: z.number().int().optional(),
   open: z.array(OpenGameItem),
   finished: z.array(FinishedGameItem),
   /** The rematch requests that wait for your answer. */

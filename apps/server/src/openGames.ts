@@ -67,12 +67,15 @@ export async function listOpenGames(
   const { results } = await db
     .prepare(
       `SELECT mine.game_id AS gameId, mine.pace, mine.opened_at AS openedAt, players.name AS opponent,
-         mine.turn, mine.ends_at AS endsAt,
+         mine.turn, mine.ends_at AS endsAt, invited.name AS invited,
          mine.moved_at IS NULL AND theirs.player_id IS NULL AS waits
        FROM open_games mine
        LEFT JOIN open_games theirs
          ON theirs.game_id = mine.game_id AND theirs.player_id != mine.player_id
        LEFT JOIN players ON players.id = theirs.player_id
+       LEFT JOIN game_invites invite
+         ON invite.game_id = mine.game_id AND invite.asker_id = mine.player_id
+       LEFT JOIN players invited ON invited.id = invite.asked_id
        WHERE mine.player_id = ?1
          AND COALESCE(mine.moved_at, mine.opened_at) >= IIF(mine.pace = 'relaxed', ?3, ?2)
        ORDER BY mine.opened_at DESC, mine.game_id`,
@@ -86,11 +89,13 @@ export async function listOpenGames(
       turn: number | null;
       endsAt: number | null;
       waits: number;
+      invited: string | null;
     }>();
-  return results.map(({ turn, waits, ...item }) => ({
+  return results.map(({ turn, waits, invited, ...item }) => ({
     ...item,
     yourTurn: turn === 1,
     ...(waits === 1 && item.pace === 'relaxed' && { endsAt: item.openedAt + RELAXED_LINK_MS }),
     ...(waits === 1 && { waits: 'link' as const }),
+    ...(waits === 1 && invited !== null && { invited }),
   }));
 }

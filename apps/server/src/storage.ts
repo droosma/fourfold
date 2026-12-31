@@ -28,6 +28,7 @@ export type Room = {
   removalFailures?: number;
   starter?: PlayerIndex;
   rematch?: Rematch;
+  staleClaims?: { ids: string[]; at: number; attempts: number };
   seats: [Seat, Seat];
 };
 

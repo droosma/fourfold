@@ -9,6 +9,17 @@
   position: absolute;
 }
 
+.quiet {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 .title {
   margin: 0 0 8px;
   font-size: 20px;

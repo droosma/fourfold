@@ -65,6 +65,9 @@ export async function listInviteItems(
          invite.asked_at AS askedAt, invite.expires_at AS endsAt
        FROM game_invites invite JOIN players ON players.id = invite.asker_id
        WHERE invite.asked_id = ?1 AND invite.expires_at > ?2
+         AND NOT EXISTS (
+           SELECT 1 FROM open_games WHERE game_id = invite.game_id AND player_id = ?1
+         )
        ORDER BY invite.asked_at DESC, invite.game_id`,
     )
     .bind(playerId, now)

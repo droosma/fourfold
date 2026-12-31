@@ -1,10 +1,11 @@
 import { createDeck, newGame, playGame, viewFor } from '@fourfold/engine';
 import type { GameEvent, GameState, PlayerIndex } from '@fourfold/engine';
+import { SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 
 import type { Room, StoredGame } from '../src/storage.js';
 import { messagesFor } from '../src/views.js';
-import { connect, dealtRoom, nextOf, readStorage, signIn } from './helpers.js';
+import { ORIGIN, connect, dealtRoom, nextOf, readStorage, signIn, untilSaved } from './helpers.js';
 
 const deck = createDeck();
 const allIds = [...deck.cards, ...deck.frost].map((card) => card.id);
@@ -110,5 +111,70 @@ describe('privacy of a whole game', () => {
       });
       expect(state.result).not.toBeNull();
     }
+  });
+});
+
+describe('privacy of a block', () => {
+  it('tells the blocked player nothing and puts no id of another player in a reply', async () => {
+    const { gameId, players, clients, stub } = await dealtRoom();
+    const [ana, bo] = players;
+    const cy = await signIn(Date.now(), 'Cy');
+    clients[0]!.send(JSON.stringify({ type: 'resign' }));
+    for (const client of clients) {
+      await nextOf(client, 'events');
+      await nextOf(client, 'state');
+      await nextOf(client, 'gameOver');
+    }
+    await untilSaved(stub);
+
+    const replies = new Map<typeof ana, string[]>([ana, bo, cy].map((player) => [player, []]));
+    const call = async (player: typeof ana, method: string, path: string, body?: unknown) => {
+      const response = await SELF.fetch(`${ORIGIN}${path}`, {
+        method,
+        headers: { cookie: player.cookie, origin: ORIGIN },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+      });
+      const text = await response.text();
+      replies.get(player)!.push(text);
+      return { status: response.status, text };
+    };
+
+    const link = JSON.parse((await call(ana, 'POST', '/api/me/friend-links')).text) as {
+      code: string;
+    };
+    expect((await call(ana, 'POST', '/api/me/blocks', { gameId })).status).toBe(204);
+
+    for (const path of ['/api/friend-link/open', '/api/friend-link/accept']) {
+      const blocked = await call(bo, 'POST', path, { code: link.code });
+      const unknown = await call(bo, 'POST', path, { code: 'no-such-code' });
+      expect(blocked).toEqual(unknown);
+    }
+    expect(await call(bo, 'POST', `/api/games/${gameId}/friend`)).toEqual({
+      status: 200,
+      text: JSON.stringify({ friend: 'asked' }),
+    });
+    expect((await call(bo, 'GET', `/api/games/${gameId}/friend`)).text).toBe(
+      JSON.stringify({ friend: 'asked' }),
+    );
+    clients[1]!.send(JSON.stringify({ type: 'rematch' }));
+    expect(await nextOf(clients[1]!, 'gameOver')).toMatchObject({ rematchVotes: [false, true] });
+    await nextOf(clients[0]!, 'gameOver');
+
+    for (const player of [ana, bo, cy]) {
+      for (const path of ['me', 'me/games', 'me/friends', 'me/friend-links', 'me/blocks']) {
+        expect((await call(player, 'GET', `/api/${path}`)).status).toBe(200);
+      }
+    }
+    expect(JSON.parse(replies.get(ana)!.at(-3)!)).toEqual({ friends: [], requests: [] });
+    expect(JSON.parse(replies.get(ana)!.at(-4)!)).toMatchObject({ rematches: [], invites: [] });
+    expect(replies.get(bo)!.join('')).not.toMatch(/block(?!s":\[\])/);
+
+    const frames = [clients[0]!.frames, clients[1]!.frames, []];
+    [ana, bo, cy].forEach((player, index) => {
+      const seen = [...replies.get(player)!, ...frames[index]!].join('');
+      for (const other of [ana, bo, cy].filter((each) => each !== player)) {
+        expect(seen).not.toContain(other.player.id);
+      }
+    });
   });
 });

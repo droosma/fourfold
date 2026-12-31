@@ -150,17 +150,19 @@ export function ResultSheet({ game, result, onPlayAgain, onLook, onHome }: Props
               Play again
             </button>
           )}
-          <button
-            ref={onPlayAgain ? undefined : first}
-            type="button"
-            className={buttons.button}
-            onClick={onLook}
-          >
-            Look at the forests
-          </button>
-          <button type="button" className={buttons.button} onClick={onHome}>
-            Home
-          </button>
+          <div className={styles.pair}>
+            <button
+              ref={onPlayAgain ? undefined : first}
+              type="button"
+              className={buttons.button}
+              onClick={onLook}
+            >
+              Look at the forests
+            </button>
+            <button type="button" className={buttons.button} onClick={onHome}>
+              Home
+            </button>
+          </div>
         </div>
       </div>
     </div>
