@@ -103,7 +103,7 @@ describe('TableScreen', () => {
   it.each<[string, Changes, Partial<BotGame>]>([
     ['with 10 cards', { player: { hand: deck.slice(0, 10) } }, {}],
     ['during the turn of the bot', { current: 1 }, { thinking: true }],
-    ['after the end', { result: { scores: [0, 0], winners: [0, 1] } }, {}],
+    ['after the end', { result: { scores: [0, 0], winners: [0, 1], reason: 'completed' } }, {}],
   ])('does not let the player draw %s', (_, changes, game) => {
     show(changes, game);
     if (changes.result) press('Look at the forests');
@@ -162,7 +162,7 @@ describe('TableScreen', () => {
   });
 
   it('closes the result to show the forests and opens it again', () => {
-    show({ result: { scores: [0, 0], winners: [0, 1] } });
+    show({ result: { scores: [0, 0], winners: [0, 1], reason: 'completed' } });
     expect(screen.getByRole('dialog', { name: 'A draw' })).toBeDefined();
     press('Look at the forests');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -228,7 +228,7 @@ describe('TableScreen', () => {
     it('closes on a look at the forests, so the result can be shown again', () => {
       const { update } = show();
       press(cardLabel(open[0]!));
-      update({ result: { scores: [0, 0], winners: [0, 1] } });
+      update({ result: { scores: [0, 0], winners: [0, 1], reason: 'completed' } });
       press('Look at the forests');
       expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull();
       expect(document.activeElement).toBe(button('Show the result'));
@@ -243,7 +243,7 @@ describe('TableScreen', () => {
     const { update } = show({ player });
     fireEvent.click(within(handRegion()).getByRole('button'));
     press(/^Alder/);
-    update({ player, result: { scores: [0, 0], winners: [0, 1] } });
+    update({ player, result: { scores: [0, 0], winners: [0, 1], reason: 'completed' } });
     expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'A draw' })]);
     press('Look at the forests');
     expect(screen.queryByRole('dialog')).toBeNull();

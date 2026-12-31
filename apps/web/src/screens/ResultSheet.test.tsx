@@ -25,7 +25,7 @@ function show(winners: PlayerIndex[]) {
     ...base,
     forest,
     score,
-    result: { scores: [score.total, 0], winners },
+    result: { scores: [score.total, 0], winners, reason: 'completed' },
   };
   const props = { view, onPlayAgain: vi.fn(), onLook: vi.fn(), onHome: vi.fn() };
   render(<ResultSheet {...props} />);

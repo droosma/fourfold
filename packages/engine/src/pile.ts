@@ -4,12 +4,16 @@ import type { Card } from './cards';
 import { scoreSeat } from './scoring';
 import type { GameResult, GameState, PlayerIndex } from './state';
 
-function resultOf(state: GameState): GameResult {
+export function scoresOf(state: GameState): number[] {
   const forests = state.players.map((player) => player.forest);
-  const scores = forests.map((_, seat) => scoreSeat(forests, seat).total);
+  return forests.map((_, seat) => scoreSeat(forests, seat).total);
+}
+
+function resultOf(state: GameState): GameResult {
+  const scores = scoresOf(state);
   const best = Math.max(...scores);
   const winners = ([0, 1] as const).filter((player: PlayerIndex) => scores[player] === best);
-  return { scores, winners };
+  return { scores, winners, reason: 'completed' };
 }
 
 export function takeTop(state: GameState): {

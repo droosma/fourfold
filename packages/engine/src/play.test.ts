@@ -134,7 +134,7 @@ describe('play', () => {
     });
     const { state, events } = apply(before, move(hornbeam, asTree, spare.slice(0, 3)));
 
-    expect(state.result).toEqual({ scores: [7, 0], winners: [0] });
+    expect(state.result).toEqual({ scores: [7, 0], winners: [0], reason: 'completed' });
     expect(state.floor).toHaveLength(11);
     expect(state.current).toBe(0);
     expect(events.map((event) => event.type)).toEqual(['played', 'frost', 'gameEnded']);

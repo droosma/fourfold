@@ -30,7 +30,8 @@ describe('takeTop', () => {
     { forests: [[hornbeam], []], scores: [7, 0], winners: [0] },
     { forests: [[], [hornbeam]], scores: [0, 7], winners: [1] },
     { forests: [[hornbeam], [hornbeam]], scores: [7, 7], winners: [0, 1] },
-  ])('ends the game at the third frost card with scores $scores', ({ forests, ...result }) => {
+  ])('ends the game at the third frost card with scores $scores', ({ forests, ...expected }) => {
+    const result = { ...expected, reason: 'completed' };
     const state = gameWith(
       { frost: 2, pile: [frost, trees[0]!] },
       { 0: { forest: forests[0] }, 1: { forest: forests[1] } },

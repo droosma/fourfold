@@ -41,10 +41,19 @@ const isSavedGame = (value: unknown): value is SavedGame =>
   BOT_LEVELS.some((level) => level === value.level) &&
   isState(value.state);
 
+function withReason(game: SavedGame): SavedGame {
+  const { result } = game.state;
+  if (!result) return game;
+  return {
+    ...game,
+    state: { ...game.state, result: { ...result, reason: result.reason ?? 'completed' } },
+  };
+}
+
 export function loadGame(): SavedGame | null {
   try {
     const stored: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? 'null');
-    return isSavedGame(stored) ? stored : null;
+    return isSavedGame(stored) ? withReason(stored) : null;
   } catch {
     return null;
   }

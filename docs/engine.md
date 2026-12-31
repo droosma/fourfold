@@ -37,6 +37,7 @@ All files are in `packages/engine/src`.
 | `play.ts` | the play of one card |
 | `effects.ts` | effects and match bonuses |
 | `pile.ts` | the draw from the pile, frost and the end |
+| `concede.ts` | the end by a resign or a timeout |
 | `scoring.ts` | the points |
 | `moves.ts` | help to find legal moves |
 | `view.ts` | what one player may see |
@@ -77,6 +78,7 @@ points of the tree (`tree`), the points of each guest by side (`guests`) and the
 | --- | --- |
 | `newGame(seed, starter)` | deals a new game. `starter` is the seat (0 or 1) that begins |
 | `applyAction(state, player, action)` | does one action. It returns a `Result` with `{ state, events }` or an error |
+| `concede(state, loser, reason)` | ends the game for the seat `loser`. `reason` is `resign` or `timeout`. The other seat wins, also with fewer points. It returns a `Result` with `{ state, events }`, or `game-over` |
 | `takeTop(state)` | takes the top card of the pile and lays frost cards aside. It returns `{ state, card, events }` |
 | `viewFor(state, seat)` | gives what the player in `seat` may see |
 | `eventsFor(events, seat)` | hides the cards in events that the player in `seat` may not see |
@@ -127,7 +129,10 @@ so you can save it as JSON.
 | `floor` | the open cards on the forest floor |
 | `frost` | the number of frost cards that came out |
 | `players` | two times `{ hand, forest, canSwap }` |
-| `result` | `null`, or `{ scores, winners }` when the game ended |
+| `result` | `null`, or `{ scores, winners, reason }` when the game ended |
+
+`reason` is `completed` when the third frost card came out, and `resign` or `timeout`
+after `concede`. The `scores` are those at the end of the game.
 
 A `forest` is a list of trees. Each tree has a `cardId`, a `kind` (a tree kind or
 `bare`) and `guests` by side. The id of a bare tree does not tell which card it is.
@@ -196,7 +201,7 @@ The events tell what one action did, in order.
 | `floorCleared` | `count` | the cards on the forest floor left the game |
 | `frost` | `count` | a frost card came out |
 | `turnEnded` | `player`, `next` | the turn ended |
-| `gameEnded` | `result` | the third frost card came out. No `turnEnded` follows |
+| `gameEnded` | `result` | the game ended. No `turnEnded` follows. `concede` gives only this event |
 
 `eventsFor` changes only events of the other player:
 
