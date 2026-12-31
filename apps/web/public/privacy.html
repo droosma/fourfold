@@ -41,8 +41,11 @@
         </li>
         <li>
           The game itself: the id and the name of both players, whether each of you is connected and
-          to which version of the server, the cards, whose turn it is, the result, and the times of
-          the start, of the last move and of the end of the turn.
+          to which version of the server, the cards, whose turn it is, the number of turns of each,
+          the result, and the times of the start, of the last move and of the end of the turn. An
+          Anytime game also keeps a list of its moves, with the time of each, to tell you what the
+          other player did. After a rematch request, the game keeps who agreed, when it was first
+          asked and the next game.
         </li>
         <li>
           The result of each finished game: the game, whether it was Live or Anytime, when it
@@ -63,9 +66,10 @@
       </ul>
       <p>
         A Live game that waits for its second player is deleted after 10 minutes, and an Anytime
-        game after 7 days. A finished game is deleted one day after its end. A game that is not
-        finished is deleted one day after its last move when it is Live, and 14 days after it when
-        it is Anytime. The result of a finished game stays. A game that ends without a result leaves
+        game after 7 days. A finished game is deleted one day after its end, or later while a
+        rematch request waits or while its result is not yet stored. A game that is not finished is
+        deleted one day after its last move when it is Live, and 14 days after it when it is
+        Anytime. The result of a finished game stays. A game that ends without a result leaves
         nothing behind.
       </p>
 
@@ -104,7 +108,8 @@
       <p>
         The other player of a game sees your name, the cards you play and whether you are connected.
         Anyone who has the link to a game that waits for its second player can join it, and then
-        sees your name. A player you ask to be friends sees your name, and so do your friends.
+        sees your name. The other player also sees your name in their list of finished games and in
+        a rematch request. A player you ask to be friends sees your name, and so do your friends.
       </p>
 
       <h2>Where it is kept</h2>

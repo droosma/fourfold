@@ -4,7 +4,8 @@ A card game for phone and computer in which you build your own landscape: large
 cards in a row, with smaller cards tucked in on their four sides.
 
 **Status: first version.** You can play one game against the bot in the web app. You
-can also sign in to an account and play a live game with someone through a link.
+can also sign in to an account and play with someone through a link, live or with
+turns over days.
 Nothing is deployed: the owner puts the site online with
 [docs/deploy.md](docs/deploy.md). Read [DESIGN.md](DESIGN.md) for what is decided,
 [HANDOFF.md](HANDOFF.md) for where the work stands, [docs/rules.md](docs/rules.md)

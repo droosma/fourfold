@@ -54,7 +54,7 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile**, the open games and, after a sign-in, **My games** with how many games wait for you |
+| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile**, the open games, the [rematch](#rematch) requests and, after a sign-in, **My games** with how many games wait for you |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
 | New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
@@ -193,7 +193,9 @@ and comes back.
   left. Tap a row to open the game.
 - A game that waits for its link also has **Share the link** and **Cancel game**, which
   asks once.
-- **Finished** has the result and both scores, your score first.
+- **Finished** has the last [finished games](server.md#finished-games): the result,
+  both scores with your score first, and Live or Anytime. After a resignation or a
+  timeout, the row also says who did it.
 
 The list loads again when the page comes back. When a load fails, the screen says so and
 has **Try again**.
@@ -220,7 +222,7 @@ All folders are in `apps/web/src`.
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
 | `noEval.ts` | turns `eval` off in `zod` |
-| `data/` | the calls to the server, the signed-in player, the games of the player, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
+| `data/` | the calls to the server, the signed-in player, the games, statistics and rematches of the player, the choice between Live and Anytime, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 | `pwa/` | the offer to install (`install.ts`, `InstallOffer.tsx`) and the tests of the manifest, `public/sw.js` and `public/recover.js` |
@@ -277,6 +279,7 @@ The game is in the local storage of the browser:
 | --- | --- |
 | `fourfold.game` | the level of the bot and the full state of one game |
 | `fourfold.level` | the level that you chose last |
+| `fourfold.pace` | the kind of game that you chose last, `live` or `relaxed` |
 | `fourfold.signedIn` | present while a player is signed in here |
 | `fourfold.made` | the ids of the last 20 games that this device made, until sign-out or account deletion |
 
