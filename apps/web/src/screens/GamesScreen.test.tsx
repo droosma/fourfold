@@ -129,6 +129,35 @@ describe('GamesScreen', () => {
     expect(writeText).toHaveBeenCalledWith(`${location.origin}/#/game/abc?invite=1&pace=relaxed`);
   });
 
+  const waiting = () => list({ open: [open('abc', { opponent: null, waits: 'link' })] });
+
+  it('shows the link as text when it cannot be copied', async () => {
+    const writeText = vi.fn(() => Promise.reject(new Error('refused')));
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    show(waiting());
+    await press('Copy the link');
+    expect(
+      await screen.findByText(`${location.origin}/#/game/abc?invite=1&pace=relaxed`),
+    ).toBeDefined();
+  });
+
+  it('sends a player whose session ended to the sign-in on cancelling', async () => {
+    window.location.hash = '';
+    show(waiting(), {
+      'DELETE /api/games/abc/invite': () => new Response(null, { status: 401 }),
+    });
+    await press('Cancel game');
+    await press('Stop game');
+    await waitFor(() => expect(window.location.hash).toBe('#/signin?returnTo=%23%2Fgames'));
+  });
+
+  it('says that the server is away', async () => {
+    fakeServer({ 'GET /api/me': () => new Response(null, { status: 500 }) });
+    render(<GamesScreen onHome={vi.fn()} onOpenGame={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeDefined();
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
   it('cancels a game that waits for its link after asking once', async () => {
     let status = 500;
     let games = [open('abc', { pace: 'live', opponent: null, endsAt: null, waits: 'link' })];

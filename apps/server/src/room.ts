@@ -695,7 +695,7 @@ export class GameRoom extends DurableObject<Env> {
       if (rematch.gameId !== undefined) {
         return noRematch();
       }
-      delete room.rematch;
+      await this.dropRematch(room);
       await this.storeRematch(room, game);
       await this.forgetRequest(room.gameId);
       this.sendResult(room, game, { reason: 'declined', seat });
@@ -717,7 +717,10 @@ export class GameRoom extends DurableObject<Env> {
 
   private async openRematch(room: Room, game: StoredGame): Promise<RematchRefusal> {
     const rematch = room.rematch!;
-    const id = this.env.GAME_ROOM.newUniqueId();
+    const id =
+      rematch.pendingId === undefined
+        ? this.env.GAME_ROOM.newUniqueId()
+        : this.env.GAME_ROOM.idFromString(rematch.pendingId);
     const gameId = id.toString();
     let refused: RematchRefusal;
     let created = false;
@@ -748,17 +751,15 @@ export class GameRoom extends DurableObject<Env> {
       console.error('could not open the rematch', error);
     }
     delete rematch.retryAt;
+    delete rematch.pendingId;
     if (created) {
       rematch.gameId = gameId;
     } else {
-      try {
-        await removeOpenGame(this.env.DB, gameId);
-      } catch (error) {
-        console.error('could not remove the open game', error);
-      }
+      await this.removeClaim(gameId);
       if (refused) {
         delete room.rematch;
       } else {
+        rematch.pendingId = gameId;
         rematch.retryAt = Date.now() + REMATCH_RETRY_MS;
       }
     }
@@ -810,7 +811,7 @@ export class GameRoom extends DurableObject<Env> {
     if (endsAt === null || endsAt > Date.now()) {
       return false;
     }
-    delete room.rematch;
+    await this.dropRematch(room);
     await putRoom(this.ctx.storage, room);
     await this.forgetRequest(room.gameId);
     return true;
@@ -832,6 +833,22 @@ export class GameRoom extends DurableObject<Env> {
       await putRoom(this.ctx.storage, room);
     }
     return expired;
+  }
+
+  private async dropRematch(room: Room): Promise<void> {
+    const pendingId = room.rematch?.pendingId;
+    delete room.rematch;
+    if (pendingId !== undefined) {
+      await this.removeClaim(pendingId);
+    }
+  }
+
+  private async removeClaim(gameId: string): Promise<void> {
+    try {
+      await removeOpenGame(this.env.DB, gameId);
+    } catch (error) {
+      console.error('could not remove the open game', error);
+    }
   }
 
   private async storeRematch(room: Room, game: StoredGame): Promise<void> {

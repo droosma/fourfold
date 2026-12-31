@@ -1,6 +1,11 @@
 import { chooseAction } from '@fourfold/engine';
 import { MyGames } from '@fourfold/protocol';
-import { SELF, evictDurableObject, runDurableObjectAlarm } from 'cloudflare:test';
+import {
+  SELF,
+  evictDurableObject,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -120,6 +125,23 @@ describe('the save of a finished game', () => {
     expect(summaries.map(({ trees }) => trees)).toEqual(
       state.players.map(({ forest }) => forest.length),
     );
+  });
+
+  it('counts no turns before the deploy for a game that was stored without them', async () => {
+    const room = await dealtRoom();
+    await runInDurableObject(room.stub, async (_room, { storage }) => {
+      const stored = (await storage.get<Record<string, unknown>>('game'))!;
+      delete stored.turns;
+      await storage.put('game', stored);
+    });
+
+    await resign(room, 0);
+    await untilSaved(room.stub);
+
+    const { seats } = await rowsOf(room.gameId);
+    expect(seats.map((row) => (JSON.parse(row.summary) as { turns: number }).turns)).toEqual([
+      0, 0,
+    ]);
   });
 
   it('tries again after 5 and 10 seconds when D1 fails twice, also after a restart', async () => {

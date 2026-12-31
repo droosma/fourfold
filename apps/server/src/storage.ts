@@ -14,6 +14,7 @@ export type Rematch = {
   votes: [boolean, boolean];
   askedAt: number;
   gameId?: string;
+  pendingId?: string;
   retryAt?: number;
   hiddenFrom?: PlayerIndex;
 };
