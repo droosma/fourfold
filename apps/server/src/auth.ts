@@ -29,7 +29,9 @@ export async function playerOf(
   return player && { player, setCookie: session.setCookie };
 }
 
+export const appOrigin = (request: Request, env: Env) =>
+  env.APP_ORIGIN || new URL(request.url).origin;
+
 export function sameOrigin(request: Request, env: Env): boolean {
-  const appOrigin = env.APP_ORIGIN || new URL(request.url).origin;
-  return request.headers.get('Origin') === appOrigin;
+  return request.headers.get('Origin') === appOrigin(request, env);
 }

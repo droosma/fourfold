@@ -1,5 +1,6 @@
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import type { Env } from './env.js';
+import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
 import { endSession } from './sessions.js';
 
@@ -22,6 +23,12 @@ export default {
     }
     if (request.method === 'GET' && pathname === '/api/auth/config') {
       return Response.json({ dev: devSignInAllowed(request, env) });
+    }
+    if (request.method === 'GET' && pathname === '/api/auth/google/start') {
+      return startGoogle(request, env);
+    }
+    if (request.method === 'GET' && pathname === '/api/auth/google/callback') {
+      return finishGoogle(request, env);
     }
     if (request.method === 'POST' && pathname === '/api/auth/signout') {
       return signOut(request, env);
