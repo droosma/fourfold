@@ -233,7 +233,8 @@ server keeps only a hash of the code, so the device that made the link keeps the
 Each row of **Your links** has the name of the link (or its date), the time left and
 how many friends joined. **⋯** gives **Share** (or **Copy**), **Rename**, **7 more
 days** and **Stop**, which asks once. With two or more links there is **Stop all
-links**. A link that this device did not make has no **Share**, and the row says so.
+links**, which also asks once. When the list does not load, the screen says so and has
+**Try again**. A link that this device did not make has no **Share**, and the row says so.
 
 The app takes the code out of the address at once, goes to `#/friend` and keeps the
 code in the tab, also through the sign-in. So no address of the server has the code. A
@@ -324,7 +325,7 @@ The game is in the local storage of the browser:
 | `fourfold.pace` | the kind of game that you chose last, `live` or `relaxed` |
 | `fourfold.signedIn` | present while a player is signed in here |
 | `fourfold.made` | the ids of the last 20 games that this device made, until sign-out or account deletion |
-| `fourfold.friendLinks.<player id>` | the codes of the friend links that this device made, until account deletion |
+| `fourfold.friendLinks.<player id>` | the codes of the friend links that this device made, until the list loads without the link, or account deletion |
 
 The code of an opened friend link is in `sessionStorage` under `fourfold.friendLink`,
 until you answer it or close the tab.
