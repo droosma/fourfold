@@ -42,6 +42,7 @@ export function ResultRematch({ seat, opponent, online }: Props) {
   const { text, ask, decline } = stageOf(online, seat, opponent);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  if (failed && !decline) setFailed(false);
   const line = useRef<HTMLParagraphElement>(null);
   const mounted = useRef(true);
 

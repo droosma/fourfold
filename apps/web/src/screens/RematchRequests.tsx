@@ -33,6 +33,7 @@ export function RematchRequests({ requests, returnTo, onOpenGame, onChanged }: P
   const [message, setMessage] = useState<string | null>(null);
   const [answered, setAnswered] = useState<string[]>([]);
   const mounted = useRef(true);
+  const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -49,6 +50,7 @@ export function RematchRequests({ requests, returnTo, onOpenGame, onChanged }: P
   const signIn = () => window.location.replace(signInHash(returnTo));
 
   async function accept(request: RematchItem) {
+    list.current?.focus();
     setBusy(true);
     setMessage(null);
     const result = await acceptRematch(request.gameId);
@@ -61,6 +63,7 @@ export function RematchRequests({ requests, returnTo, onOpenGame, onChanged }: P
   }
 
   async function decline(request: RematchItem) {
+    list.current?.focus();
     setBusy(true);
     setMessage(null);
     const result = await declineRematch(request.gameId);
@@ -72,7 +75,7 @@ export function RematchRequests({ requests, returnTo, onOpenGame, onChanged }: P
   }
 
   return (
-    <div className={styles.requests} role="status">
+    <div ref={list} className={styles.requests} role="status" tabIndex={-1}>
       {requests
         .filter((request) => !answered.includes(idOf(request)))
         .map((request) => (
