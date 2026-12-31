@@ -3,7 +3,8 @@
 `apps/web` (`@fourfold/web`) is the game in the browser: one player against the bot,
 made for a phone. It uses React and Vite, and gets all rules and the bot from
 [the engine](engine.md). The home screen and the game against the bot need no server
-and no account. Only [sign-in](web/sign-in.md) calls the server.
+and no account. Only [sign-in](web/sign-in.md) and the
+profile call the server.
 
 ## Run it
 
@@ -23,9 +24,10 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Start a game**, **Continue** when there is a saved game, and **How to play** |
+| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Start a game**, **Continue** when there is a saved game, **How to play** and **Profile** |
 | Game | `#/game` | the table |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
+| Profile | `#/profile` | the name of the player, **Change name**, **Sign out** and **Delete account**. See [sign-in](web/sign-in.md#the-profile) |
 | Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
 
 **Start a game** replaces the saved game. When you open `#/game` without a saved
@@ -66,7 +68,7 @@ All folders are in `apps/web/src`.
 | Path | Content |
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
-| `screens/` | the home, table, result, rules and sign-in screens, and the name sheet |
+| `screens/` | the home, table, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
 | `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |

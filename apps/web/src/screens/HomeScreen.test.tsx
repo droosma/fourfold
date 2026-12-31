@@ -3,7 +3,13 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { HomeScreen } from './HomeScreen';
 
 function show(saved = false) {
-  const props = { saved, onStart: vi.fn(), onContinue: vi.fn(), onRules: vi.fn() };
+  const props = {
+    saved,
+    onStart: vi.fn(),
+    onContinue: vi.fn(),
+    onRules: vi.fn(),
+    onProfile: vi.fn(),
+  };
   const view = render(<HomeScreen {...props} />);
   return { ...props, ...view };
 }
@@ -75,5 +81,11 @@ describe('HomeScreen', () => {
     const { onRules } = show();
     press('How to play');
     expect(onRules).toHaveBeenCalledOnce();
+  });
+
+  it('opens the profile', () => {
+    const { onProfile } = show();
+    press('Profile');
+    expect(onProfile).toHaveBeenCalledOnce();
   });
 });

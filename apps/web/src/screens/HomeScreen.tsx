@@ -10,11 +10,12 @@ type Props = {
   onStart(level: BotLevel): void;
   onContinue(): void;
   onRules(): void;
+  onProfile(): void;
 };
 
 const LEVEL_NAMES: Record<BotLevel, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
-export function HomeScreen({ saved, onStart, onContinue, onRules }: Props) {
+export function HomeScreen({ saved, onStart, onContinue, onRules, onProfile }: Props) {
   const [level, setLevel] = useState(loadLevel);
 
   const choose = (next: BotLevel) => {
@@ -53,6 +54,9 @@ export function HomeScreen({ saved, onStart, onContinue, onRules }: Props) {
         )}
         <button type="button" className={buttons.button} onClick={onRules}>
           How to play
+        </button>
+        <button type="button" className={buttons.button} onClick={onProfile}>
+          Profile
         </button>
       </div>
     </div>

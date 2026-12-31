@@ -53,10 +53,19 @@ export function usePlayer() {
     setState({ status: 'signed-out' });
   }, []);
 
+  const deleteAccount = useCallback(async (): Promise<void> => {
+    const response = await apiFetch('/api/me', { method: 'DELETE' });
+    if (!response.ok && response.status !== 401) {
+      throw new Error(`DELETE /api/me answered HTTP ${response.status}`);
+    }
+    forgetTestPlayer();
+    setState({ status: 'signed-out' });
+  }, []);
+
   const reload = useCallback(() => {
     setState({ status: 'loading' });
     setAttempt((count) => count + 1);
   }, []);
 
-  return { state, rename, signOut, reload };
+  return { state, rename, signOut, deleteAccount, reload };
 }

@@ -55,6 +55,24 @@ describe('usePlayer', () => {
     expect(player.current.state).toEqual({ status: 'signed-out' });
   });
 
+  it.each([204, 401])('is signed out after a delete that answers %i', async (status) => {
+    const calls = fakeServer({
+      'GET /api/me': () => Response.json(robin),
+      'DELETE /api/me': () => new Response(null, { status }),
+    });
+    const player = await load();
+    await act(() => player.current.deleteAccount());
+    expect(player.current.state).toEqual({ status: 'signed-out' });
+    expect(calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/api/me' });
+  });
+
+  it('keeps the player when a delete fails', async () => {
+    fakeServer({ 'GET /api/me': () => Response.json(robin) });
+    const player = await load();
+    await expect(player.current.deleteAccount()).rejects.toThrow('404');
+    expect(player.current.state.status).toBe('signed-in');
+  });
+
   it('keeps the player when a sign-out fails', async () => {
     fakeServer({ 'GET /api/me': () => Response.json(robin) });
     const player = await load();

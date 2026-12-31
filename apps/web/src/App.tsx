@@ -9,18 +9,21 @@ import { TableScreen } from './screens/TableScreen';
 import { AppFrame } from './ui/AppFrame';
 import { RulesScreen } from './screens/RulesScreen';
 import { SignInScreen } from './screens/SignInScreen';
+import { ProfileScreen } from './screens/ProfileScreen';
 
-export type Route = 'home' | 'game' | 'rules' | 'signin';
+export type Route = 'home' | 'game' | 'rules' | 'profile' | 'signin';
 
 const HASHES: Record<Exclude<Route, 'signin'>, string> = {
   home: '#/',
   game: '#/game',
   rules: '#/rules',
+  profile: '#/profile',
 };
 
 function routeOf(hash: string): Route {
   if (hash === HASHES.game) return 'game';
   if (hash === HASHES.rules) return 'rules';
+  if (hash === HASHES.profile) return 'profile';
   if (isSignInHash(hash)) return 'signin';
   return 'home';
 }
@@ -66,6 +69,7 @@ export function App() {
           }}
           onContinue={() => go('game')}
           onRules={() => go('rules')}
+          onProfile={() => go('profile')}
         />
       )}
       {route === 'game' && (
@@ -81,6 +85,7 @@ export function App() {
         />
       )}
       {route === 'rules' && <RulesScreen onBack={() => go('home')} />}
+      {route === 'profile' && <ProfileScreen onHome={() => go('home')} />}
       {route === 'signin' && <SignInScreen {...readSignInHash(hash)} onHome={() => go('home')} />}
     </AppFrame>
   );
