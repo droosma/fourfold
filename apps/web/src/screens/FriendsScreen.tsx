@@ -13,9 +13,8 @@ const RETURN_TO = '#/friends';
 
 const signIn = () => window.location.replace(signInHash(RETURN_TO));
 
-function limitText({ error, player }: FriendLimit, name: string): string {
-  const what = error === 'too-many-friends' ? '100 friends' : '100 open requests';
-  return player === 'you' ? `You already have ${what}.` : `${name} already has ${what}.`;
+function limitText({ player }: FriendLimit, name: string): string {
+  return player === 'you' ? 'You already have 100 friends.' : `${name} already has 100 friends.`;
 }
 
 type RequestProps = { request: FriendItem; busy: boolean; onAccept(): void; onDecline(): void };
