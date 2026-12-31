@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createGame } from '../data/games';
 import { usePace } from '../data/pace';
 import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
+import { useMounted } from '../ui/useMounted';
 import { Notice } from './Notice';
 import { PaceChoice } from './PaceChoice';
 import { ServerAway } from './ServerAway';
@@ -23,14 +24,7 @@ export function NewGameScreen({ onHome }: { onHome(): void }) {
   const ready = state.status === 'signed-in' && !mustSignIn;
   const [pace, setPace] = usePace();
   const [asked, setAsked] = useState(false);
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
 
   useEffect(() => {
     if (mustSignIn) window.location.replace(signInHash(RETURN_TO));

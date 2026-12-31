@@ -1,9 +1,10 @@
 import type { PlayerIndex } from '@fourfold/engine';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { RematchState } from '../data/gameConnection';
 import { signInHash } from '../data/signInRoute';
 import type { OnlineTable } from '../table/tableGame';
 import buttons from '../ui/Button.module.css';
+import { useMounted } from '../ui/useMounted';
 import styles from './ResultSheet.module.css';
 
 type Props = { seat: PlayerIndex; opponent: string; online: OnlineTable };
@@ -44,14 +45,7 @@ export function ResultRematch({ seat, opponent, online }: Props) {
   const [failed, setFailed] = useState(false);
   if (failed && !decline) setFailed(false);
   const line = useRef<HTMLParagraphElement>(null);
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
 
   function playAgain() {
     setFailed(false);

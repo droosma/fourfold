@@ -1,4 +1,5 @@
 import { chooseAction } from '@fourfold/engine';
+import { MyGames } from '@fourfold/protocol';
 import { SELF, evictDurableObject, runDurableObjectAlarm } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
@@ -168,7 +169,12 @@ describe('the save of a finished game', () => {
     await runDurableObjectAlarm(room.stub);
 
     await vi.waitFor(async () => expect((await readStorage(room.stub)).keys).toEqual([]));
-    expect((await rowsOf(room.gameId)).games).toHaveLength(1);
+    for (const { cookie } of room.players) {
+      const response = await SELF.fetch(`${ORIGIN}/api/me/games`, { headers: { cookie } });
+      expect(MyGames.parse(await response.json()).finished).toMatchObject([
+        { gameId: room.gameId },
+      ]);
+    }
   });
 
   it('keeps the game of the other player, without the deleted account', async () => {
