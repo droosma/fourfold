@@ -140,7 +140,9 @@ the game is made. The app then shows the link of the game,
 The link works for 10 minutes. When the server gives no answer to the request for a
 game, the app does not ask again: Home lists the game if it was made.
 
-Home lists the open games, with **Your turn** or **Their turn**. Tap one to open it.
+Home lists the open games, with **Your turn** or **Their turn**. A game before the
+deal shows **Share the link** while nobody else has a seat, and else
+**Not started**. Tap a game to open it. When the list cannot load, Home says so.
 
 ### The invite link
 
@@ -163,14 +165,17 @@ All folders are in `apps/web/src`.
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
 | `noEval.ts` | turns `eval` off in `zod` |
-| `data/` | the calls to the server, the signed-in player, the games of the player, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`) |
+| `data/` | the calls to the server, the signed-in player, the games of the player, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 | `pwa/` | the test of `public/recover.js` |
 
 ## Lost connections
 
-`data/gameConnection.ts` holds one WebSocket to `/api/games/<id>`. A connection
+`data/gameConnection.ts` holds the game that the server sends over the
+[messages of the server](server.md#messages). It sends `join` on each new socket,
+and `visibility` when the page is hidden or visible. `data/liveSocket.ts` holds one
+WebSocket to `/api/games/<id>`. A connection
 can die without a `close`, so the page asks the server with the text `ping`.
 
 | When | What the page does |

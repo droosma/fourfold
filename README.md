@@ -4,8 +4,8 @@ A card game for phone and computer in which you build your own landscape: large
 cards in a row, with smaller cards tucked in on their four sides.
 
 **Status: first version.** You can play one game against the bot in the web app.
-You can also sign in to an account. Nothing is deployed, and there is no online
-play. Read [DESIGN.md](DESIGN.md) for what is decided, [HANDOFF.md](HANDOFF.md)
+You can also sign in to an account and play a live game with someone through a
+link. Nothing is deployed. Read [DESIGN.md](DESIGN.md) for what is decided, [HANDOFF.md](HANDOFF.md)
 for where the work stands, [docs/rules.md](docs/rules.md) for the rules,
 [docs/engine.md](docs/engine.md) for how to use the engine,
 [docs/web.md](docs/web.md) for the web app and
@@ -29,6 +29,9 @@ change them. Press Ctrl+C to stop both.
 
 To try an account, tap **Profile**, then **Play as Ana** or **Play as Ben**. These
 [test players](docs/web/sign-in.md#test-players) need no Google keys.
+
+To try an [online game](docs/web.md#an-online-game), tap **Play with someone** as
+Ana. Open the link in a second tab and sign in as Ben.
 
 ### Without the server
 

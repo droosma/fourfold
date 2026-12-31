@@ -1,7 +1,8 @@
 # The server
 
 `apps/server` (`@fourfold/server`) is a Cloudflare Worker with a D1 database. It
-keeps the accounts of the players. The game against the bot does not use it. The
+keeps the accounts of the players and runs the [online games](#online-games). The
+game against the bot does not use it. The
 shapes that the server and the app share are in `packages/protocol`
 (`@fourfold/protocol`). Nothing is deployed.
 
@@ -41,18 +42,106 @@ curl http://localhost:5173/api/health
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
 | `DELETE /api/me` | 204: removes the player, the identities and the sessions, or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
 | `GET /api/me/games` | 200 `{ open }`: the [open games](#open-games), with `Cache-Control: no-store` |
-| `POST /api/games` | 201 `{ gameId }`, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails |
-| `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, 404 when the player has no seat in such a game, 409 when another player has the second seat |
+| `POST /api/games` | 201 `{ gameId }`, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
+| `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, 404 when the player has no seat in such a game, 409 when the second seat is taken |
+| `GET /api/games/:id` as a WebSocket | 101: the connection to an [online game](#online-games), or 404 for a text that is not a game id |
 
-The sign-out route and the `/api/me` routes answer 401 without a signed-in player.
-A request that changes something needs the `Origin` header of the app, else the
-answer is 403. The app is at `APP_ORIGIN`, or else at the origin of the request.
+The sign-out route, the `/api/me` routes and the `/api/games` routes answer 401
+without a signed-in player. A request that changes something, and the WebSocket,
+need the `Origin` header of the app, else the answer is 403. The app is at `APP_ORIGIN`, or else at the origin of the request.
 `npm run dev` sets `APP_ORIGIN` to `http://localhost:<WEB_PORT>`.
 
 A name is 1 to 20 characters after trimming.
 
-The server also has the route `GET /api/games/:id`, a WebSocket for online play.
-This page does not describe its messages yet.
+## Online games
+
+Each game has its own room, the Durable Object `GameRoom`. The server decides each
+move with [the engine](engine.md). The maker gets the first seat from
+`POST /api/games`. Both players then connect to `GET /api/games/:id` and send
+`join`. The first other player who joins gets the second seat. The cards are dealt
+when both are connected, and a coin toss picks who starts.
+
+## Messages
+
+Each message is one JSON object in a text frame, with a `type`. The shapes are in
+`packages/protocol/src/client.ts` and `server.ts`.
+
+The player sends:
+
+| Message | Meaning |
+| --- | --- |
+| `{ type: 'join' }` | takes a seat, or comes back to it. This is the first message |
+| `{ type: 'act', action }` | a move: an [action of the engine](engine.md#actions) |
+| `{ type: 'resign' }` | gives up. The other player wins |
+| `{ type: 'claimTimeout' }` | ends the game when the [time](#the-clock) of the other player is over |
+| `{ type: 'visibility', hidden }` | says that the page is hidden or visible. The room keeps it with the socket and does not use it yet |
+
+The server sends:
+
+| Message | Content |
+| --- | --- |
+| `joined` | `seat` (0 or 1), `gameId` and `opponentName`, or `null` while the second seat is free |
+| `events` | `events`: what the last move did, as [`eventsFor`](engine.md#events) gives it to this seat |
+| `state` | `view` of this seat, `seats` (`name` and `connected` of each), `deadline` and `msLeft` |
+| `gameOver` | `result`, `startedAt` and `endedAt` |
+| `error` | `code` and `message` |
+
+After a move, each player gets `events` and then `state`, and at the end also
+`gameOver`. A player gets `state` again when the other player comes or goes. The
+seed and the cards that a player may not see are never sent. The times are in epoch
+milliseconds.
+
+An error goes to the sender only, and the game does not change. `code` is one of the
+[errors of the engine](engine.md#errors), or:
+
+| Code | Cause |
+| --- | --- |
+| `bad-message` | a message that the server does not know, or a second `join` |
+| `not-joined` | a message before `join` |
+| `not-started` | a move before the deal |
+| `claim-own-turn` | `claimTimeout` on your own turn |
+| `claim-too-early` | `claimTimeout` before the time is over |
+| `room-full` | a third player. The socket closes |
+| `too-many-games` | a join at the [limit of open games](#open-games). The socket closes |
+| `expired` | the room is gone. The socket closes |
+| `unavailable` | the database fails at a join. The socket closes, and the player can try again |
+
+## The clock
+
+A turn has 60 seconds. A new turn, also an extra turn, gives 60 new seconds. A
+move that does not end the turn, as the first of two draws, keeps the deadline,
+but leaves at least 10 seconds. A move after the deadline is allowed and gives 60
+new seconds.
+
+When the time is over, nothing happens by itself. The other player can send
+`claimTimeout` and then wins with the reason `timeout`.
+
+`msLeft` is the time that was left when the server sent the `state`. A client can
+count it down without a correct clock of its own.
+
+## Reconnects
+
+A lost connection never ends a game. A player who sends `join` again gets the same
+seat, `joined`, and the running game as `state`, with `gameOver` after the end. The
+missed `events` are not sent again.
+
+A player has one connection to a game. A newer one takes over, and the server closes
+the older one with the code 4000.
+
+The server answers the text `ping` with `pong`, also while the room sleeps.
+
+When a new version of the server closes a connection, the current turn gets 60 new
+seconds.
+
+## The life of a room
+
+| Game | The room ends |
+| --- | --- |
+| not dealt | 10 minutes after the game was made, or after the second player got the seat |
+| running | 24 hours after the last move, without a result |
+| finished | 24 hours after the end |
+
+`DELETE /api/games/:id/invite` ends a room that waits for its second player.
 
 ## Open games
 
@@ -125,6 +214,16 @@ are in `apps/server/migrations`.
 | `identities` | the Google or dev sign-in that belongs to a player |
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
 | `open_games` | one row for each player of an open game: the pace, the turn and the end of the turn |
+
+A room keeps its game in the storage of its Durable Object, not in D1:
+
+| Key | Content |
+| --- | --- |
+| `room` | the game id, the times of creation and of the second seat, and for each seat the player id, the name at the time of the join, and whether it is connected |
+| `game` | the full state with the seed, the deadline, and the times of the deal and of the last move |
+
+Both also hold what the room needs to try a database write again. The room stores
+each change before it sends it. WebSockets hibernate, and an alarm ends the room.
 
 `npm run dev` keeps the local database in `apps/server/.wrangler`. To start with
 an empty one, stop the server and run:

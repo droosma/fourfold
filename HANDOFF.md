@@ -6,7 +6,8 @@ is `.factory/plans/first-version.toml`, and its work items are on GitHub.
 
 The first version is built: the engine ([docs/engine.md](docs/engine.md)) and the web
 app with a game against the bot ([docs/web.md](docs/web.md)). Of online play, the
-accounts are built ([docs/server.md](docs/server.md)). Nothing is deployed.
+accounts and a live game through a link are built
+([docs/server.md](docs/server.md)). Nothing is deployed.
 
 ## Next steps
 
