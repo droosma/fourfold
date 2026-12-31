@@ -385,6 +385,7 @@ export class GameRoom extends DurableObject<Env> {
     const game = await getGame(this.ctx.storage);
     if (game) {
       const cleared = game.state.result !== null && (await this.forgetExpiredRematch(room));
+      await this.hideBlockedVote(room);
       const moves = room.pace === 'relaxed' ? movesSince(this.ctx.storage, seat) : [];
       for (const message of messagesFor(room, game, [], seat, moves)) {
         send(ws, message);
@@ -617,6 +618,7 @@ export class GameRoom extends DurableObject<Env> {
     if (await this.forgetExpiredRematch(room)) {
       this.sendResult(room, game);
     }
+    await this.hideBlockedVote(room);
     const { rematch } = room;
     if (!rematch?.votes[otherSeat(seat)] || (rematch.hiddenFrom === seat && !rematch.votes[seat])) {
       return noRematch();
@@ -791,6 +793,18 @@ export class GameRoom extends DurableObject<Env> {
       await removeRematchInvite(this.env.DB, gameId);
     } catch (error) {
       console.error('could not remove the rematch request', error);
+    }
+  }
+
+  private async hideBlockedVote(room: Room): Promise<void> {
+    const { rematch } = room;
+    if (!rematch || rematch.votes[0] === rematch.votes[1] || rematch.gameId !== undefined) {
+      return;
+    }
+    const asked = rematch.votes[0] ? 1 : 0;
+    if (rematch.hiddenFrom === undefined && (await this.ignores(room, asked, otherSeat(asked)))) {
+      rematch.hiddenFrom = asked;
+      await putRoom(this.ctx.storage, room);
     }
   }
 
