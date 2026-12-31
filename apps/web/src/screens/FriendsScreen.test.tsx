@@ -157,6 +157,28 @@ describe('FriendsScreen', () => {
     await waitFor(() => expect(names('Your friends')).toEqual(['Ben']));
   });
 
+  it('leads to the sign-in when the session ended at a load', async () => {
+    show({}, { 'GET /api/me/friends': answers(401) });
+    await press('Try again');
+    await waitFor(() => expect(window.location.hash).toBe(signInRoute));
+  });
+
+  it('keeps the friends when a later load fails', async () => {
+    let fails = false;
+    show(
+      {},
+      {
+        'GET /api/me/friends': () =>
+          fails ? answers(500)() : Response.json({ friends: [ben], requests: [] }),
+      },
+    );
+    await screen.findByRole('region', { name: 'Your friends' });
+    fails = true;
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect((await screen.findByRole('alert')).textContent).toBe('Your friends did not load.');
+    expect(names('Your friends')).toEqual(['Ben']);
+  });
+
   it('loads again when the page comes back', async () => {
     const { server } = show({ friends: [ben] });
     await screen.findByRole('region', { name: 'Your friends' });
