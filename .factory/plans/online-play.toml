@@ -1,0 +1,2668 @@
+# Online play for two people, copied and adapted from Milestones. Order: account, room, deploy, anytime, friends, push, find.
+
+[[goal]]
+key = "online"
+type = "feat"
+title = "Two people play Fourfold online, each on their own device"
+priority = "p1"
+body = '''
+### Outcome
+Two people play a full game of Fourfold against each other, each on their own phone or computer. They find each other with a link, as friends, or by searching for an opponent. They play live, or one turn at a time over days. The game against the bot still works without an account.
+
+### Why now
+The first version is finished: one person plays the bot on one device. The owner said to start on online play, "the way Milestones does it" (2026-12-31).
+
+### Context and constraints
+- The model is the project `droosma/milestones` of the same owner. Its server and web parts are **copied and adapted, not shared** (DESIGN.md section 5). When a detail is not in a work item, do what Milestones does. Its guides `docs/server.md`, `docs/web/*.md` and `DESIGN.md` sections 6 to 8 describe that behavior. All sources are read at commit `d76fa662c8`: `git -C ../../milestones show d76fa662c8:<path>`.
+- Left out of every copied part, because Fourfold has one kind of game for two players: game modes, races, Pile-up, `passOn`, groups and waiting rooms with more than two seats, bots on the server, fake clients, previews and scenes, card motion and sounds. Do not copy code for them "for later".
+- No word of the other game stays: names, storage keys (`fourfold.*`), headers, texts and tests are those of Fourfold.
+- Hosting: Cloudflare Workers, Durable Objects and D1, in the Cloudflare account that Milestones uses, on the free plan, with an own Worker and an own database, both named `fourfold` (owner, 2026-12-31).
+- The rules stay in `packages/engine`. A player gets only `viewFor` and `eventsFor` of their own seat. The state and the seed never leave the server while a game runs.
+- The repository is public: no secret, account id, address of a person or key in a file, an issue, a log or a pull request.
+- Nobody but the owner deploys, or makes accounts and settings.
+
+### Out of scope
+More than two players, bots on the server, ratings, chat with text, quick reactions, replays, payments, app stores.
+'''
+
+[[goal.slice]]
+key = "account"
+type = "feat"
+title = "A player signs in and has an account"
+priority = "p1"
+body = '''
+### Capability and user flow
+A player opens the site, plays the bot without an account as today, or presses a button that needs an account. Then they sign in with Google, confirm a name and come back to where they were. On Profile they see their name, change it, sign out or delete the account.
+
+### Context and background
+There is no server yet: `apps/web` is a static page. Milestones has `apps/server` (a Cloudflare Worker), `packages/protocol` (the shared shapes, checked with zod) and D1 for the players.
+
+### Design and constraints
+New: `packages/protocol` (`@fourfold/protocol`) and `apps/server` (`@fourfold/server`). Sessions are cookies with `HttpOnly`, `Secure`, `SameSite=Lax`; the database holds only a hash. Every request that changes something must come from the own site (origin rule). Local play uses the dev player (`?dev=<name>`), which only a local host with `DEV_SIGN_IN=true` allows. Tests of the server run in the Workers runtime with `@cloudflare/vitest-plugin` and a local D1. Local data never needs a Cloudflare account or a secret.
+
+### Out of scope
+Games on the server, friends, statistics, notifications.
+
+### Slice acceptance criteria
+- [ ] A player signs in, with the dev player locally and with Google once the owner set the keys, and stays signed in after a reload.
+- [ ] A player changes their name, signs out and deletes the account.
+- [ ] The game against the bot works without an account and without the server.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "account.protocol"
+type = "build"
+scope = "protocol"
+title = "add the package for the shapes that server and app share"
+body = '''
+### What to build
+`packages/protocol`: `package.json` (`@fourfold/protocol`, dependency `zod`), `tsconfig.json`, `src/index.ts`, `src/account.ts` and tests. `account.ts` holds the name rule and the reply of `GET /api/me`. Add the package to the root checks. No game messages yet.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `packages/protocol/src/client.ts (`PlayerName`)`
+- `packages/protocol/package.json`
+
+### Value
+The server and the app check the same shapes, so they cannot drift apart.
+
+### Program design
+```ts
+/** Trimmed, then 1 to 20 characters. */
+export const PlayerName: z.ZodType<string>;
+export const Me: z.ZodObject; // { id, name, nameChosen, createdAt }
+export type Me = z.infer<typeof Me>;
+export const PatchMe: z.ZodObject; // { name: PlayerName }
+```
+
+### Test plan
+- A name of 0, 1, 20 and 21 characters; spaces around it are taken off; only spaces is refused.
+- `Me` refuses a reply with a missing field.
+- Isolation: pure unit tests.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["`@fourfold/protocol` can be imported by another workspace", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "account.server"
+type = "build"
+scope = "server"
+title = "set up the server and start it together with the app"
+risk = "medium"
+blocked_by = ["account.protocol"]
+body = '''
+### What to build
+`apps/server` with `package.json`, `wrangler.toml` (name `fourfold`, observability off, `[[d1_databases]]` `DB` / `fourfold` with `migrations_dir`, `[version_metadata]`), `tsconfig.json`, `vitest.config.ts`, `src/index.ts`, `src/env.d.ts` and `src/health.ts`. No migration yet. Also `scripts/dev-ports.mjs`, `apps/server/scripts/dev.mjs`, the proxy of `/api` in `apps/web/vite.config.ts`, and root scripts: `npm run dev` starts both. `npm run dev -w apps/web` alone must still give the game against the bot. `npm run build` bundles the server with `wrangler deploy --dry-run`. Add `.wrangler` and `wrangler.deploy.toml` to `.gitignore` and the ignores of the checks.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/package.json`
+- `apps/server/wrangler.toml`
+- `apps/server/scripts/dev.mjs`
+- `apps/server/vitest.config.ts`
+- `apps/server/src/health.ts`
+- `scripts/dev-ports.mjs`
+- `apps/web/vite.config.ts`
+
+### Value
+Every later part needs a server that runs on any computer without an account.
+
+### Program design
+```ts
+// src/index.ts
+export default { fetch(request: Request, env: Env): Promise<Response> } satisfies ExportedHandler<Env>;
+// GET /api/health -> 200 { ok: true, version } | 503 { ok: false, failed: 'database' }
+// every other path -> 404
+```
+No Durable Object binding yet: the room slice adds it.
+
+### Test plan
+- `GET /api/health` gives 200 with a version; an unknown path gives 404.
+- `dev-ports`: default ports, ports from `WEB_PORT` and `SERVER_PORT`, and a wrong port throws.
+- The new tests run with the others in `npm test`.
+- Isolation: Workers runtime of `@cloudflare/vitest-plugin`, no network.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of `curl` on `/api/health` through the address of the app.
+'''
+acceptance = ["`npm run dev` serves the app and `GET /api/health` on one address", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "account.players"
+type = "feat"
+scope = "server"
+title = "keep players and sessions in the database"
+risk = "high"
+blocked_by = ["account.server"]
+body = '''
+### What to build
+Migration `0001_players.sql` with `players`, `identities` and `sessions`; `src/players.ts`, `src/sessions.ts`, `src/cookies.ts`, `src/shuffle.ts` (hash helper only) and `src/auth.ts` (who asks, the dev player, the origin rule). `POST /api/auth/signout` and `GET /api/auth/config` in `src/index.ts`.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/migrations/0001_players.sql`
+- `apps/server/src/players.ts`
+- `apps/server/src/sessions.ts`
+- `apps/server/src/cookies.ts`
+- `apps/server/src/auth.ts`
+- `apps/server/test/sessions.test.ts`
+
+### Value
+The server knows who plays, and nobody can act for somebody else.
+
+### Program design
+```ts
+export function playerOf(request: Request, env: Env): Promise<{ player: Player; setCookie?: string } | null>;
+export function sameOrigin(request: Request, env: Env): boolean;
+export function devSignInAllowed(request: Request, env: Env): boolean; // local host and DEV_SIGN_IN only
+export function createSession(db: D1Database, playerId: string, now: number): Promise<{ setCookie: string }>;
+```
+Leave out `last_stranger_id`, `show_online` and `seen_at`: later migrations add them.
+
+### Test plan
+- A session is found by its cookie, ends after sign out, and an old one is refused.
+- The database holds the hash and never the value of the cookie.
+- `?dev=Ana` works on a local host with `DEV_SIGN_IN` only; not on another host and not without the setting.
+- A request that changes something with a missing or other `Origin` gives 403.
+- Isolation: local D1 of the Workers runtime.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["A signed-out caller gets 401 and a foreign origin 403", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "account.google"
+type = "feat"
+scope = "server"
+title = "sign in with Google"
+risk = "high"
+blocked_by = ["account.players"]
+body = '''
+### What to build
+`src/google.ts` with `GET /api/auth/google/start?returnTo=` and `GET /api/auth/google/callback`. Scopes `openid` and `profile` only: no email. Without `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` the start answers 503.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/google.ts`
+- `apps/server/test/google.test.ts`
+
+### Value
+People sign in with an account that they already have, and we store no password and no email address.
+
+### Program design
+```ts
+export function startGoogle(request: Request, env: Env): Promise<Response>;   // 302 to Google, attempt cookie
+export function finishGoogle(request: Request, env: Env): Promise<Response>;  // 302 to `/` + returnTo, or /#/signin?error=1
+```
+OpenID Connect with state, nonce and PKCE as in the source. `returnTo` is a hash route of the own app, anything else becomes `#/`.
+
+### Test plan
+- The callback with a right answer makes a player and a session; a second sign-in finds the same player.
+- A wrong state, a wrong nonce, a refused consent and an error of Google all end on `#/signin?error=1` without a session.
+- `returnTo` with another site is ignored.
+- Isolation: a fake token endpoint, no network.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["A sign-in with a faked Google answer gives a session and returns to the route", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "account.me"
+type = "feat"
+scope = "server"
+title = "read, rename and delete the own account"
+risk = "medium"
+blocked_by = ["account.players"]
+body = '''
+### What to build
+`src/me.ts`: `GET`, `PATCH` and `DELETE /api/me`. Delete removes the player with the identities and sessions in one transaction. Later slices add their tables to it.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/me.ts`
+- `apps/server/test/me.test.ts`
+- `apps/server/test/deleteMe.test.ts`
+
+### Value
+A player owns their data and can take it away.
+
+### Program design
+```ts
+// GET    /api/me -> 200 Me, Cache-Control: no-store | 401
+// PATCH  /api/me { name } -> 200 Me | 400 | 401 | 403
+// DELETE /api/me -> 204 and clears the cookie | 401 | 403
+```
+
+### Test plan
+- Rename trims, sets `nameChosen` and refuses a bad name with 400.
+- After a delete the session gives 401, and a new sign-in makes a new player.
+- Isolation: local D1.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["No row of a deleted player is left", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "account.signin"
+type = "feat"
+scope = "web"
+title = "sign in and confirm a name"
+blocked_by = ["account.me", "account.google"]
+body = '''
+### What to build
+`src/data/api.ts`, `src/data/player.ts`, `src/screens/SignInScreen.tsx`, `src/screens/NameSheet.tsx` with CSS modules and tests, and the route `#/signin?returnTo=` in `App.tsx`. Home and the bot game never wait for the server. In development the screen offers two test players. Use the look of `docs/design/phone-table.html`: dark, one large picture of a tree, one orange button.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/data/api.ts`
+- `apps/web/src/data/player.ts`
+- `apps/web/src/screens/SignInScreen.tsx`
+- `apps/web/src/screens/NameSheet.tsx`
+- `docs/web/sign-in.md`
+
+### Value
+A player gets an account in two taps, only when they want something that needs one.
+
+### Program design
+```ts
+export type PlayerState = { status: 'loading' | 'signed-out' | 'unreachable' } | { status: 'signed-in'; player: Me };
+export function usePlayer(): { state: PlayerState; rename(name: string): Promise<boolean>; signOut(): Promise<void>; reload(): void };
+export function apiFetch(path: string, init?: RequestInit): Promise<Response>; // 10 s to read, 15 s to change
+```
+
+### Test plan
+- Signed out: the button leads to `/api/auth/google/start` with the route to come back to.
+- `error=1` shows that the sign-in did not work.
+- A new player confirms the name first; an empty name cannot be saved.
+- With the server away, Home and the bot game work, and the screen offers to try again.
+- Isolation: jsdom, a fake `fetch`.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the sign-in screen and the name sheet, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["Home and a bot game work with no server at all", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "account.profile"
+type = "feat"
+scope = "web"
+title = "show the profile with sign out and delete account"
+blocked_by = ["account.signin"]
+body = '''
+### What to build
+`src/screens/ProfileScreen.tsx`, `src/screens/DeleteAccountSheet.tsx`, tests, the route `#/profile` and a way to it from Home. Later slices add statistics, notifications and blocked players here.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/screens/ProfileScreen.tsx (name, sign out, delete)`
+- `apps/web/src/screens/DeleteAccountSheet.tsx`
+
+### Value
+A player can change their name, leave a shared device and remove their data.
+
+### Program design
+`ProfileScreen({ onHome })` reads `usePlayer()`. Delete asks once, names what goes, and then shows Home signed out. No other interface changes.
+
+### Test plan
+- Rename shows the new name; a failure keeps the old one and says so.
+- Delete needs a second press; Escape and Cancel close the sheet.
+- Signed out, the route shows the sign-in screen and comes back.
+- Isolation: jsdom, a fake player client.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the profile and the delete sheet, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["Sign out and delete both end on Home, signed out", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "account.docs"
+type = "docs"
+scope = "repo"
+title = "describe the server and the accounts"
+role = "docs"
+blocked_by = ["account.protocol", "account.server", "account.players", "account.google", "account.me", "account.signin", "account.profile"]
+body = '''
+### What to build
+Update the pages that this slice changes: `README.md` (start with the server), `docs/web.md`, and a new `docs/server.md` with: run it, routes, sessions, dev player, database. Do not document behavior that the slice does not change.
+
+### Value
+The owner and the next developers read what the code really does.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each changed behavior of the slice is in the page that owns it.
+- Every command in the pages runs as written.
+- No test that asserts on wording.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+List the pages that changed.
+'''
+acceptance = ["Each page that the slice changes is updated", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "account.audit"
+type = "refactor"
+scope = "repo"
+title = "audit the account slice"
+blocked_by = ["account.protocol", "account.server", "account.players", "account.google", "account.me", "account.signin", "account.profile", "account.docs"]
+body = '''
+### What to build
+Check the slice as a whole and fix small findings here. File larger ones with `factory item file bug` or `factory item file suggestion` and `--parent` with the slice. Check with two test players that nobody can read or change the account of another.
+
+### Value
+The parts fit together before the next slice builds on them.
+
+### Program design
+No interface changes unless small fixes need them. Check: coherence, duplicated code, tests of real behavior, clear and consistent names, left-over parts of the source project that Fourfold does not use, and that the docs task updated each page.
+
+### Test plan
+- Tests exercise real behavior, not prose or mocks that cannot fail.
+- `npm run e2e` passes.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. List the findings and what happened with each.
+'''
+acceptance = ["The audit is complete and its findings are resolved or tracked", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice]]
+key = "room"
+type = "feat"
+title = "Two people play a live game through a link"
+priority = "p1"
+body = '''
+### Capability and user flow
+A signed-in player presses **Play with someone**, gets a link and sends it. The other opens it, signs in and presses Play. The cards are dealt, and both play on their own table. Each sees the moves of the other at once, the time of the turn and whether the other is connected. After a lost connection the game goes on where it was. At the end both see the result.
+
+### Context and background
+The engine has `newGame`, `applyAction`, `viewFor` and `eventsFor`. `TableScreen` plays a `BotGame` on one device. In Milestones a game is a Durable Object `GameRoom` with WebSockets (`apps/server/src/room.ts`, 2,551 lines, of which much is for groups, modes and bots that Fourfold does not have).
+
+### Design and constraints
+One `GameRoom` for each game. Keep the class small: pure helpers for the clock, the storage and the messages in their own files, and no file above about 900 lines. Live rules of Milestones: a turn has 60 seconds; when they are over nothing happens by itself, and the other player may end the game and win. A disconnect never ends a game. A game without a move for 24 hours ends without a result. The two seats toss a coin for who starts. A turn of Fourfold can be two draws, and `anotherTurn` starts a new turn with new time. Tasks that change `room.ts` run one after the other.
+
+### Out of scope
+Games over days, saved results, rematch, friends, notifications.
+
+### Slice acceptance criteria
+- [ ] Two browsers play a full game from the link to the result.
+- [ ] A reload or a lost connection in the middle goes on with the same game for both.
+- [ ] Neither player ever receives a card that they may not see.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "room.engine"
+type = "feat"
+scope = "engine"
+title = "end a game by resigning or by a timeout"
+body = '''
+### What to build
+`packages/engine`: a reason in the result and a function that ends a game for one seat. Change `state.ts`, `pile.ts`, a new `concede.ts`, `index.ts` and `docs/engine.md`. A bot game that the web app saved earlier has no reason: `savedGame.ts` reads it as `completed`.
+
+### Value
+An online game must be able to end when somebody stops.
+
+### Program design
+```ts
+export type EndReason = 'completed' | 'resign' | 'timeout';
+export type GameResult = { scores: number[]; winners: PlayerIndex[]; reason: EndReason };
+export function concede(state: GameState, loser: PlayerIndex, reason: 'resign' | 'timeout'): Result<{ state: GameState; events: GameEvent[] }, 'game-over'>;
+```
+The scores are those at that moment; the other seat wins, whatever the scores.
+
+### Test plan
+- The other seat wins also with fewer points; a finished game gives `game-over`.
+- `gameEnded` is the one event, with the result.
+- An old saved bot game with a result still opens.
+- Isolation: pure unit tests.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["A conceded game has one winner and the right reason", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.messages"
+type = "feat"
+scope = "protocol"
+title = "define the messages of a game"
+blocked_by = ["room.engine", "account.protocol"]
+body = '''
+### What to build
+`packages/protocol/src/client.ts` and `server.ts` with tests: what a player may send and what the server sends. The shapes of actions, views, events and errors follow the engine; type tests keep them equal.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `packages/protocol/src/client.ts`
+- `packages/protocol/src/server.ts`
+- `packages/protocol/src/server.test.ts`
+
+### Value
+A wrong or hostile message is refused before it reaches the game.
+
+### Program design
+```ts
+// client: { type: 'join' } | { type: 'act'; action: Action } | { type: 'resign' } | { type: 'claimTimeout' } | { type: 'visibility'; hidden: boolean }
+// server: joined { seat, gameId, opponentName } | state { view: PlayerView, seats: [SeatInfo, SeatInfo], deadline: number | null }
+//         | events { events: GameEvent[] } | gameOver { result: GameResult, startedAt, endedAt } | error { code, message }
+export type SeatInfo = { name: string | null; connected: boolean };
+export function parseClientMessage(raw: string): Result<ClientMessage, 'bad-json' | 'bad-message'>;
+export function parseServerMessage(raw: string): Result<ServerMessage, 'bad-json' | 'bad-message'>;
+```
+`GET /api/games/:id` answers `PING` with `PONG` outside these messages.
+
+### Test plan
+- Every action of `Action` parses, also with `skip`; more than 9 payment cards, an unknown key type and a half of 2 are refused.
+- A view and the events of 20 random engine games pass the server schema.
+- Type tests fail when the engine type changes.
+- Isolation: pure unit tests.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["Every message of a random game passes its schema", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.create"
+type = "feat"
+scope = "server"
+title = "make a game, join it by link and deal the cards"
+risk = "high"
+blocked_by = ["room.messages", "account.me"]
+body = '''
+### What to build
+`src/room.ts` (Durable Object `GameRoom`), `src/storage.ts`, the binding and migration tag in `wrangler.toml`, `POST /api/games` and `GET /api/games/:id` (WebSocket) in `src/index.ts`. Join, take the second seat, refuse a third player, deal when both are connected, send `joined` and `state`. A game that is not dealt ends 10 minutes after the last player came.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/room.ts (`fetch`, join, deal)`
+- `apps/server/src/storage.ts`
+- `apps/server/src/index.ts`
+- `apps/server/test/create.test.ts`
+- `apps/server/test/join.test.ts`
+- `apps/server/test/privacy.test.ts`
+
+### Value
+Two people get to the same table with one link.
+
+### Program design
+```ts
+// POST /api/games -> 201 { gameId } | 401 | 403 | 500
+export type Room = { gameId: string; createdAt: number; waitingSince?: number; seats: [Seat, Seat]; ending?: Ending };
+export type StoredGame = { state: GameState; deadline: number | null; movedAt: number };
+export class GameRoom extends DurableObject<Env> { fetch; webSocketMessage; webSocketClose; alarm }
+```
+The seed comes from `crypto.getRandomValues`. WebSockets hibernate.
+
+### Test plan
+- Two players join: both get `state` with their own hand only; a third gets `room-full`; the same player twice keeps one seat.
+- One player alone is not dealt; after 10 minutes the room is empty and says `expired`.
+- An unknown id gives 404, a signed-out caller 401, a foreign origin 403.
+- No message to a seat holds the seed or a card id that `viewFor` hides.
+- Isolation: Workers runtime, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["Two connected players each get their own view after the deal", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.play"
+type = "feat"
+scope = "server"
+title = "play the moves and end the game on the server"
+risk = "high"
+blocked_by = ["room.create"]
+body = '''
+### What to build
+`act` and `resign` in `src/room.ts` and a small `src/views.ts` that makes the messages for one seat. Each change is stored before it is sent. Each player gets `events` of `eventsFor` and then `state`. At the end both get `gameOver`; a finished room is kept for 24 hours.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/room.ts (moves, game over)`
+- `apps/server/test/end.test.ts`
+- `apps/server/test/privacy.test.ts`
+
+### Value
+The server is the referee: nobody can cheat, and both see the same game.
+
+### Program design
+```ts
+export function messagesFor(room: Room, before: StoredGame, after: StoredGame, events: GameEvent[], seat: PlayerIndex): ServerMessage[];
+```
+`applyAction` decides; an `ActionError` goes back to the sender only, and the state does not change.
+
+### Test plan
+- A full game between two scripted players through sockets ends with the same `gameOver` for both.
+- A move out of turn, a card that is not in the hand and a message before `join` give an error and change nothing.
+- A resign makes the other win; a message after the end gives `game-over`.
+- In 20 random games no frame to a seat holds a hidden card id.
+- Isolation: Workers runtime.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["A full game over two sockets ends with one result", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.clock"
+type = "feat"
+scope = "server"
+title = "time the turns and let the other player end a silent game"
+blocked_by = ["room.play"]
+body = '''
+### What to build
+`src/clock.ts` and `claimTimeout` in `src/room.ts`. A turn has 60 seconds from its start. A move after that gives 60 new ones. A claim works only when the time is over, by the other player, and not within 10 seconds after a move.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/clock.ts`
+- `apps/server/test/timer.test.ts`
+- `apps/server/test/clock.test.ts`
+
+### Value
+Nobody has to wait for ever for somebody who left.
+
+### Program design
+```ts
+export const LIVE_TURN_MS = 60_000;
+export const CLAIM_QUIET_MS = 10_000;
+export function deadlineAfter(events: readonly GameEvent[], game: StoredGame, now: number): number | null; // new turn: full time
+export function nextAlarm(room: Room, game: StoredGame | null, now: number): number | null;
+```
+The end of a turn does nothing by itself, so it needs no alarm.
+
+### Test plan
+- The first draw of two keeps the deadline; `turnEnded` and `anotherTurn` give a full turn.
+- A claim one second early gives `claim-too-early`, by the player on turn `claim-own-turn`, after the time it wins with the reason `timeout`.
+- A move after the deadline gives 60 new seconds.
+- Isolation: fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["A claim ends the game only after the time of the turn", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.reconnect"
+type = "feat"
+scope = "server"
+title = "go on after a lost connection"
+risk = "medium"
+blocked_by = ["room.clock"]
+body = '''
+### What to build
+In `src/room.ts`: a player who joins again gets the running game; a newer page replaces the older socket (close code 4000); the other sees `connected`; `visibility` is stored; `PING` is answered while the room sleeps; a connection lost by a deploy gives the player on turn 60 new seconds; a game without a move for 24 hours ends without a result.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/room.ts (sockets, seats, alarm)`
+- `apps/server/src/pings.ts`
+- `apps/server/test/drop.test.ts`
+- `apps/server/test/race.test.ts`
+
+### Value
+A tunnel, a locked phone or an update does not cost a game.
+
+### Program design
+`Seat` gets `connected`, `version` and `lostToDeploy` as in the source. `answerPings(ctx)` of `pings.ts`. No new messages.
+
+### Test plan
+- Drop and join again in the middle: the same state, and the other sees the change of `connected` twice.
+- A second tab takes over; the first one is closed and cannot move.
+- 24 hours without a move: the room is empty.
+- Isolation: Workers runtime, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["A player who comes back plays on with the same hand", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.open"
+type = "feat"
+scope = "server"
+title = "list the open games of a player"
+risk = "medium"
+blocked_by = ["room.reconnect"]
+body = '''
+### What to build
+Migration with `open_games`, `src/openGames.ts`, `GET /api/me/games` with `open`, the limit of 5 open games in `POST /api/games` and on join, and the player of a deleted account. Takes the next free migration number.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/migrations/0002_open_games.sql`
+- `apps/server/src/openGames.ts`
+- `apps/server/test/openGames.test.ts`
+
+### Value
+A player finds a running game again, and cannot fill the server with games.
+
+### Program design
+```ts
+export type OpenGameItem = { gameId: string; openedAt: number; opponent: string | null; yourTurn: boolean; endsAt: number | null; waits?: 'link' };
+// GET /api/me/games -> 200 { open: OpenGameItem[] }, no-store
+export const MAX_OPEN_GAMES = 5;
+```
+Columns for the pace, the turn and the end of the turn are in the table from the start. A move renews the rows at most once an hour, as in the source.
+
+### Test plan
+- A game is in the list of both after the join, of the maker before it, and of nobody after the end or the expiry.
+- The sixth game gives 409 `too-many-games`; also for who joins.
+- `DELETE /api/me` with an open game gives 409 `open-games`.
+- When D1 fails during a game, the game goes on and the row is written later.
+- Isolation: Workers runtime.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["The list is right after a start, a join and an end", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.seam"
+type = "refactor"
+scope = "web"
+title = "let the table play any opponent"
+blocked_by = ["room.engine"]
+body = '''
+### What to build
+`src/table/tableGame.ts` with one type for the game of the table; `useBotGame` gives it; `TableScreen`, `botMessage.ts` (becomes `opponentMessage.ts`) and `ResultSheet` take the name of the opponent instead of the word "bot".
+
+### Value
+The same table serves the bot and a person, so both stay equally good.
+
+### Program design
+```ts
+export type TableGame = {
+  view: PlayerView;
+  recent: GameEvent[];
+  opponent: { name: string; bot: boolean };
+  waiting: boolean; // the other one is on turn
+  act(action: Action): ActionError | null;
+};
+export function opponentMessage(events: readonly GameEvent[], seat: PlayerIndex, name: string): string;
+```
+The bot is "The bot" in sentences, a person has their name: "Ben played Alder."  The own seat can be 0 or 1.
+
+### Test plan
+- All tests of the bot game pass; its texts do not change.
+- With the name "Ben" no text says "bot", also in the tab, the empty forest and the result.
+- A view of seat 1 shows the own forest on the first tab.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["The bot game looks and reads the same as before", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.connection"
+type = "feat"
+scope = "web"
+title = "keep a connection to a game"
+risk = "medium"
+blocked_by = ["room.messages"]
+body = '''
+### What to build
+`src/data/gameConnection.ts` with tests: one WebSocket, join, parse, ping a quiet server, and come back after a loss with growing waits, at once when the network or the page is back. A move that did not arrive is never sent again by itself.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/data/gameConnection.ts`
+- `apps/web/src/data/liveSocket.ts`
+- `apps/web/src/data/test-socket.ts`
+- `docs/web/data.md (Lost connections)`
+
+### Value
+The table can trust one place for everything that goes over the network.
+
+### Program design
+```ts
+export type ConnectionState = {
+  phase: 'connecting' | 'waiting' | 'playing' | 'over' | 'refused';
+  seat: PlayerIndex | null; opponentName: string | null; opponentConnected: boolean;
+  view: PlayerView | null; recent: GameEvent[]; deadline: number | null; result: GameResult | null;
+  online: boolean; refusal?: ErrorCode;
+};
+export function createGameConnection(gameId: string, open?: (url: string) => WebSocket): {
+  subscribe(listener: () => void): () => void; get(): ConnectionState;
+  send(message: ClientMessage): boolean; close(): void;
+};
+```
+Close code 4000 (another page took over) is not retried.
+
+### Test plan
+- Loss, wait, join again, same state; the waits grow and stop at a maximum.
+- No `PONG` in time drops the socket and connects again.
+- A wrong frame is ignored and logged once.
+- `send` without a connection gives false.
+- Isolation: a fake socket and fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["The connection comes back by itself after every loss but a takeover", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.online"
+type = "feat"
+scope = "web"
+title = "play an online game on the table"
+blocked_by = ["room.connection", "room.seam", "account.signin"]
+body = '''
+### What to build
+`src/game/useOnlineGame.ts` and `src/screens/GameScreen.tsx` with the route `#/game/<id>`; the bot game moves to `#/bot`, and `#/game` without an id leads there. The screen shows the table while the game runs, and says why when it cannot be joined.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/screens/GameScreen.tsx`
+- `apps/web/src/data/serverGame.ts`
+
+### Value
+The table that works against the bot now works against a person.
+
+### Program design
+```ts
+export function useOnlineGame(gameId: string): { state: ConnectionState; game: TableGame | null; resign(): void; claim(): void };
+```
+`act` checks with the engine helpers only what the table shows today, sends the action and returns null; the server decides. While an answer is out, the table does not take a second move.
+
+### Test plan
+- The first state shows the table; a move sends one message; the new state shows.
+- An error of the server shows one line and the table stays right.
+- `room-full`, `expired` and `too-many-games` each give their own text with a way Home.
+- An old saved bot game opens at `#/bot`.
+- Isolation: jsdom, a fake connection.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: a running online game with the name of the other player, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["A move of the other player shows without a reload", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.start"
+type = "feat"
+scope = "web"
+title = "start a game and share the link"
+blocked_by = ["room.online", "room.open"]
+body = '''
+### What to build
+Home gets **Play with someone**. `src/data/games.ts` (make a game), `src/screens/WaitingScreen.tsx` (link, share or copy, cancel) and `src/screens/InvitedScreen.tsx` (who opens a link sees that it is a game of Fourfold, with **Play** and **No thanks**). Home also lists the open games.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/data/friendGame.ts`
+- `apps/web/src/data/friendLink.ts (`shareLink`)`
+- `apps/web/src/screens/InvitedScreen.tsx`
+- `apps/web/src/screens/table/TableScreen.tsx (waiting)`
+
+### Value
+Inviting somebody is one tap and one message.
+
+### Program design
+```ts
+export function createGame(): Promise<{ ok: true; gameId: string } | { ok: false; reason: 'signed-out' | 'too-many-games' | 'failed' }>;
+export function shareLink(url: string, text: string): Promise<'shared' | 'copied' | 'closed' | 'failed'>;
+```
+The link is `/#/game/<id>?invite=1`. The maker never sees the invited screen. Signing in comes back to the link.
+
+### Test plan
+- Signed out, the button leads to the sign-in and then goes on.
+- Without the share sheet of the phone the link is copied, and the screen says so.
+- A lost answer when a game is made does not make a second game: Home shows the open one.
+- Isolation: jsdom, a fake `fetch`.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: Home, the waiting screen and the invited screen, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["A player gets from Home to a link in two taps", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.status"
+type = "feat"
+scope = "web"
+title = "show the time, the connection and the ways out"
+blocked_by = ["room.online", "room.clock"]
+body = '''
+### What to build
+On the table of an online game: the seconds of the turn, a banner when the own connection or that of the other is lost, **End the game** when the time of the other is over, and a menu with **Resign** that asks once. `src/table/TurnTimer.tsx`, `ConnectionBanner.tsx`, `TableMenu.tsx`.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/screens/table/TurnTimer.tsx`
+- `apps/web/src/screens/table/ConnectionBanner.tsx`
+- `apps/web/src/screens/table/ClaimTimeout.tsx`
+- `apps/web/src/screens/table/TableMenu.tsx`
+- `apps/web/src/data/offline.ts`
+
+### Value
+A player always knows whom the game waits for and what they can do.
+
+### Program design
+Props come from `ConnectionState` (`deadline`, `online`, `opponentConnected`) and `useOnlineGame` (`claim`, `resign`). The bot game shows none of these. The clock of the device can be wrong: count from the moment the message arrived.
+
+### Test plan
+- Under 10 seconds the time changes its look and is read out once, not each second.
+- After the time the own table says that you can still play; the other gets the button.
+- A short loss under 1 second shows no banner.
+- Everything fits at 320 px without sideways scroll, with 8 trees and a full hand.
+- Isolation: jsdom, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the table with the timer, with a lost connection and with the end-the-game button, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["The table fits at 320 x 568 px with the timer and a banner", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.result"
+type = "feat"
+scope = "web"
+title = "show the result of an online game"
+blocked_by = ["room.status"]
+body = '''
+### What to build
+`ResultSheet` for a person: who won, both scores with their parts, and the reason when it was a resign or a timeout. **Look at the forests** and **Home** stay; **Play again** shows only against the bot until rematches exist.
+
+### Value
+Both players see the same end and understand it.
+
+### Program design
+`ResultSheet` takes `game: TableGame` and `result: GameResult`. Texts: "You win", "Ben wins", "A draw", "Ben resigned", "Ben did not play in time".
+
+### Test plan
+- Won, lost and draw, each with `completed`; won and lost with `resign` and `timeout`.
+- A reload after the end shows the result again.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the result after a resign, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["Each reason has its own clear sentence for both players", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.e2e"
+type = "test"
+scope = "web"
+title = "play a full online game in two browsers"
+blocked_by = ["room.start", "room.result", "room.reconnect"]
+body = '''
+### What to build
+`apps/web/e2e/online.spec.ts` and the Playwright setup: it starts the server and the app on free ports with their own data, signs in two test players, plays from the link to the result, reloads one page in the middle and cuts the connection once. The CI job `e2e` runs it too.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/e2e/two-tabs.spec.ts`
+- `apps/web/playwright.config.ts`
+- `scripts/dev-ports.mjs (`e2ePorts`)`
+
+### Value
+Every later change is checked against the whole flow that people use.
+
+### Program design
+Use the helpers of `game.spec.ts` for playing a card; move shared ones to `e2e/table.ts`. The `webServer` of Playwright starts `npm run dev` with `E2E_STATE_DIR`.
+
+### Test plan
+- A full game at 360 x 640 px in under 3 minutes, with no console error.
+- After each turn both pages show the same scores.
+- The bot tests still pass, also when the server does not run.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Paste the output of `npm run e2e`, and add one screenshot of both pages after the game.
+'''
+acceptance = ["`npm run e2e` plays an online game between two browsers", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.docs"
+type = "docs"
+scope = "repo"
+title = "describe the online game"
+role = "docs"
+blocked_by = ["room.engine", "room.messages", "room.create", "room.play", "room.clock", "room.reconnect", "room.open", "room.seam", "room.connection", "room.online", "room.start", "room.status", "room.result", "room.e2e"]
+body = '''
+### What to build
+Update the pages that this slice changes: `docs/server.md` (games, messages, clock, reconnects, storage), `docs/web.md` (screens, connection), `docs/engine.md`, `README.md`. Do not document behavior that the slice does not change.
+
+### Value
+The owner and the next developers read what the code really does.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each changed behavior of the slice is in the page that owns it.
+- Every command in the pages runs as written.
+- No test that asserts on wording.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+List the pages that changed.
+'''
+acceptance = ["Each page that the slice changes is updated", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "room.audit"
+type = "refactor"
+scope = "repo"
+title = "audit the room slice"
+blocked_by = ["room.engine", "room.messages", "room.create", "room.play", "room.clock", "room.reconnect", "room.open", "room.seam", "room.connection", "room.online", "room.start", "room.status", "room.result", "room.e2e", "room.docs"]
+body = '''
+### What to build
+Check the slice as a whole and fix small findings here. File larger ones with `factory item file bug` or `factory item file suggestion` and `--parent` with the slice. Play one full game between two browsers by hand, with one page at 320 px. Check the frames of one player for hidden cards.
+
+### Value
+The parts fit together before the next slice builds on them.
+
+### Program design
+No interface changes unless small fixes need them. Check: coherence, duplicated code, tests of real behavior, clear and consistent names, left-over parts of the source project that Fourfold does not use, and that the docs task updated each page.
+
+### Test plan
+- Tests exercise real behavior, not prose or mocks that cannot fail.
+- `npm run e2e` passes.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. List the findings and what happened with each.
+'''
+acceptance = ["The audit is complete and its findings are resolved or tracked", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice]]
+key = "deploy"
+type = "feat"
+title = "The owner can put the site online"
+priority = "p1"
+body = '''
+### Capability and user flow
+The owner follows a guide once: the Cloudflare account of Milestones, a Google sign-in for Fourfold and the secrets in GitHub. After that they press **Run workflow**, and the site is online and checked. Later versions go online the same way.
+
+### Context and background
+Milestones has a workflow `deploy.yml` that only runs by hand, a script that writes the deploy configuration, a smoke test and a guide `docs/deploy.md`. The same Cloudflare account is used, so the account exists; the Worker, the database, the Google client and the GitHub environment are new.
+
+### Design and constraints
+Nothing in this slice deploys: only the owner starts the workflow. The workflow reads the secrets from the GitHub environment `production` and never prints them. The privacy page must say what is really stored. The Worker keeps no logs.
+
+### Out of scope
+An own domain, automatic deploys, a test site.
+
+### Slice acceptance criteria
+- [ ] `npm run deploy:check` builds everything that a deploy uploads, without an account.
+- [ ] The guide leads from the existing Cloudflare account to a running site, and names no secret.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "deploy.headers"
+type = "feat"
+scope = "web"
+title = "keep the page safe and working after an update"
+blocked_by = ["account.signin"]
+body = '''
+### What to build
+`apps/web/public/_headers` (Content-Security-Policy and the others of the source), `404.html`, `recover.js` (loads the page again when a file is missing just after a deploy) and the matching changes in `index.html` and `vite.config.ts` (no inline files).
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/public/_headers`
+- `apps/web/public/404.html`
+- `apps/web/public/recover.js`
+- `apps/web/index.html`
+
+### Value
+An update does not leave players with a blank page, and foreign code cannot run.
+
+### Program design
+No interface changes. The policy is `default-src 'self'` with no exceptions: fonts and pictures are files of the site.
+
+### Test plan
+- A preview of the build with these headers plays a bot game without a policy error in the console.
+- `recover.js`: a missing script reloads after 2, 4 and 8 seconds, then shows a button.
+- Isolation: jsdom for `recover.js`, Playwright for the build.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["The built site runs under its own policy without a console error", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "deploy.privacy"
+type = "feat"
+scope = "web"
+title = "say what the site stores"
+blocked_by = ["room.open", "account.profile"]
+body = '''
+### What to build
+`apps/web/public/privacy.html` with its style, and links from the sign-in screen and Profile. In plain words: what is stored (the id that Google gives, the chosen name, sessions, games), for how long, that there is no email, no tracking and no advertising, that Cloudflare hosts it, and how to delete everything.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/public/privacy.html`
+- `apps/web/public/privacy.css`
+
+### Value
+Players can decide with the facts, and Google asks for this page.
+
+### Program design
+A static page without scripts. Contact is the issue page of the repository, not an address of a person.
+
+### Test plan
+- The page opens without a session at `/privacy`.
+- Every table of the migrations is covered by a sentence; list them in the change.
+- Isolation: a check of the build that both links lead to the page.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the privacy page, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: none.
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["The page names everything that the migrations of now store", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "deploy.config"
+type = "build"
+scope = "server"
+title = "write the deploy configuration"
+risk = "medium"
+blocked_by = ["room.open"]
+body = '''
+### What to build
+`apps/server/scripts/deploy-config.mjs` writes `wrangler.deploy.toml` from `wrangler.toml`: the database id, the static files of `apps/web/dist`, `run_worker_first` for `/api/*`, and the public variables. `npm run deploy:check` does a dry run, and `npm run build` runs it. `health.ts` checks the newest migration.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/scripts/deploy-config.mjs`
+- `apps/server/scripts/deploy-config.test.ts`
+- `apps/server/src/health.ts`
+
+### Value
+What goes online is made by a tested script, not by hand.
+
+### Program design
+```text
+node apps/server/scripts/deploy-config.mjs [--check]
+D1_DATABASE_ID   required without --check
+```
+It fails when the source names `DEV_SIGN_IN` or `APP_ORIGIN`.
+
+### Test plan
+- With `--check` it needs no id; without it a missing id fails with a clear line.
+- A source with `DEV_SIGN_IN` fails.
+- The dry run passes without an account.
+- Isolation: temporary folders.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["`npm run deploy:check` passes without a Cloudflare account", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "deploy.workflow"
+type = "ci"
+scope = "repo"
+title = "deploy by hand from GitHub and check the site"
+risk = "high"
+blocked_by = ["deploy.config", "deploy.headers"]
+body = '''
+### What to build
+`.github/workflows/deploy.yml` with `workflow_dispatch` only, on `main` only, environment `production`: check the secrets, all checks, make or find the D1 database `fourfold`, migrations, deploy, smoke test. `scripts/smoke.mjs` checks the running site from outside. Do not run the workflow and do not make the environment.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `.github/workflows/deploy.yml`
+- `scripts/smoke.mjs`
+- `scripts/deploy-workflow.test.ts`
+
+### Value
+The owner puts a version online with one button and sees at once if it works.
+
+### Program design
+```text
+node scripts/smoke.mjs <url> [version]
+```
+Actions are pinned to a full commit SHA. `permissions: contents: read`. The secrets are `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; a missing one stops the run with its name.
+
+### Test plan
+- A test reads the workflow: by hand only, `main` only, no secret in a `run` line, every action pinned.
+- The smoke test against a local server passes all checks but the two of the dev player, and fails for a wrong version.
+- Isolation: a local fake site.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["The smoke test finds a site that is broken, old or open for test players", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "deploy.docs"
+type = "docs"
+scope = "repo"
+title = "guide the owner through the first deploy"
+role = "docs"
+blocked_by = ["deploy.headers", "deploy.privacy", "deploy.config", "deploy.workflow"]
+body = '''
+### What to build
+Update the pages that this slice changes: a new `docs/deploy.md`: a step-by-step guide for the owner, who already has the Cloudflare account of Milestones (own API token for Fourfold, own Google client, environment `production`, first run, test on two phones, update, go back to an older version, the shared daily limits), and `README.md`, `docs/server.md`, `HANDOFF.md`. Do not document behavior that the slice does not change.
+
+### Value
+The owner and the next developers read what the code really does.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each changed behavior of the slice is in the page that owns it.
+- Every command in the pages runs as written.
+- No test that asserts on wording.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+List the pages that changed.
+'''
+acceptance = ["Each page that the slice changes is updated", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "deploy.audit"
+type = "refactor"
+scope = "repo"
+title = "audit the deploy slice"
+blocked_by = ["deploy.headers", "deploy.privacy", "deploy.config", "deploy.workflow", "deploy.docs"]
+body = '''
+### What to build
+Check the slice as a whole and fix small findings here. File larger ones with `factory item file bug` or `factory item file suggestion` and `--parent` with the slice. Read the guide as somebody who does it for the first time. Check that no log line of the workflow can show a secret.
+
+### Value
+The parts fit together before the next slice builds on them.
+
+### Program design
+No interface changes unless small fixes need them. Check: coherence, duplicated code, tests of real behavior, clear and consistent names, left-over parts of the source project that Fourfold does not use, and that the docs task updated each page.
+
+### Test plan
+- Tests exercise real behavior, not prose or mocks that cannot fail.
+- `npm run e2e` passes.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. List the findings and what happened with each.
+'''
+acceptance = ["The audit is complete and its findings are resolved or tracked", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice]]
+key = "anytime"
+type = "feat"
+title = "Games go on over days and are kept"
+priority = "p1"
+body = '''
+### Capability and user flow
+When a player starts a game they choose **Live** or **Anytime**. In an Anytime game a turn has 3 days and nobody has to be there. Games shows the open games, those that wait for the player first, and the finished ones. After a game either player asks for a rematch and the other accepts. Profile shows the numbers of the player.
+
+### Context and background
+Live games work through a link and vanish 24 hours after the end. Milestones calls these games `relaxed` in code and Anytime on screen.
+
+### Design and constraints
+Anytime: a turn of 3 days, nothing happens by itself when it is over, the other may then end the game; 14 days without a move end it without a result; the link works for 7 days, and the game is dealt when the other joins. A finished game is saved once, with retries, before its room is deleted. A timeout counts as a strike, a resign does not. Tables change one after the other.
+
+### Out of scope
+Notifications (own slice), replays, ratings.
+
+### Slice acceptance criteria
+- [ ] An Anytime game is played with never both players connected at once.
+- [ ] A finished game stays in the list after its room is gone.
+- [ ] A rematch starts with one tap of each player.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "anytime.pace"
+type = "feat"
+scope = "server"
+title = "give a game turns of days"
+risk = "medium"
+blocked_by = ["room.open"]
+body = '''
+### What to build
+`pace: 'live' | 'relaxed'` in the room, `POST /api/games { pace? }`, `joined`, `open_games` and `GET /api/me/games`. `clock.ts` gets the times. A relaxed game is dealt when the second player joins, also when the first is away.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/clock.ts`
+- `apps/server/src/room.ts (`isAsync`)`
+- `apps/server/test/asyncGames.test.ts`
+
+### Value
+People who are never online at the same moment can play.
+
+### Program design
+```ts
+export const RELAXED_TURN_MS = 3 * 24 * 60 * 60 * 1000;
+export const RELAXED_IDLE_GAME_MS = 14 * 24 * 60 * 60 * 1000;
+export const RELAXED_LINK_MS = 7 * 24 * 60 * 60 * 1000;
+// OpenGameItem gets: pace: 'live' | 'relaxed'
+```
+
+### Test plan
+- Two players play ten turns with one connected at a time.
+- A claim works after 3 days and not before; 14 days without a move empty the room; a link of 8 days old is over.
+- `yourTurn` and `endsAt` in the list follow each turn.
+- Isolation: fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["A relaxed game is played without both players connected", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.last"
+type = "feat"
+scope = "server"
+title = "tell what happened since the last turn"
+blocked_by = ["anytime.pace"]
+body = '''
+### What to build
+The table `events` in the storage of the room, and `lastMoves` in the first `state` after a join of a relaxed game: what the other player did since the own last turn, passed through `eventsFor`.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/storage.ts (`appendEvent`, `listEvents`)`
+- `apps/server/src/room.ts (`movesSince`)`
+
+### Value
+After two days a player sees what changed instead of a puzzle.
+
+### Program design
+```ts
+// state gets: lastMoves?: GameEvent[]
+export function movesSince(storage: DurableObjectStorage, seat: PlayerIndex): GameEvent[];
+```
+
+### Test plan
+- Two turns of the other in a row (another turn) are both in it; the own moves are not.
+- It holds no card that the seat may not see.
+- A live game has none.
+- Isolation: Workers runtime.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["A player who comes back gets the moves of the other since their last turn", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.save"
+type = "feat"
+scope = "server"
+title = "save the finished games"
+risk = "medium"
+blocked_by = ["anytime.last"]
+body = '''
+### What to build
+Migration with `games` and `game_players`, `src/games.ts`, `src/summary.ts`, and the save in the alarm of the room with growing waits. `DELETE /api/me` sets the player of saved games to null. Takes the next free migration number after its blocker merges, and renumbers when needed.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/migrations/0003_games.sql`
+- `apps/server/src/games.ts (`saveGame`)`
+- `apps/server/src/summary.ts`
+- `apps/server/test/save.test.ts`
+
+### Value
+Results count and stay, also after the table is gone.
+
+### Program design
+```ts
+export type SeatSummary = { score: number; trees: number; guests: number; timeouts: number; turns: number };
+export function saveGame(db: D1Database, game: FinishedGame): Promise<void>; // twice is once
+```
+A game without a result is not saved. The room is deleted 24 hours after the end, and never before it is saved.
+
+### Test plan
+- A finished game is one row and two seats, also when the save runs twice.
+- D1 fails twice: the room tries again after 5 and 10 seconds and then saves.
+- After a deleted account the other player keeps the game, without the name.
+- Isolation: Workers runtime, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["Each finished game is saved exactly once", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.lists"
+type = "feat"
+scope = "server"
+title = "give the finished games and the numbers of a player"
+blocked_by = ["anytime.save"]
+body = '''
+### What to build
+`finished` in `GET /api/me/games` (the last 50) and `GET /api/me/stats`, with `src/stats.ts`.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/stats.ts`
+- `apps/server/src/games.ts (`readStatsCounts`, `listFinishedGames`)`
+- `apps/server/test/stats.test.ts`
+
+### Value
+A player can look back and see how they do.
+
+### Program design
+```ts
+export type FinishedGameItem = { gameId: string; endedAt: number; pace: 'live' | 'relaxed'; opponent: string | null; outcome: 'won' | 'lost' | 'draw'; reason: EndReason; scores: [number, number] }; // own score first
+export type PlayerStats = { games: number; won: number; lost: number; drawn: number; winRate: number | null; averageScore: number | null; bestScore: number | null; streak: { outcome: 'won' | 'lost'; length: number } | null; strikes: number };
+```
+
+### Test plan
+- No game: zeros and nulls. A draw ends a streak and is no win.
+- Seat 1 also gets the own score first.
+- Nobody can ask for another player.
+- Isolation: local D1 with made-up games.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["The numbers equal a count by hand over 12 made-up games", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.rematch"
+type = "feat"
+scope = "server"
+title = "ask for a rematch"
+risk = "medium"
+blocked_by = ["anytime.lists"]
+body = '''
+### What to build
+Migration with `rematch_invites`, `src/rematchInvites.ts`, the message `rematch`, `rematchVotes` and `rematchGameId` in `gameOver`, `POST` and `DELETE /api/games/:id/rematch`, and `rematches` in `GET /api/me/games`. The new game keeps the pace; the other player starts. Takes the next free migration number after its blocker merges, and renumbers when needed.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/migrations/0004_rematch_invites.sql`
+- `apps/server/src/rematchInvites.ts`
+- `apps/server/src/room.ts (rematch)`
+- `apps/server/test/rematch.test.ts`
+
+### Value
+The best moment to play again is right after a game.
+
+### Program design
+```ts
+// client: { type: 'rematch' }
+// gameOver gets: rematchVotes: [boolean, boolean]; rematchGameId: string | null; rematchRefused?: { reason: 'too-many-games' | 'player-gone' | 'declined'; seat: PlayerIndex }
+// POST /api/games/:id/rematch -> 200 { gameId } | 404 | 409 | 503      DELETE -> 204
+```
+A request lives 10 minutes in a live game and 7 days in a relaxed one.
+
+### Test plan
+- Both ask at the same moment: one new game. A repeat gives the same game.
+- Decline, too many games and a deleted account each give their own refusal.
+- The one who did not start before starts now.
+- Isolation: Workers runtime, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["Two votes give exactly one new game with both players", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.choice"
+type = "feat"
+scope = "web"
+title = "choose between a live and an Anytime game"
+blocked_by = ["anytime.pace", "room.start", "room.status"]
+body = '''
+### What to build
+A choice in **Play with someone**: Live, "You are both here. 60 seconds per turn." and Anytime, "Play when it suits you. Up to 3 days per turn." The device remembers it. The waiting screen of an Anytime game says that you can leave. The timer of the table shows days and hours.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/screens/PaceChoice.tsx`
+- `apps/web/src/data/pace.ts`
+- `apps/web/src/data/relaxed.ts`
+
+### Value
+Players pick what fits their day.
+
+### Program design
+```ts
+export function createGame(pace: Pace): Promise<CreateResult>;
+export function formatTimeLeft(endsAt: number, now: number): string; // "2 days", "5 hours", "12 minutes"
+```
+
+### Test plan
+- The choice survives a reload; the first time it is Live.
+- The invited screen names the kind of game.
+- `formatTimeLeft` at the borders of a minute, an hour and a day.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the choice and the waiting screen of an Anytime game, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["A player starts an Anytime game and can leave the page", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.games"
+type = "feat"
+scope = "web"
+title = "list the open and the finished games"
+blocked_by = ["anytime.lists", "anytime.choice"]
+body = '''
+### What to build
+`src/screens/GamesScreen.tsx` with the route `#/games`: open games, those where it is your turn first, with the opponent, the kind and the time left; below them the finished ones with both scores. Home says how many games wait for you.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/screens/GamesScreen.tsx`
+
+### Value
+A player with several games knows where they are needed.
+
+### Program design
+```ts
+export function useMyGames(): { games: MyGames | null; failed: boolean; reload(): void }; // also when the page comes back
+```
+
+### Test plan
+- Order, an empty list, a game that waits for its link (share again, cancel) and a failed load with a way to try again.
+- A press opens the game.
+- Isolation: jsdom, a fake `fetch`.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the list with an open game of each kind and two finished ones, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["The game that waits for the player is on top", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.moves"
+type = "feat"
+scope = "web"
+title = "show what the other did while you were away"
+blocked_by = ["anytime.last", "room.online"]
+body = '''
+### What to build
+When an Anytime game opens on your turn, the message line tells the moves of the other since your last turn, and the marks for the changed tree follow them.
+
+### Value
+A player can go on at once after days.
+
+### Program design
+`ConnectionState.recent` starts with `lastMoves` of the first `state`. No other interface changes.
+
+### Test plan
+- Three events give three sentences in order; none gives no line.
+- A reload shows the same line again.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: an Anytime game that opens with the last moves, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["The last turn of the other is told when the game opens", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.rematchui"
+type = "feat"
+scope = "web"
+title = "ask for and accept a rematch"
+blocked_by = ["anytime.rematch", "room.result", "anytime.games"]
+body = '''
+### What to build
+**Play again** on the result of an online game: asked, waiting, declined, not possible, and to the new game when both want it. Home and Games show a request that waits, with **Play** and **No thanks**.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/screens/RematchRequests.tsx`
+- `apps/web/src/data/rematch.ts`
+- `apps/web/src/screens/ResultScreen.tsx (rematch)`
+
+### Value
+One tap from the result to the next game.
+
+### Program design
+```ts
+export function acceptRematch(gameId: string): Promise<{ ok: true; gameId: string } | { ok: false; reason: 'gone' | 'too-many-games' | 'player-gone' | 'signed-out' | 'failed' }>;
+export function declineRematch(gameId: string): Promise<'declined' | 'signed-out' | 'failed'>;
+```
+
+### Test plan
+- Each state has its own text and never a dead button.
+- The other leaves the result: the request still shows on their Home.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the result while a rematch is asked, and the request on Home, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["Both players land in the same new game", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.stats"
+type = "feat"
+scope = "web"
+title = "show the numbers of the player on Profile"
+blocked_by = ["anytime.lists", "account.profile"]
+body = '''
+### What to build
+Profile gets: games, won, lost, drawn, win rate, average and best score, and the current streak. Only games against people.
+
+### Value
+Players see how they do.
+
+### Program design
+`usePlayerStats(): { stats: PlayerStats | null; failed: boolean }`. No game yet gives one friendly line instead of zeros.
+
+### Test plan
+- One, many and no games; a failed load.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: Profile with numbers, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["The numbers of the server show with the right words for one and many", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.docs"
+type = "docs"
+scope = "repo"
+title = "describe games over days, saved games and rematches"
+role = "docs"
+blocked_by = ["anytime.pace", "anytime.last", "anytime.save", "anytime.lists", "anytime.rematch", "anytime.choice", "anytime.games", "anytime.moves", "anytime.rematchui", "anytime.stats"]
+body = '''
+### What to build
+Update the pages that this slice changes: `docs/server.md` (Anytime games, saving, rematch, stats, tables), `docs/web.md`, `apps/web/public/privacy.html` (saved games). Do not document behavior that the slice does not change.
+
+### Value
+The owner and the next developers read what the code really does.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each changed behavior of the slice is in the page that owns it.
+- Every command in the pages runs as written.
+- No test that asserts on wording.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+List the pages that changed.
+'''
+acceptance = ["Each page that the slice changes is updated", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "anytime.audit"
+type = "refactor"
+scope = "repo"
+title = "audit the anytime slice"
+blocked_by = ["anytime.pace", "anytime.last", "anytime.save", "anytime.lists", "anytime.rematch", "anytime.choice", "anytime.games", "anytime.moves", "anytime.rematchui", "anytime.stats", "anytime.docs"]
+body = '''
+### What to build
+Check the slice as a whole and fix small findings here. File larger ones with `factory item file bug` or `factory item file suggestion` and `--parent` with the slice. Play an Anytime game with only one browser open at a time.
+
+### Value
+The parts fit together before the next slice builds on them.
+
+### Program design
+No interface changes unless small fixes need them. Check: coherence, duplicated code, tests of real behavior, clear and consistent names, left-over parts of the source project that Fourfold does not use, and that the docs task updated each page.
+
+### Test plan
+- Tests exercise real behavior, not prose or mocks that cannot fail.
+- `npm run e2e` passes.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. List the findings and what happened with each.
+'''
+acceptance = ["The audit is complete and its findings are resolved or tracked", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice]]
+key = "friends"
+type = "feat"
+title = "Friends find each other and invite each other"
+priority = "p1"
+body = '''
+### Capability and user flow
+After a game a player asks the other to be friends, or sends a friend link. Friends shows the friends, who is online, the requests and the own links. A player invites a friend to a game with one tap; the friend sees the invite on Home and in Games and accepts or declines. A player can block somebody.
+
+### Context and background
+Players meet only through a link now, and have to send one for each game.
+
+### Design and constraints
+All rules of Milestones hold (its `DESIGN.md` section 7): at most 100 friends and 100 open requests; nobody is told about a No; one open invite for each pair; a live invite lives 10 minutes and an Anytime one 7 days; up to 5 friend links of 7 days each, of which the server keeps only a hash; at most 200 blocks, and a blocked player is not told. No search for players and no list of strangers. Each task with a table waits for the one before it.
+
+### Out of scope
+Groups, messages between friends, friend codes, looking up a player by name.
+
+### Slice acceptance criteria
+- [ ] Two players become friends after a game and through a friend link.
+- [ ] A friend is invited, accepts and plays, without a link.
+- [ ] A blocked player cannot invite, ask or be matched, and does not notice.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "friends.friends"
+type = "feat"
+scope = "server"
+title = "keep friends and their requests"
+risk = "medium"
+blocked_by = ["anytime.rematch"]
+body = '''
+### What to build
+Migration with `friendships`, `src/friends.ts`, `src/friendRoutes.ts`: `POST` and `GET /api/games/:id/friend`, `GET /api/me/friends`, `POST` and `DELETE /api/me/friends/:id`. The routes of `DELETE /api/me` follow. Takes the next free migration number after its blocker merges, and renumbers when needed.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/migrations/0006_friends.sql`
+- `apps/server/src/friends.ts`
+- `apps/server/src/friendRoutes.ts`
+- `apps/server/test/friends.test.ts`
+
+### Value
+People who liked a game can find each other again.
+
+### Program design
+```ts
+export type FriendItem = { id: string; name: string };
+// GET /api/me/friends -> 200 { friends: FriendItem[], requests: FriendItem[] }
+// POST /api/games/:id/friend -> 200 { friend: 'asked' | 'friend' } | 404 | 409
+```
+The id is that of the friendship: no reply holds the id of a player.
+
+### Test plan
+- Ask, accept, decline, end; both ask at once makes friends at once.
+- After a No the request still reads as asked, and cannot be asked again.
+- 100 friends and 100 requests are the limits.
+- Isolation: local D1.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["Two players of one game become friends when one asks and the other accepts", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.blocks"
+type = "feat"
+scope = "server"
+title = "block a player"
+risk = "medium"
+blocked_by = ["friends.friends"]
+body = '''
+### What to build
+Migration with `blocks` (with ids), `src/blocks.ts`: `POST` and `DELETE /api/me/blocks`, `GET /api/me/blocks`, `DELETE /api/me/blocks/:id`. A block ends the friendship and hides later requests and rematches. Takes the next free migration number after its blocker merges, and renumbers when needed.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/blocks.ts`
+- `apps/server/migrations/0018_block_ids.sql`
+- `apps/server/test/privacy.test.ts`
+
+### Value
+Nobody has to deal with somebody they do not want to meet.
+
+### Program design
+```ts
+export function isBlockedPair(db: D1Database, a: string, b: string): Promise<boolean>;
+export function addBlock(db: D1Database, blocker: string, blocked: string, now: number): Promise<'added' | 'too-many-blocks'>;
+```
+
+### Test plan
+- The blocked player gets the same answers as before a block.
+- A running game goes on.
+- 200 is the limit; taking a block back works by game and by id.
+- Isolation: local D1.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["No answer to the blocked player shows that there is a block", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.invites"
+type = "feat"
+scope = "server"
+title = "invite a friend to a game"
+risk = "medium"
+blocked_by = ["friends.blocks"]
+body = '''
+### What to build
+Migration with `game_invites`, `src/gameInvites.ts`, `friendshipId` in `POST /api/games`, `POST` and `DELETE /api/games/:id/invite`, `invites` in `GET /api/me/games`. The second seat is kept for the friend. Takes the next free migration number after its blocker merges, and renumbers when needed.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/migrations/0007_game_invites.sql`
+- `apps/server/src/gameInvites.ts`
+- `apps/server/src/inviteRoutes.ts`
+- `apps/server/test/invites.test.ts`
+
+### Value
+A game with a friend starts without sending a link.
+
+### Program design
+```ts
+export type InviteItem = { gameId: string; opponent: string; pace: Pace; endsAt: number };
+// POST /api/games { pace, friendshipId } -> 201 | 404 not-a-friend | 409 already-invited { gameId }
+```
+
+### Test plan
+- Only the friend can take the seat, also with the address of the game.
+- Decline, take back, over time and a deleted account each end the game without a result, and the waiting player hears why.
+- An accepted Anytime invite is dealt with nobody connected.
+- A block between the two ends the invite.
+- Isolation: Workers runtime, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["An invited friend plays without ever seeing a link", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.links"
+type = "feat"
+scope = "server"
+title = "make friends with a link"
+risk = "medium"
+blocked_by = ["friends.invites"]
+body = '''
+### What to build
+Migration with `friend_links` and `friend_link_misses`, `src/friendLinks.ts` and `src/friendLinkRoutes.ts` with the routes of the source: list, make, rename, 7 more days, stop, stop all, own, open and accept. Takes the next free migration number after its blocker merges, and renumbers when needed.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/migrations/0015_friend_link_rows.sql`
+- `apps/server/src/friendLinks.ts`
+- `apps/server/src/friendLinkRoutes.ts`
+- `apps/server/test/friendLinks.test.ts`
+
+### Value
+Friends from outside the game get in with one message.
+
+### Program design
+```ts
+export const FRIEND_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const MAX_LINKS = 5;
+```
+The code has 32 random bytes and travels in the body only. The server stores its SHA-256.
+
+### Test plan
+- A wrong, stopped and old code give the same 404; after 10 wrong ones in an hour 429.
+- The own link, a friend and a full list each have their own answer.
+- A block between the two gives 404.
+- Isolation: local D1, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["One link makes several people a friend, and stops working when it is stopped", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.presence"
+type = "feat"
+scope = "server"
+title = "tell friends who is online"
+blocked_by = ["friends.links"]
+body = '''
+### What to build
+Migration with `show_online` and `seen_at` on `players`, `src/presence.ts`, the header `X-Fourfold-Visible`, `showOnline` in `PATCH /api/me`, `presence` in the list of friends. Takes the next free migration number after its blocker merges, and renumbers when needed.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/migrations/0014_presence.sql`
+- `apps/server/src/presence.ts`
+- `apps/server/test/presence.test.ts`
+
+### Value
+A player knows when a live game makes sense.
+
+### Program design
+```ts
+export type Presence = 'online' | 'in-game'; // absent: away
+export const ONLINE_MS = 90_000;
+```
+At most one write in 60 seconds for each player.
+
+### Test plan
+- Online, in a live game, away after 90 seconds, and away with the switch off.
+- Only friends see it.
+- Isolation: local D1, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["A friend reads as away 90 seconds after the last sign of life", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.screen"
+type = "feat"
+scope = "web"
+title = "show friends and their requests"
+blocked_by = ["friends.friends", "account.profile"]
+body = '''
+### What to build
+`src/screens/FriendsScreen.tsx` with the route `#/friends`: the requests with **Accept** and **No thanks**, the friends, and **End friendship** that asks once. A way to it from Home, with a mark when a request waits.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/screens/FriendsScreen.tsx`
+- `apps/web/src/data/friends.ts`
+
+### Value
+All friends are in one place.
+
+### Program design
+```ts
+export function useFriends(): { friends: FriendItem[] | null; requests: FriendItem[]; accept(id: string): Promise<AcceptResult>; remove(id: string): Promise<RemoveResult>; reload(): void };
+```
+
+### Test plan
+- Empty, one, many; accept, decline, end; each failure has a text.
+- Signed out leads to the sign-in and back.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: Friends with a request and two friends, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["A request can be accepted from the screen", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.linksui"
+type = "feat"
+scope = "web"
+title = "make, share and open friend links"
+blocked_by = ["friends.links", "friends.screen"]
+body = '''
+### What to build
+**Invite a friend** on Friends, the list of the own links (rename, 7 more days, share, stop, stop all) and `src/screens/FriendLinkScreen.tsx` with the route `#/friend/<code>`.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/data/friendLink.ts`
+- `apps/web/src/data/useFriendLinks.ts`
+- `apps/web/src/screens/FriendLinkScreen.tsx`
+- `apps/web/src/screens/AddFriend.tsx`
+
+### Value
+Adding a friend is one message, and old links can be stopped.
+
+### Program design
+`makeFriendLink`, `renameFriendLink`, `extendFriendLink`, `stopFriendLink`, `openFriendLink` and `acceptFriendLink` as in the source. The code is taken out of the address at once and kept for the way through the sign-in.
+
+### Test plan
+- Each answer of `open` has its own text; accept leads to Friends.
+- A link that this device did not make cannot be shared from here, and says so.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the own links and the screen that opens from a link, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["A person without an account becomes a friend through the link and the sign-in", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.inviteui"
+type = "feat"
+scope = "web"
+title = "invite a friend to a game"
+blocked_by = ["friends.invites", "friends.screen", "anytime.choice"]
+body = '''
+### What to build
+**Play** next to a friend, with the choice Live or Anytime, and friends to choose from in **Play with someone**. The waiting screen names the friend and can take the invite back.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/data/invite.ts`
+- `apps/web/src/data/useInvite.ts`
+- `apps/web/src/screens/InviteFriend.tsx`
+
+### Value
+Playing with a friend is two taps.
+
+### Program design
+```ts
+export function sendInvite(friendshipId: string, pace: Pace): Promise<{ ok: true; gameId: string } | { ok: false; reason: 'already-invited' | 'not-a-friend' | 'too-many-games' | 'signed-out' | 'failed'; gameId?: string }>;
+```
+
+### Test plan
+- An open invite leads to its game instead of a second one.
+- A No and an invite that is over show their own text to the one who waits.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the choice of a friend and the waiting screen, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["An invited friend is named on the waiting screen", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.requests"
+type = "feat"
+scope = "web"
+title = "show what waits for the player on Home"
+blocked_by = ["friends.invites", "anytime.rematchui"]
+body = '''
+### What to build
+Home and Games show invites next to rematch requests, each with **Play** and **No thanks**, the time left, and the newest first. They load again when the page comes back and once a minute while it is visible.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/screens/RematchRequests.tsx`
+
+### Value
+Nobody misses an invite while they have the game open.
+
+### Program design
+`useMyGames()` gets `invites`. One component `WaitingRequests` for rematches and invites. No polling in a hidden page.
+
+### Test plan
+- Accept leads into the game; an invite that is over goes away by itself.
+- Two requests of different kinds in the right order.
+- Isolation: jsdom, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: Home with an invite and a rematch request, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["An invite shows on Home within a minute", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.after"
+type = "feat"
+scope = "web"
+title = "add or block the other player after a game"
+blocked_by = ["friends.blocks", "friends.screen", "anytime.rematchui"]
+body = '''
+### What to build
+On the result and in the menu of the table: **Add friend** and **Block**. Profile gets the list of blocked players with **Unblock**.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/screens/AddFriend.tsx`
+- `apps/web/src/screens/Block.tsx`
+- `apps/web/src/screens/Blocked.tsx`
+
+### Value
+The moment after a game is when you know if you want to meet again.
+
+### Program design
+`friendStatus(gameId)`, `askFriend(gameId)`, `blockPlayer(gameId)`, `unblockPlayer(id)` and `loadBlocks()` as in the source. Block asks once and says what it does.
+
+### Test plan
+- None, asked, friend, blocked: the right button each time.
+- After a block no rematch is offered.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the result with both buttons, and the blocked players, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["A player asks, blocks and unblocks without leaving the page", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.presenceui"
+type = "feat"
+scope = "web"
+title = "show who is online"
+blocked_by = ["friends.presence", "friends.screen"]
+body = '''
+### What to build
+A mark and a word next to each friend, online friends first, and the switch "Show friends when I am online" on Profile. The page sends its sign of life with the requests that it makes, at least once a minute while it is visible.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/ui/PresenceMark.tsx`
+
+### Value
+A player sees when a friend can play now.
+
+### Program design
+`FriendItem` gets `presence?: Presence`. The mark is never color alone.
+
+### Test plan
+- Online, in a game, away; the order; the switch keeps its state after a reload.
+- A hidden page sends no sign.
+- Isolation: jsdom, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: Friends with one friend online and one away, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["The friend who opens the game shows as online within a minute", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.docs"
+type = "docs"
+scope = "repo"
+title = "describe friends and invites"
+role = "docs"
+blocked_by = ["friends.friends", "friends.blocks", "friends.invites", "friends.links", "friends.presence", "friends.screen", "friends.linksui", "friends.inviteui", "friends.requests", "friends.after", "friends.presenceui"]
+body = '''
+### What to build
+Update the pages that this slice changes: `docs/server.md` (friends, blocks, invites, links, presence, tables), `docs/web.md`, `apps/web/public/privacy.html` (friends, blocks, online). Do not document behavior that the slice does not change.
+
+### Value
+The owner and the next developers read what the code really does.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each changed behavior of the slice is in the page that owns it.
+- Every command in the pages runs as written.
+- No test that asserts on wording.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+List the pages that changed.
+'''
+acceptance = ["Each page that the slice changes is updated", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "friends.audit"
+type = "refactor"
+scope = "repo"
+title = "audit the friends slice"
+blocked_by = ["friends.friends", "friends.blocks", "friends.invites", "friends.links", "friends.presence", "friends.screen", "friends.linksui", "friends.inviteui", "friends.requests", "friends.after", "friends.presenceui", "friends.docs"]
+body = '''
+### What to build
+Check the slice as a whole and fix small findings here. File larger ones with `factory item file bug` or `factory item file suggestion` and `--parent` with the slice. Check with three test players that nothing tells a blocked player about the block, and that no reply holds the id of another player.
+
+### Value
+The parts fit together before the next slice builds on them.
+
+### Program design
+No interface changes unless small fixes need them. Check: coherence, duplicated code, tests of real behavior, clear and consistent names, left-over parts of the source project that Fourfold does not use, and that the docs task updated each page.
+
+### Test plan
+- Tests exercise real behavior, not prose or mocks that cannot fail.
+- `npm run e2e` passes.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. List the findings and what happened with each.
+'''
+acceptance = ["The audit is complete and its findings are resolved or tracked", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice]]
+key = "push"
+type = "feat"
+title = "The phone tells a player that they are needed"
+priority = "p1"
+body = '''
+### Capability and user flow
+A player puts Fourfold on the home screen and turns on notifications on Friends or Profile. When they do not have the game open, the phone tells them: your turn in an Anytime game, an invite, a rematch request, a friend request. A tap opens the right place.
+
+### Context and background
+A player has to open the site to see if it is their turn. Milestones uses Web Push without another company: the server signs and encrypts the messages itself.
+
+### Design and constraints
+The browser asks for permission only after a tap on **Turn on notifications**. No notification for what the player did themselves or sees already. One for each game: a newer one replaces it. Between 22:00 and 8:00 on the device it is silent. Without the keys (`VAPID_*`) the site offers none and works as before. On an iPhone it works only from the home screen.
+
+### Out of scope
+Email, notifications of live moves, app stores.
+
+### Slice acceptance criteria
+- [ ] A player whose turn comes in a closed Anytime game gets one notification that opens that game.
+- [ ] Without keys nothing is offered and nothing fails.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "push.install"
+type = "feat"
+scope = "web"
+title = "put the game on the home screen"
+blocked_by = ["room.start"]
+body = '''
+### What to build
+`public/manifest.webmanifest`, icons made from the picture of the tree, `public/sw.js` without a cache for pages, `src/pwa/install.ts` and an offer on Profile, with the steps for an iPhone.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/public/manifest.webmanifest`
+- `apps/web/public/sw.js`
+- `apps/web/src/pwa/install.ts`
+- `apps/web/src/pwa/InstallOffer.tsx`
+
+### Value
+The game opens like an app, and notifications work on an iPhone.
+
+### Program design
+```ts
+export function useInstall(): { kind: 'prompt' | 'iphone' | 'installed' | 'none'; install(): Promise<void> };
+```
+
+### Test plan
+- Each kind shows the right offer; installed shows none.
+- The build passes the checks of an installable page: manifest, icons of 192 and 512 px, one maskable.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the offer on Profile, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["Chromium offers to install the built site", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "push.send"
+type = "feat"
+scope = "server"
+title = "send a message to a browser"
+risk = "high"
+blocked_by = ["account.server"]
+body = '''
+### What to build
+`src/webPush.ts` (encryption `aes128gcm` and the VAPID signature with WebCrypto) and `scripts/vapid-keys.mjs`, which prints a new key pair and stores it nowhere.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/webPush.ts`
+- `apps/server/scripts/vapid-keys.mjs`
+- `apps/server/test/push.test.ts`
+
+### Value
+No other company sees whom we tell what.
+
+### Program design
+```ts
+export function encryptMessage(text: string, keys: { p256dh: string; auth: string }, sender?: Sender): Promise<Uint8Array>;
+export function vapidAuthorization(endpoint: string, keys: VapidKeys, now: number): Promise<string>;
+```
+
+### Test plan
+- The example of RFC 8291 gives the bytes of the RFC.
+- The signature can be checked with the public key and lives at most 24 hours.
+- Isolation: pure tests in the Workers runtime.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["The encryption matches the example of the standard", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "push.subscribe"
+type = "feat"
+scope = "server"
+title = "remember which devices want notifications"
+risk = "high"
+blocked_by = ["push.send", "friends.presence"]
+body = '''
+### What to build
+Migration with `push_subscriptions`, the first half of `src/push.ts`, `src/pushRoutes.ts`: `GET /api/push`, `PUT` and `DELETE /api/me/push`. Sign out and delete account remove the device. Takes the next free migration number after its blocker merges, and renumbers when needed.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/migrations/0010_push_subscriptions.sql`
+- `apps/server/src/push.ts`
+- `apps/server/src/pushRoutes.ts`
+
+### Value
+A device gets messages only for the player who is signed in on it.
+
+### Program design
+```ts
+// GET /api/push -> 200 { publicKey: string | null }
+// PUT /api/me/push { endpoint, keys: { p256dh, auth }, turns: boolean } -> 204 | 400 | 409
+export const MAX_SUBSCRIPTIONS = 10;
+export function allowedEndpoint(endpoint: string): boolean; // https of the known push services only
+```
+
+### Test plan
+- An address of another site is refused; so the server cannot be made to call any address.
+- The eleventh device replaces the oldest.
+- After sign out the device gets nothing.
+- Isolation: local D1.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["Only addresses of push services are stored", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "push.events"
+type = "feat"
+scope = "server"
+title = "tell a player what waits for them"
+risk = "medium"
+blocked_by = ["push.subscribe", "friends.invites"]
+body = '''
+### What to build
+`notify` in `src/push.ts` and its calls: your turn in an Anytime game that is not open and visible, one reminder when less than 12 hours are left, an invite, a rematch request, a friend request, and somebody who used the friend link.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/push.ts (`notify`)`
+- `apps/server/src/room.ts (`tellTurn`)`
+- `apps/server/test/push.test.ts`
+
+### Value
+Games over days do not fall asleep.
+
+### Program design
+```ts
+export type Notice =
+  | { kind: 'turn' | 'reminder' | 'invite' | 'rematch'; from: string; gameId: string; pace: Pace }
+  | { kind: 'friend-request' | 'friend'; from: string };
+export function notify(env: Env, playerId: string, notice: Notice): Promise<void>; // never throws
+```
+A device that the push service no longer knows is removed. A game never waits for a push.
+
+### Test plan
+- The visible player gets none; the hidden one gets one; two turns in a row give one that replaces the other.
+- The reminder comes once.
+- A push service that fails or hangs for 10 seconds does not hold up the move.
+- Isolation: a fake push service, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["A turn in a closed game gives exactly one message", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "push.setting"
+type = "feat"
+scope = "web"
+title = "turn notifications on and off"
+blocked_by = ["push.events", "push.install"]
+body = '''
+### What to build
+`src/data/push.ts`, `src/screens/NotificationSetting.tsx` on Friends and Profile, an own switch for "Your turn", one offer after the first Anytime game, and the part of `sw.js` that shows a message and opens the right route.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/data/push.ts`
+- `apps/web/src/screens/NotificationSetting.tsx`
+- `apps/web/public/sw.js`
+
+### Value
+The player decides, for each device.
+
+### Program design
+```ts
+export type PushState = 'hidden' | 'iphone' | 'blocked' | 'off' | 'on';
+export function usePush(playerId: string): { state: PushState; turns: boolean; turnOn(): Promise<void>; turnOff(): Promise<void>; setTurns(on: boolean): Promise<void> };
+```
+
+### Test plan
+- Each state has its own text; blocked says how to allow it.
+- Between 22:00 and 8:00 the message is silent.
+- A tap focuses the open page and goes to the game, or opens one.
+- Opening the game closes its notification.
+- Isolation: jsdom, a fake service worker.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the setting in the states off, on and blocked, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["A tap on a message opens the game that it is about", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "push.docs"
+type = "docs"
+scope = "repo"
+title = "describe installing and notifications"
+role = "docs"
+blocked_by = ["push.install", "push.send", "push.subscribe", "push.events", "push.setting"]
+body = '''
+### What to build
+Update the pages that this slice changes: `docs/server.md` (notifications, keys, table), `docs/web.md` (install, notifications), `docs/deploy.md` (the three optional keys), `apps/web/public/privacy.html` (devices). Do not document behavior that the slice does not change.
+
+### Value
+The owner and the next developers read what the code really does.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each changed behavior of the slice is in the page that owns it.
+- Every command in the pages runs as written.
+- No test that asserts on wording.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+List the pages that changed.
+'''
+acceptance = ["Each page that the slice changes is updated", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "push.audit"
+type = "refactor"
+scope = "repo"
+title = "audit the push slice"
+blocked_by = ["push.install", "push.send", "push.subscribe", "push.events", "push.setting", "push.docs"]
+body = '''
+### What to build
+Check the slice as a whole and fix small findings here. File larger ones with `factory item file bug` or `factory item file suggestion` and `--parent` with the slice. Check that no notification holds anything but the name of the other player and the kind of the game.
+
+### Value
+The parts fit together before the next slice builds on them.
+
+### Program design
+No interface changes unless small fixes need them. Check: coherence, duplicated code, tests of real behavior, clear and consistent names, left-over parts of the source project that Fourfold does not use, and that the docs task updated each page.
+
+### Test plan
+- Tests exercise real behavior, not prose or mocks that cannot fail.
+- `npm run e2e` passes.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. List the findings and what happened with each.
+'''
+acceptance = ["The audit is complete and its findings are resolved or tracked", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice]]
+key = "find"
+type = "feat"
+title = "A player finds an opponent they do not know"
+priority = "p1"
+body = '''
+### Capability and user flow
+**Find an opponent** offers Live and Anytime. An Anytime search waits up to 7 days, and the player hears when somebody is found. A live search lasts while the page is open. When nobody is there within 60 seconds, the page offers a game against the bot, or to keep looking.
+
+### Context and background
+Players can only play people they have a link to. Milestones matches players in a Durable Object `Matchmaker` and a table `searches`.
+
+### Design and constraints
+First come, first served; never against yourself or a blocked player, and not against the last stranger while somebody else waits. A player with 3 or more strikes in the last 20 games meets others like that first: 20 seconds in a live search, 24 hours in an Anytime one. A stranger sees the name and nothing else. An Anytime search counts as an open game. **Different from Milestones:** the bot of Fourfold plays on the device, so after 60 seconds the page asks instead of starting a bot game by itself; a saved bot game is not lost.
+
+### Out of scope
+Ratings, choosing the strength, tournaments, groups.
+
+### Slice acceptance criteria
+- [ ] Two players who search get one game together, live and Anytime.
+- [ ] A search that finds nobody ends in a clear choice, never in silence.
+- [ ] Slice audit is complete with findings resolved or tracked.
+'''
+
+[[goal.slice.task]]
+key = "find.search"
+type = "feat"
+scope = "server"
+title = "match players for Anytime games"
+risk = "high"
+blocked_by = ["push.events"]
+body = '''
+### What to build
+Migration with `searches` and `last_stranger_id` on `players`, `src/searches.ts`, `src/searchRoutes.ts` (`POST` and `DELETE /api/search`), the Durable Object `Matchmaker` with its alarm, `searches` in `GET /api/me/games`, and the notice "opponent found". Takes the next free migration number after its blocker merges, and renumbers when needed.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/migrations/0017_search.sql`
+- `apps/server/src/searches.ts`
+- `apps/server/src/searchRoutes.ts`
+- `apps/server/src/matchmaker.ts`
+- `apps/server/test/search.test.ts`
+
+### Value
+A player without friends in the game can still play.
+
+### Program design
+```ts
+// POST /api/search -> 201 { state: 'matched', gameId } | 202 { state: 'waiting', endsAt } | 409 too-many-games
+// DELETE /api/search -> 204 | 404
+export function startSearch(db: D1Database, playerId: string, now: number): Promise<{ matched: string } | { waiting: number }>;
+```
+A match is one transaction: it takes both searches and adds both open games.
+
+### Test plan
+- Two at the same moment get one game; three get one game and one waits.
+- Blocked, the same player and the last stranger follow the rules.
+- Strikes: apart for 24 hours, then together.
+- When the room cannot be made, both wait again.
+- Isolation: Workers runtime, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["No player gets two games from one search, and no search is lost", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "find.live"
+type = "feat"
+scope = "server"
+title = "match players for live games"
+risk = "high"
+blocked_by = ["find.search"]
+body = '''
+### What to build
+`GET /api/search/live` (WebSocket) in the `Matchmaker`, `src/liveQueue.ts` and `src/livePairs.ts`. Both must join within 15 seconds, or the one who joined waits on. After 60 seconds without a match the server says `nobody` and the search stays open while the page wants it.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/server/src/liveQueue.ts`
+- `apps/server/src/livePairs.ts`
+- `apps/server/test/liveSearch.test.ts`
+- `apps/server/test/livePairs.test.ts`
+
+### Value
+A player who has time now finds somebody who has time now.
+
+### Program design
+```ts
+export type LiveSearchMessage =
+  | { type: 'searching'; waitedMs: number }
+  | { type: 'nobody' }
+  | { type: 'matched'; gameId: string }
+  | { type: 'refused'; code: 'too-many-games' | 'replaced' | 'not-joined' | 'unavailable' };
+export function choose(waiting: readonly LiveEntry[], now: number): [LiveEntry, LiveEntry] | null; // pure
+```
+
+### Test plan
+- `choose` for every rule of the order, as a table of cases.
+- One of the two does not join: no result, no strike, the other keeps the time already waited.
+- A lost connection comes back within a minute with its place; a second page replaces the first.
+- Isolation: Workers runtime, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the output of the new tests.
+'''
+acceptance = ["Two live searches give one game that both can join", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "find.anytimeui"
+type = "feat"
+scope = "web"
+title = "search for an Anytime opponent"
+blocked_by = ["find.search", "friends.requests"]
+body = '''
+### What to build
+**Find an opponent** on Home with the choice Live or Anytime. An Anytime search shows on Home and Games with the time left and **Stop**; a found game opens or shows as new.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/data/search.ts`
+- `apps/web/src/screens/FindOpponent.tsx`
+- `apps/web/src/screens/Searches.tsx`
+
+### Value
+A player starts a search and can forget about it.
+
+### Program design
+```ts
+export function searchOpponent(): Promise<{ state: 'matched'; gameId: string } | { state: 'waiting'; endsAt: number } | { state: 'failed'; reason: 'too-many-games' | 'signed-out' | 'failed' }>;
+export function stopSearch(): Promise<'stopped' | 'gone' | 'signed-out' | 'failed'>;
+```
+
+### Test plan
+- Matched at once, waiting, stopped, and stopped too late (it found a game).
+- After the match, Home says who was found.
+- Isolation: jsdom.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the choice, and Home with a waiting search, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["A waiting search can be seen and stopped on Home", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "find.liveui"
+type = "feat"
+scope = "web"
+title = "search for a live opponent"
+blocked_by = ["find.live", "find.anytimeui"]
+body = '''
+### What to build
+`src/screens/SearchScreen.tsx` with the route `#/search` and `src/data/liveSearch.ts`: the time waited, **Stop**, a match that opens the game, and after 60 seconds the choice **Play against the bot** or **Keep looking**. A saved bot game is continued.
+
+Source: copy from `droosma/milestones` at commit `d76fa662c8` and adapt (`git -C ../../milestones show d76fa662c8:<path>`):
+- `apps/web/src/data/liveSearch.ts`
+- `apps/web/src/screens/SearchScreen.tsx`
+- `apps/web/src/screens/useSearch.ts`
+
+### Value
+Waiting is short and never pointless.
+
+### Program design
+```ts
+export function createLiveSearch(open?: (url: string) => WebSocket): { get(): { phase: 'connecting' | 'searching' | 'nobody' | 'matched' | 'refused'; waitedMs: number; gameId?: string; code?: string }; subscribe(l: () => void): () => void; close(): void };
+```
+
+### Test plan
+- Each phase; a lost connection keeps the time waited; leaving the page stops the search.
+- "Nobody" keeps searching behind the choice: a match then still wins.
+- Isolation: jsdom, a fake socket, fake time.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+Screen: the search, and the choice after 60 seconds, at 360 x 640 px.
+Capture route: run `npm run dev` and make the PNG with Playwright (chromium), or with a small script that you do not commit.
+Data: two test players on the local server (`npm run dev`).
+Fallback: when no browser can run, paste the test output and one line with the reason.
+'''
+acceptance = ["Two browsers that search land in the same live game", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "find.docs"
+type = "docs"
+scope = "repo"
+title = "describe finding an opponent"
+role = "docs"
+blocked_by = ["find.search", "find.live", "find.anytimeui", "find.liveui"]
+body = '''
+### What to build
+Update the pages that this slice changes: `docs/server.md` (searches, matchmaker), `docs/web.md`, `apps/web/public/privacy.html` (searches), `HANDOFF.md`, `README.md`. Do not document behavior that the slice does not change.
+
+### Value
+The owner and the next developers read what the code really does.
+
+### Program design
+Documentation only. No code or interface changes.
+
+### Test plan
+- Each changed behavior of the slice is in the page that owns it.
+- Every command in the pages runs as written.
+- No test that asserts on wording.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+List the pages that changed.
+'''
+acceptance = ["Each page that the slice changes is updated", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.slice.task]]
+key = "find.audit"
+type = "refactor"
+scope = "repo"
+title = "audit the find slice"
+blocked_by = ["find.search", "find.live", "find.anytimeui", "find.liveui", "find.docs"]
+body = '''
+### What to build
+Check the slice as a whole and fix small findings here. File larger ones with `factory item file bug` or `factory item file suggestion` and `--parent` with the slice. Search with three test players at once, live and Anytime.
+
+### Value
+The parts fit together before the next slice builds on them.
+
+### Program design
+No interface changes unless small fixes need them. Check: coherence, duplicated code, tests of real behavior, clear and consistent names, left-over parts of the source project that Fourfold does not use, and that the docs task updated each page.
+
+### Test plan
+- Tests exercise real behavior, not prose or mocks that cannot fail.
+- `npm run e2e` passes.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. List the findings and what happened with each.
+'''
+acceptance = ["The audit is complete and its findings are resolved or tracked", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
+
+[[goal.task]]
+key = "online.audit"
+type = "refactor"
+scope = "repo"
+title = "audit online play as a whole"
+blocked_by = ["account", "room", "deploy", "anytime", "friends", "push", "find"]
+body = '''
+### What to build
+Check the goal as a whole with two and three test players at 320 and 360 px: from a link, as friends, through a search, live and Anytime, with a lost connection, a resign, a timeout and a rematch. Compare the behavior with the guides of Milestones and list each difference that is not in a work item. Check that nothing is left of the source project that Fourfold does not use. Fix small findings; file larger ones.
+
+### Value
+The owner gets one game that fits together, not seven parts.
+
+### Program design
+No interface changes unless small fixes need them.
+
+### Test plan
+- `npm run e2e` passes.
+- Measure the rows and requests of one live game and of one Anytime game, and write in `docs/server.md` how many games a day the free plan holds.
+- Commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+
+### Proof
+No visual result. Paste the list of what was played and found, and the measured numbers.
+'''
+acceptance = ["The differences with Milestones are listed, and each finding is resolved or tracked", "`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass"]
