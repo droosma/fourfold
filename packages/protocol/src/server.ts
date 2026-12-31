@@ -157,3 +157,7 @@ export type ServerMessage = z.infer<typeof ServerMessage>;
 export function parseServerMessage(raw: string): Result<ServerMessage, 'bad-json' | 'bad-message'> {
   return parseMessage(ServerMessage, raw);
 }
+
+/** Plain text frames, answered outside the messages above. */
+export const PING = 'ping';
+export const PONG = 'pong';
