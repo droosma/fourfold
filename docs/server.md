@@ -460,7 +460,7 @@ A room keeps its game in the storage of its Durable Object, not in D1:
 
 | Key | Content |
 | --- | --- |
-| `room` | the game id, the pace, the times of creation and of the second seat, the invited friend, and for each seat the player id, the name at the time of the join, whether it is connected and to which version of the server. After a [rematch](#rematches) request, the finished room also has the votes, the time of the first vote and the id of the new game, or of the attempt to try again. The room of the new game has who starts |
+| `room` | the game id, the pace, the times of creation and of the second seat, the invited friend, and for each seat the player id, the name at the time of the join, whether it is connected and to which version of the server. After a [rematch](#rematches) request, the finished room also has the votes, the time of the first vote, the seat that does not see the request because of a [block](#blocks) and the id of the new game, or of the attempt to try again. The room of the new game has who starts |
 | `game` | the full state with the seed, the deadline, the times of the deal and of the last move, the turns of each seat, when the reminder of the turn is due, and whether the game still waits for its save |
 
 A `relaxed` game also has the SQL table `events`: one row for each move, with the

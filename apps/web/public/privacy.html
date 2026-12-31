@@ -55,10 +55,11 @@
         <li>
           The game itself: the id and the name of both players, whether each of you is connected and
           to which version of the server, the cards, whose turn it is, the number of turns of each,
-          the result, and the times of the start, of the last move and of the end of the turn. An
-          Anytime game also keeps a list of its moves, with the time of each, to tell you what the
-          other player did. After a rematch request, the game keeps who agreed, when it was first
-          asked and the next game.
+          the result, and the times of the start, of the last move and of the end of the turn. A
+          game with an invite also keeps the id of the invited friend. An Anytime game also keeps a
+          list of its moves, with the time of each, to tell you what the other player did. After a
+          rematch request, the game keeps who agreed, when it was first asked, the next game and
+          whether a block hides the request from one of you.
         </li>
         <li>
           The result of each finished game: the game, whether it was Live or Anytime, when it
@@ -78,8 +79,9 @@
         </li>
         <li>
           A friend request or a friendship: who asked, who is asked, when, and whether it waits, was
-          declined or was accepted. It stays until the friendship ends or one of the two deletes the
-          account.
+          declined or was accepted. A friendship stays until one of the two ends it or blocks the
+          other. A request that waits or was declined stays until it is accepted or one of the two
+          deletes the account, and a block removes a request that the blocker made.
         </li>
         <li>
           A friend link you made: a scrambled copy of its code, your account, the name you gave the
@@ -160,7 +162,8 @@
         sees your name. Only the invited friend can join a game with an invite. The other player
         also sees your name in their list of finished games and in a rematch request or an invite. A
         player you ask to be friends sees your name, and so do your friends. A signed-in player who
-        opens your friend link sees your name.
+        opens your friend link sees your name. A player who blocks you sees your name in their list
+        of blocked players.
       </p>
 
       <h2>Where it is kept</h2>

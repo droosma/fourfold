@@ -167,15 +167,13 @@ Profile lists the [blocked players](server.md#blocks), each with **Unblock**.
 The server does not say whether the player of a game is blocked. The app keeps this in
 the tab, so another tab or device shows the buttons again.
 
-Home and My games show each request that [waits for your answer](#what-waits-for-you).
-**Play** opens the new game. When no game can start, a line says why.
-
 ### What waits for you
 
 Home and My games show the [invites](server.md#invites) of friends and the rematch
 requests together, the newest first. Each has Live or Anytime, the time left, **Play**
-and **No thanks**. **Play** on an invite opens the game. A request whose time is over
-goes away.
+and **No thanks**. **Play** on an invite opens the game. **Play** on a rematch request
+opens the new game, and when no game can start, a line says why. A request whose time
+is over goes away.
 
 ### Start a game
 
@@ -296,14 +294,14 @@ All folders are in `apps/web/src`.
 | Path | Content |
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
-| `screens/` | the home, my games, friends, friend link, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
+| `screens/` | the home, my games, friends, friend link, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, the requests that wait for you, the list of blocked players, the switch for who is online, and the sheets for the name, to block and to delete the account |
 | `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
 | `noEval.ts` | turns `eval` off in `zod` |
-| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, statistics and rematches of the player, the choice between Live and Anytime, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
+| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, blocks, statistics and rematches of the player, the invites and the sign of life, the choice between Live and Anytime, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 | `pwa/` | the offer to install (`install.ts`, `InstallOffer.tsx`) and the tests of the manifest, `public/sw.js` and `public/recover.js` |
@@ -354,7 +352,8 @@ can die without a `close`, so the page asks the server with the text `ping`.
 After a loss it connects again after 0.5, 1, 2 and 4 seconds, then every 5 seconds
 in the first minute and every 15 seconds after that. A hidden page sends no `ping`
 and tries at most once a minute. The page stops only when another page took over the
-seat (close code 4000), or after `room-full`, `too-many-games` or `expired`. A
+seat (close code 4000), or after `room-full`, `too-many-games`, `expired`,
+`account-deleted`, `invite-declined` or `invite-expired`. A
 finished game stays `over` after such an error, so the result stays on the screen.
 
 The page never sends a move again by itself. `send` gives false while there is no
