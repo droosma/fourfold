@@ -4,9 +4,17 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { MyBlocks, MyFriends, MyGames } from '@fourfold/protocol';
 
-import { MAX_BLOCKS, addBlock, isBlockedPair } from '../src/blocks.js';
+import { MAX_BLOCKS, addBlock, hasBlocked } from '../src/blocks.js';
 import { MAX_REQUESTS } from '../src/friends.js';
-import { ORIGIN, type SignedIn, dealtRoom, nextOf, signIn, untilSaved } from './helpers.js';
+import {
+  ORIGIN,
+  type SignedIn,
+  connect,
+  dealtRoom,
+  nextOf,
+  signIn,
+  untilSaved,
+} from './helpers.js';
 
 const call = (
   method: 'GET' | 'POST' | 'DELETE',
@@ -61,6 +69,14 @@ async function finishedRoom() {
   }
   await untilSaved(room.stub);
   return room;
+}
+
+async function joinAgain(gameId: string, player: SignedIn) {
+  const client = await connect(gameId, player);
+  client.join();
+  await nextOf(client, 'joined');
+  await nextOf(client, 'state');
+  return nextOf(client, 'gameOver');
 }
 
 async function fillBlocks({ player }: SignedIn, count: number) {
@@ -121,6 +137,38 @@ describe('a blocked player', () => {
     expect((await call('DELETE', `/api/games/${room.gameId}/rematch`, bo)).status).toBe(404);
     expect(await rematchesOf(ana)).toEqual([]);
   });
+
+  it('gets a rematch when the blocker votes after it', async () => {
+    const room = await finishedRoom();
+    await block(room.gameId, room.players[1]);
+    room.clients[0]!.send(rematch);
+    for (const client of room.clients) {
+      await nextOf(client, 'gameOver');
+    }
+
+    room.clients[1]!.send(rematch);
+
+    const [ana, bo] = [
+      await nextOf(room.clients[0]!, 'gameOver'),
+      await nextOf(room.clients[1]!, 'gameOver'),
+    ];
+    expect(ana.rematchVotes).toEqual([true, true]);
+    expect(ana.rematchGameId).not.toBeNull();
+    expect(bo).toEqual(ana);
+  });
+
+  it('sees the rematch request of the blocker', async () => {
+    const room = await finishedRoom();
+    const [ana, bo] = room.players;
+    await block(room.gameId, bo);
+
+    room.clients[1]!.send(rematch);
+
+    for (const client of room.clients) {
+      expect((await nextOf(client, 'gameOver')).rematchVotes).toEqual([false, true]);
+    }
+    await vi.waitFor(async () => expect(await rematchesOf(ana)).toHaveLength(1));
+  });
 });
 
 describe('a block', () => {
@@ -136,18 +184,36 @@ describe('a block', () => {
     }
   });
 
-  it('removes a request and a rematch request that wait', async () => {
+  async function blockedWhileWaiting() {
     const room = await finishedRoom();
     const [ana, bo] = room.players;
     await ask(room.gameId, ana);
     room.clients[0]!.send(rematch);
     await vi.waitFor(async () => expect(await rematchesOf(bo)).toHaveLength(1));
-
     await block(room.gameId, bo);
+    return room;
+  }
+
+  it('removes a request and a rematch request that wait', async () => {
+    const room = await blockedWhileWaiting();
+    const [, bo] = room.players;
 
     expect((await friendsOf(bo)).requests).toEqual([]);
     expect(await rematchesOf(bo)).toEqual([]);
+    expect((await joinAgain(room.gameId, bo)).rematchVotes).toEqual([false, false]);
   });
+
+  it.each(['POST', 'DELETE'] as const)(
+    'refuses %s of a rematch request that waited at the block',
+    async (method) => {
+      const room = await blockedWhileWaiting();
+      const [, bo] = room.players;
+
+      const response = await call(method, `/api/games/${room.gameId}/rematch`, bo);
+
+      expect(response.status).toBe(404);
+    },
+  );
 
   it('keeps a running game going', async () => {
     const room = await dealtRoom();
@@ -182,7 +248,7 @@ describe('a block', () => {
     expect(rest).toEqual([]);
     expect(item).toMatchObject({ name: 'Ana' });
     expect(JSON.stringify(item)).not.toContain(ana.player.id);
-    expect(await isBlockedPair(env.DB, ana.player.id, bo.player.id)).toBe(true);
+    expect(await hasBlocked(env.DB, bo.player.id, ana.player.id)).toBe(true);
 
     expect((await call('DELETE', `/api/me/blocks/${item!.id}`, ana)).status).toBe(404);
     expect((await call('DELETE', `/api/me/blocks/${item!.id}`, bo)).status).toBe(204);
@@ -190,7 +256,7 @@ describe('a block', () => {
 
     await block(gameId, bo);
     expect((await unblock(gameId, bo)).status).toBe(204);
-    expect(await isBlockedPair(env.DB, ana.player.id, bo.player.id)).toBe(false);
+    expect(await hasBlocked(env.DB, bo.player.id, ana.player.id)).toBe(false);
   });
 
   it('is refused above 200', async () => {
@@ -208,6 +274,20 @@ describe('a block', () => {
     });
     expect(await addBlock(env.DB, bo.player.id, ana.player.id, 0)).toBe('too-many-blocks');
   });
+
+  it.each(['POST', 'DELETE'] as const)(
+    'answers %s with player-gone when the other account is deleted',
+    async (method) => {
+      const { gameId, players } = await finishedRoom();
+      const [ana, bo] = players;
+      expect((await call('DELETE', '/api/me', ana)).status).toBe(204);
+
+      expect(await reply(await call(method, '/api/me/blocks', bo, { gameId }))).toEqual({
+        status: 409,
+        body: JSON.stringify({ error: 'player-gone' }),
+      });
+    },
+  );
 
   it('needs a seat, a session, the own origin and a game id', async () => {
     const { gameId, players } = await finishedRoom();

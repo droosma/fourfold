@@ -13,10 +13,6 @@ export async function hasBlocked(db: D1Database, blocker: string, blocked: strin
   return row !== null;
 }
 
-export async function isBlockedPair(db: D1Database, a: string, b: string): Promise<boolean> {
-  return (await hasBlocked(db, a, b)) || (await hasBlocked(db, b, a));
-}
-
 export async function addBlock(
   db: D1Database,
   blocker: string,

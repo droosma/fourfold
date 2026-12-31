@@ -285,8 +285,9 @@ the friendship: no reply has the id of a player. `friends` is by name, and
 
 A player blocks the other player of a dealt game, during the game or after it. A
 running game goes on. A block ends the friendship, the open requests between the
-two and the [rematch](#rematches) request of the blocked player. No answer tells
-the blocked player about the block:
+two and the [rematch](#rematches) request of the blocked player. A game page of
+the blocker that is already open shows that request until it connects again. No
+answer tells the blocked player about the block:
 
 - A friend request of the blocked player is stored as declined and reads as
   `asked`. The [limits](#friends) apply as before.
