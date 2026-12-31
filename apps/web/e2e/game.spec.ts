@@ -130,6 +130,21 @@ test('the built site leads to the privacy page from sign-in and profile', async 
       ? route.fulfill({ json: { id: 'p1', name: 'Robin', nameChosen: true, createdAt: 0 } })
       : route.fulfill({ status: 401 }),
   );
+  await page.route('**/api/me/stats', (route) =>
+    route.fulfill({
+      json: {
+        games: 0,
+        won: 0,
+        lost: 0,
+        drawn: 0,
+        winRate: null,
+        averageScore: null,
+        bestScore: null,
+        streak: null,
+        strikes: 0,
+      },
+    }),
+  );
 
   await page.goto('/privacy');
   await expect(heading).toBeVisible();
@@ -144,6 +159,7 @@ test('the built site leads to the privacy page from sign-in and profile', async 
   signedIn = true;
   await page.goto(`${BUILT_URL}/#/profile`);
   await expect(page.getByText('Robin')).toBeVisible();
+  await expect(page.getByText('Finish a game against a person')).toBeVisible();
   await page.getByRole('link', { name: 'Privacy' }).click();
   await expect(heading).toBeVisible();
 
