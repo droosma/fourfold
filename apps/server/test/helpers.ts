@@ -1,4 +1,4 @@
-import { parseServerMessage } from '@fourfold/protocol';
+import { PING, PONG, parseServerMessage } from '@fourfold/protocol';
 import type { ServerMessage } from '@fourfold/protocol';
 import { SELF, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
@@ -49,7 +49,12 @@ export async function connect(gameId: string, { cookie }: SignedIn) {
   const frames: string[] = [];
   const inbox: ServerMessage[] = [];
   const waiting: ((message: ServerMessage) => void)[] = [];
+  let ponged: () => void = () => {};
   ws.addEventListener('message', (event) => {
+    if (event.data === PONG) {
+      ponged();
+      return;
+    }
     frames.push(event.data as string);
     const parsed = parseServerMessage(event.data as string);
     if (!parsed.ok) {
@@ -72,6 +77,11 @@ export async function connect(gameId: string, { cookie }: SignedIn) {
     close: () => ws.close(1000),
     send: (data: string | ArrayBuffer) => ws.send(data),
     join: () => ws.send(JSON.stringify({ type: 'join' })),
+    ping: () =>
+      new Promise<void>((resolve) => {
+        ponged = resolve;
+        ws.send(PING);
+      }),
     next: () =>
       new Promise<ServerMessage>((resolve) => {
         const message = inbox.shift();
@@ -99,13 +109,6 @@ export const readStorage = (stub: ReturnType<typeof roomOf>) =>
     alarm: await storage.getAlarm(),
     keys: [...(await storage.list()).keys()],
   }));
-
-export const openSockets = (stub: ReturnType<typeof roomOf>) =>
-  runInDurableObject(
-    stub,
-    async (_room, state) =>
-      state.getWebSockets().filter((ws) => ws.readyState === WebSocket.READY_STATE_OPEN).length,
-  );
 
 export async function dealtRoom() {
   const { gameId, host, stub } = await createRoom();

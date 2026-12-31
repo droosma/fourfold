@@ -4,7 +4,7 @@ import type { ServerMessage } from '@fourfold/protocol';
 
 import type { Room, StoredGame } from './storage.js';
 
-function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessage {
+export function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessage {
   const [first, second] = room.seats;
   return {
     type: 'state',

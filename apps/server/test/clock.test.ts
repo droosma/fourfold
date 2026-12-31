@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CLAIM_QUIET_MS,
+  IDLE_GAME_MS,
   JOIN_WAIT_MS,
   KEEP_FINISHED_MS,
   LIVE_TURN_MS,
@@ -48,8 +49,8 @@ describe('nextAlarm', () => {
     expect(nextAlarm({ ...room, waitingSince: 1_800 }, null, 2_000)).toBe(1_800 + JOIN_WAIT_MS);
   });
 
-  it('is nothing in a running game, also when the turn is over', () => {
-    expect(nextAlarm(room, game(60_000), 90_000)).toBeNull();
+  it('ends a running game a day after the last move, whatever the turn', () => {
+    expect(nextAlarm(room, game(60_000), 90_000)).toBe(1_500 + IDLE_GAME_MS);
   });
 
   it('deletes a finished game a day after the end', () => {

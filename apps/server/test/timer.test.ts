@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CLAIM_QUIET_MS, KEEP_FINISHED_MS, LIVE_TURN_MS } from '../src/clock.js';
+import { CLAIM_QUIET_MS, IDLE_GAME_MS, KEEP_FINISHED_MS, LIVE_TURN_MS } from '../src/clock.js';
 import { connect, createRoom, dealtRoom, nextOf, readStorage, setClock } from './helpers.js';
 
 const START = 1_900_000_000_000;
@@ -55,14 +55,14 @@ async function expectTimeout(room: Started, endedAt: number) {
 }
 
 describe('the turn timer', () => {
-  it('starts with the deal and needs no alarm', async () => {
+  it('starts with the deal and sets no alarm for the turn', async () => {
     const room = await startedRoom();
 
     expect(room.states.map((state) => state.deadline)).toEqual([
       START + LIVE_TURN_MS,
       START + LIVE_TURN_MS,
     ]);
-    expect((await readStorage(room.stub)).alarm).toBeNull();
+    expect((await readStorage(room.stub)).alarm).toBe(START + IDLE_GAME_MS);
   });
 
   it('keeps the deadline after the first draw and renews it for the next turn', async () => {
