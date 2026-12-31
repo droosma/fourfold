@@ -58,6 +58,17 @@ describe('NotificationSetting', () => {
     });
   });
 
+  it('subscribes again when the server has another key', async () => {
+    const { unsubscribe, registration } = fakePush({ permission: 'granted', existingKey: [9] });
+    localStorage.setItem('fourfold.push', 'p1');
+    const calls = server();
+    show();
+    await turnOn();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(registration.pushManager.subscribe).toHaveBeenCalledOnce();
+    expect(changes(calls)).toMatchObject([{ method: 'PUT' }]);
+  });
+
   it('keeps the own switch for your turn', async () => {
     fakePush();
     const calls = server();
@@ -139,6 +150,16 @@ describe('NotificationOffer', () => {
     render(<NotificationOffer />);
     await waitFor(() => expect(calls.map(({ path }) => path)).toContain('/api/push'));
     expect(screen.queryByText(offer)).toBeNull();
+  });
+
+  it('turns your turn on again for a player who accepts', async () => {
+    fakePush();
+    const calls = server();
+    localStorage.setItem(`fourfold.push.noturns.${robin.id}`, '1');
+    render(<NotificationOffer />);
+    fireEvent.click(await button('Turn on notifications'));
+    await waitFor(() => expect(screen.queryByText(offer)).toBeNull());
+    expect(changes(calls).at(-1)).toMatchObject({ method: 'PUT', body: { turns: true } });
   });
 
   it('goes once notifications are on', async () => {

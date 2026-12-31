@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePlayer } from '../data/player';
-import { usePush } from '../data/push';
+import { forgetNoTurns, usePush } from '../data/push';
 import type { PushState } from '../data/push';
 import buttons from '../ui/Button.module.css';
 import styles from './NotificationSetting.module.css';
@@ -86,10 +86,14 @@ function Offer({ playerId }: { playerId: string }) {
   }, [shown]);
 
   if (!shown) return null;
+  const accept = () => {
+    forgetNoTurns(playerId);
+    return push.turnOn();
+  };
   return (
     <div className={styles.offer}>
       <p className={styles.text}>Hear when it is your turn, also with Fourfold closed.</p>
-      <Setting push={push} />
+      <Setting push={{ ...push, turnOn: accept }} />
       <button type="button" className={buttons.button} onClick={() => setClosed(true)}>
         Not now
       </button>

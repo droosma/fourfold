@@ -2,7 +2,7 @@ import { applyAction, concede, newGame, viewFor } from '@fourfold/engine';
 import type { GameState, PlayerIndex } from '@fourfold/engine';
 import type { ErrorCode } from '@fourfold/protocol';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from '../App';
 import { stubWebSocket } from '../data/test-socket';
 import { fakePush } from '../test/fakePush';
@@ -68,6 +68,21 @@ describe('GameScreen', () => {
     await open();
     await vi.waitFor(() => expect(notifications[0]!.close).toHaveBeenCalled());
     expect(notifications[1]!.close).not.toHaveBeenCalled();
+  });
+
+  it('closes the notifications of a left open game when the player returns', async () => {
+    const { notifications } = fakePush();
+    await open();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    onTestFinished(() => visibility.mockRestore());
+    const notification = { tag: 'turn:abc', close: vi.fn() };
+    notifications.push(notification);
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(notification.close).not.toHaveBeenCalled();
+
+    visibility.mockReturnValue('visible');
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    await vi.waitFor(() => expect(notification.close).toHaveBeenCalled());
   });
 
   it('tells the invited player to wait for the maker', async () => {

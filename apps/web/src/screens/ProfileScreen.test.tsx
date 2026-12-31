@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeServer, noStats, robin } from '../test/fakeServer';
+import { fakePush, PUSH_KEY } from '../test/fakePush';
 import { ProfileScreen } from './ProfileScreen';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -55,6 +56,12 @@ describe('ProfileScreen', () => {
   it('shows the numbers of the signed-in player', async () => {
     show({ 'GET /api/me/stats': () => Response.json({ ...noStats, games: 2 }) });
     expect(await screen.findByText('2 games')).toBeDefined();
+  });
+
+  it('offers notifications', async () => {
+    fakePush();
+    show({ 'GET /api/push': () => Response.json({ publicKey: PUSH_KEY }) });
+    expect(await button('Turn on notifications')).toBeDefined();
   });
 
   it('keeps the switch for online friends after a reload', async () => {

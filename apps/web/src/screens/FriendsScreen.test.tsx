@@ -2,6 +2,7 @@ import type { MyFriends } from '@fourfold/protocol';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { fakeServer, robin } from '../test/fakeServer';
+import { fakePush, PUSH_KEY } from '../test/fakePush';
 import { FriendsScreen } from './FriendsScreen';
 
 const ben = { id: 'b', name: 'Ben' };
@@ -42,6 +43,12 @@ describe('FriendsScreen', () => {
     show();
     expect(await says('No friends yet.')).toBeDefined();
     expect(screen.queryByRole('region', { name: 'Requests' })).toBeNull();
+  });
+
+  it('offers notifications', async () => {
+    fakePush();
+    show({}, { 'GET /api/push': () => Response.json({ publicKey: PUSH_KEY }) });
+    expect(await screen.findByRole('button', { name: 'Turn on notifications' })).toBeDefined();
   });
 
   it('shows one friend', async () => {
