@@ -19,8 +19,7 @@ function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessag
 
 export function messagesFor(
   room: Room,
-  _before: StoredGame,
-  after: StoredGame,
+  game: StoredGame,
   events: GameEvent[],
   seat: PlayerIndex,
 ): ServerMessage[] {
@@ -28,14 +27,14 @@ export function messagesFor(
   if (events.length > 0) {
     messages.push({ type: 'events', events: eventsFor(events, seat) });
   }
-  messages.push(stateFor(room, after, seat));
-  const { result } = after.state;
+  messages.push(stateFor(room, game, seat));
+  const { result } = game.state;
   if (result) {
     messages.push({
       type: 'gameOver',
       result,
-      startedAt: after.startedAt,
-      endedAt: after.movedAt,
+      startedAt: game.startedAt,
+      endedAt: game.movedAt,
     });
   }
   return messages;

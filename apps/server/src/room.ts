@@ -1,21 +1,19 @@
 import { DurableObject } from 'cloudflare:workers';
 
-import { applyAction, concede, newGame } from '@fourfold/engine';
-import type { GameEvent, PlayerIndex } from '@fourfold/engine';
+import { applyAction, concede, err, newGame } from '@fourfold/engine';
+import type { GameEvent, PlayerIndex, Result } from '@fourfold/engine';
 import { parseClientMessage } from '@fourfold/protocol';
 import type { ClientMessage, ErrorCode, ServerMessage } from '@fourfold/protocol';
 
+import { LIVE_TURN_MS, deadlineAfter, nextAlarm } from './clock.js';
 import type { Env } from './env.js';
 import { createSeed } from './shuffle.js';
 import { type Room, type StoredGame, getGame, getRoom, putGame, putRoom } from './storage.js';
 import { messagesFor } from './views.js';
 
-export const JOIN_WAIT_MS = 10 * 60 * 1000;
-export const KEEP_FINISHED_MS = 24 * 60 * 60 * 1000;
-
 export type InitBody = { playerId: string; name: string };
 
-type Move = Extract<ClientMessage, { type: 'act' | 'resign' }>;
+type Move = Extract<ClientMessage, { type: 'act' | 'resign' | 'claimTimeout' }>;
 
 type Attachment = {
   player: { id: string; name: string };
@@ -38,6 +36,8 @@ const ERROR_TEXT = {
   'wrong-payment': 'The payment does not match the price',
   'wrong-card-type': 'This card cannot be played like this',
   'cannot-swap': 'You cannot swap your hand',
+  'claim-too-early': 'The time of the other player is not over',
+  'claim-own-turn': 'It is your turn',
 } satisfies Partial<Record<ErrorCode, string>>;
 
 const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment;
@@ -59,6 +59,23 @@ function playerFrom({ headers }: Request): Attachment['player'] {
   };
 }
 
+function claimTimeout(
+  { state, deadline }: StoredGame,
+  seat: PlayerIndex,
+  now: number,
+): ReturnType<typeof concede> | Result<never, 'claim-own-turn' | 'claim-too-early'> {
+  if (state.result) {
+    return err('game-over');
+  }
+  if (state.current === seat) {
+    return err('claim-own-turn');
+  }
+  if (deadline === null || now < deadline) {
+    return err('claim-too-early');
+  }
+  return concede(state, state.current, 'timeout');
+}
+
 export class GameRoom extends DurableObject<Env> {
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
@@ -69,16 +86,17 @@ export class GameRoom extends DurableObject<Env> {
     }
     const { playerId, name } = await request.json<InitBody>();
     const createdAt = Date.now();
+    const room: Room = {
+      gameId: this.ctx.id.toString(),
+      createdAt,
+      seats: [
+        { playerId, name, connected: false },
+        { playerId: null, name: null, connected: false },
+      ],
+    };
     await Promise.all([
-      putRoom(this.ctx.storage, {
-        gameId: this.ctx.id.toString(),
-        createdAt,
-        seats: [
-          { playerId, name, connected: false },
-          { playerId: null, name: null, connected: false },
-        ],
-      }),
-      this.ctx.storage.setAlarm(createdAt + JOIN_WAIT_MS),
+      putRoom(this.ctx.storage, room),
+      this.ctx.storage.setAlarm(nextAlarm(room, null, createdAt)!),
     ]);
     return new Response(null, { status: 204 });
   }
@@ -97,7 +115,7 @@ export class GameRoom extends DurableObject<Env> {
       } else {
         sendError(ws, 'not-joined');
       }
-    } else if (intent?.type === 'act' || intent?.type === 'resign') {
+    } else if (intent && intent.type !== 'join' && intent.type !== 'visibility') {
       await this.ctx.blockConcurrencyWhile(() => this.move(ws, seat, intent));
     } else {
       sendError(ws, 'bad-message');
@@ -114,9 +132,18 @@ export class GameRoom extends DurableObject<Env> {
 
   override async alarm(): Promise<void> {
     await this.ctx.blockConcurrencyWhile(async () => {
+      const room = await getRoom(this.ctx.storage);
       const game = await getGame(this.ctx.storage);
-      if (game && (!game.state.result || Date.now() < game.movedAt + KEEP_FINISHED_MS)) {
-        return;
+      if (room && game) {
+        const now = Date.now();
+        const due = nextAlarm(room, game, now);
+        if (due === null) {
+          return;
+        }
+        if (due > now) {
+          await this.ctx.storage.setAlarm(due);
+          return;
+        }
       }
       await this.ctx.storage.deleteAll();
       for (const socket of this.ctx.getWebSockets()) {
@@ -141,7 +168,9 @@ export class GameRoom extends DurableObject<Env> {
     } else if (room.seats[1].playerId === null) {
       seat = 1;
       room.seats[1] = { playerId: player.id, name: player.name, connected: true };
-      await this.ctx.storage.setAlarm(Date.now() + JOIN_WAIT_MS);
+      const now = Date.now();
+      room.waitingSince = now;
+      await this.ctx.storage.setAlarm(nextAlarm(room, null, now)!);
     } else {
       refuse(ws, 'room-full');
       return;
@@ -157,7 +186,7 @@ export class GameRoom extends DurableObject<Env> {
     });
     const game = await getGame(this.ctx.storage);
     if (game) {
-      for (const message of messagesFor(room, game, game, [], seat)) {
+      for (const message of messagesFor(room, game, [], seat)) {
         send(ws, message);
       }
     } else if (new Set(this.joinedSockets().map((joined) => joined.seat)).size === 2) {
@@ -170,12 +199,12 @@ export class GameRoom extends DurableObject<Env> {
     const now = Date.now();
     const game: StoredGame = {
       state: newGame(createSeed(), coin! % 2 === 0 ? 0 : 1),
-      deadline: null,
+      deadline: now + LIVE_TURN_MS,
       startedAt: now,
       movedAt: now,
     };
     await Promise.all([putGame(this.ctx.storage, game), this.ctx.storage.deleteAlarm()]);
-    this.broadcast(room, game, game, []);
+    this.broadcast(room, game, []);
   }
 
   private async move(ws: WebSocket, seat: PlayerIndex, move: Move): Promise<void> {
@@ -184,27 +213,32 @@ export class GameRoom extends DurableObject<Env> {
       sendError(ws, 'not-started');
       return;
     }
+    const now = Date.now();
     const applied =
       move.type === 'act'
         ? applyAction(before.state, seat, move.action)
-        : concede(before.state, seat, 'resign');
+        : move.type === 'resign'
+          ? concede(before.state, seat, 'resign')
+          : claimTimeout(before, seat, now);
     if (!applied.ok) {
       sendError(ws, applied.error);
       return;
     }
     const { state, events } = applied.value;
     const room = (await getRoom(this.ctx.storage))!;
-    const after: StoredGame = { ...before, state, movedAt: Date.now() };
+    const moved: StoredGame = { ...before, state, movedAt: now };
+    const after: StoredGame = { ...moved, deadline: deadlineAfter(events, moved, now) };
+    const due = nextAlarm(room, after, now);
     await Promise.all([
       putGame(this.ctx.storage, after),
-      ...(state.result ? [this.ctx.storage.setAlarm(after.movedAt + KEEP_FINISHED_MS)] : []),
+      ...(due === null ? [] : [this.ctx.storage.setAlarm(due)]),
     ]);
-    this.broadcast(room, before, after, events);
+    this.broadcast(room, after, events);
   }
 
-  private broadcast(room: Room, before: StoredGame, after: StoredGame, events: GameEvent[]): void {
+  private broadcast(room: Room, game: StoredGame, events: GameEvent[]): void {
     for (const { socket, seat } of this.joinedSockets()) {
-      for (const message of messagesFor(room, before, after, events, seat)) {
+      for (const message of messagesFor(room, game, events, seat)) {
         send(socket, message);
       }
     }

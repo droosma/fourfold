@@ -1,21 +1,16 @@
 import { chooseAction } from '@fourfold/engine';
 import type { PlayerIndex } from '@fourfold/engine';
 import { runDurableObjectAlarm } from 'cloudflare:test';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { KEEP_FINISHED_MS } from '../src/room.js';
-import { connect, createRoom, dealtRoom, nextOf, readStorage } from './helpers.js';
+import { KEEP_FINISHED_MS } from '../src/clock.js';
+import { connect, createRoom, dealtRoom, nextOf, readStorage, setClock } from './helpers.js';
 
 const START = 1_900_000_000_000;
 const SEATS = [0, 1] as const;
 
 type Dealt = Awaited<ReturnType<typeof dealtRoom>>;
 type Client = Dealt['clients'][number];
-
-function setClock(now: number) {
-  const spy = vi.spyOn(Date, 'now').mockReturnValue(now);
-  onTestFinished(() => spy.mockRestore());
-}
 
 const act = (client: Client, action: object) =>
   client.send(JSON.stringify({ type: 'act', action }));
@@ -88,7 +83,7 @@ describe('a refused move', () => {
       act(room.clients[seat]!, action);
       expect(await nextOf(room.clients[seat]!, 'error')).toMatchObject({ code });
     }
-    room.clients[onTurn]!.send(JSON.stringify({ type: 'claimTimeout' }));
+    room.clients[onTurn]!.send(JSON.stringify({ type: 'visibility', hidden: true }));
     expect(await nextOf(room.clients[onTurn]!, 'error')).toMatchObject({ code: 'bad-message' });
 
     expect(await readStorage(room.stub)).toEqual(before);
@@ -156,6 +151,21 @@ describe('the end of a game', () => {
     await nextOf(again, 'joined');
     expect((await nextOf(again, 'state')).view.result).toEqual(results[1]!.result);
     expect(await nextOf(again, 'gameOver')).toEqual(results[1]);
+  });
+
+  it('sets the alarm again when it runs early', async () => {
+    setClock(START);
+    const room = await dealtRoom();
+    await resigned(room, 0);
+    const before = await readStorage(room.stub);
+
+    setClock(START + KEEP_FINISHED_MS - 1);
+    expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+    expect(await readStorage(room.stub)).toEqual(before);
+
+    setClock(START + KEEP_FINISHED_MS);
+    expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+    expect(await readStorage(room.stub)).toMatchObject({ keys: [], alarm: null });
   });
 
   it('keeps the finished room for 24 hours', async () => {
