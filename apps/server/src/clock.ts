@@ -7,6 +7,7 @@ export const KEEP_FINISHED_MS = 24 * 60 * 60 * 1000;
 export const LIVE_TURN_MS = 60_000;
 export const CLAIM_QUIET_MS = 10_000;
 export const IDLE_GAME_MS = 24 * 60 * 60 * 1000;
+export const MAX_REMOVALS = 35;
 
 export function deadlineAfter(
   events: readonly GameEvent[],

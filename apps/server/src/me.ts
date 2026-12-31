@@ -28,10 +28,9 @@ const signedOut = (setCookie: string) =>
   new Response(null, { status: 204, headers: { 'Set-Cookie': setCookie } });
 
 export async function deleteMe(env: Env, player: Player): Promise<Response> {
-  if ((await listOpenGames(env.DB, player.id, Date.now())).length > 0) {
+  if (!(await deletePlayer(env.DB, player.id, Date.now()))) {
     return Response.json({ error: 'open-games' }, { status: 409 });
   }
-  await deletePlayer(env.DB, player.id);
   return signedOut(clearedSessionCookie());
 }
 

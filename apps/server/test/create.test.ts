@@ -1,6 +1,6 @@
 import { SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import worker from '../src/index.js';
 import { JOIN_WAIT_MS } from '../src/clock.js';
@@ -41,11 +41,15 @@ describe('POST /api/games', () => {
     expect((await postGame({ cookie, origin: 'https://evil.test' })).status).toBe(403);
   });
 
-  it('answers 500 when the room cannot be set up', async () => {
+  it.each([
+    ['throws', () => Promise.reject(new Error('down'))],
+    ['fails', () => Promise.resolve(new Response(null, { status: 500 }))],
+  ])('answers 500 and lists no game when the room setup %s', async (_how, fetch) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const { cookie } = await signIn();
     const broken = {
       newUniqueId: () => env.GAME_ROOM.newUniqueId(),
-      get: () => ({ fetch: () => Promise.reject(new Error('down')) }),
+      get: () => ({ fetch }),
     } as unknown as typeof env.GAME_ROOM;
     const request = new Request(`${ORIGIN}/api/games`, {
       method: 'POST',
@@ -55,6 +59,8 @@ describe('POST /api/games', () => {
     const response = await worker.fetch(request, { ...env, GAME_ROOM: broken });
 
     expect(response.status).toBe(500);
+    const games = await SELF.fetch(`${ORIGIN}/api/me/games`, { headers: { cookie } });
+    expect(await games.json()).toEqual({ open: [] });
   });
 });
 

@@ -2,7 +2,6 @@ import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it, vi } from 'vitest';
 
 import { IDLE_GAME_MS, LIVE_TURN_MS } from '../src/clock.js';
-import { getRoom, putRoom } from '../src/storage.js';
 import {
   type SignedIn,
   connect,
@@ -11,6 +10,7 @@ import {
   nextOf,
   readStorage,
   roomOf,
+  seatVersionIsOld,
   setClock,
 } from './helpers.js';
 
@@ -38,13 +38,6 @@ async function rejoin(gameId: string, player: SignedIn) {
 }
 
 const draw = { type: 'act', action: { type: 'draw', source: 'pile' } };
-
-const seatVersionIsOld = (stub: Stub, seat: 0 | 1) =>
-  runInDurableObject(stub, async (_room, { storage }) => {
-    const room = (await getRoom(storage))!;
-    room.seats[seat].version = 'before-the-deploy';
-    await putRoom(storage, room);
-  });
 
 // A deploy can take a socket away without `webSocketClose`.
 async function loseSilently(stub: Stub, seat: 0 | 1) {

@@ -8,6 +8,7 @@ import type { ClientMessage, ErrorCode, ServerMessage } from '@fourfold/protocol
 import {
   IDLE_GAME_MS,
   LIVE_TURN_MS,
+  MAX_REMOVALS,
   deadlineAfter,
   nextAlarm,
   roomEndsAt,
@@ -178,10 +179,28 @@ export class GameRoom extends DurableObject<Env> {
   private async expire(): Promise<void> {
     try {
       await removeOpenGame(this.env.DB, this.ctx.id.toString());
+      await this.ctx.storage.deleteAll();
     } catch (error) {
       console.error('could not remove the open game', error);
+      await this.retryRemoval();
     }
-    await this.ctx.storage.deleteAll();
+    this.turnAway();
+  }
+
+  private async retryRemoval(): Promise<void> {
+    const room = await getRoom(this.ctx.storage);
+    const removalFailures = (room?.removalFailures ?? 0) + 1;
+    if (!room || removalFailures >= MAX_REMOVALS) {
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    await Promise.all([
+      putRoom(this.ctx.storage, { ...room, removalFailures }),
+      this.ctx.storage.setAlarm(Date.now() + rowRetryDelay(removalFailures)),
+    ]);
+  }
+
+  private turnAway(): void {
     for (const socket of this.ctx.getWebSockets()) {
       if (socket.readyState === WebSocket.READY_STATE_OPEN) {
         refuse(socket, 'expired');
@@ -192,7 +211,8 @@ export class GameRoom extends DurableObject<Env> {
   // The alarm can be late, and a deploy can close a socket without `webSocketClose`.
   private async settle(): Promise<void> {
     const game = await getGame(this.ctx.storage);
-    if (!game) {
+    const room = await getRoom(this.ctx.storage);
+    if (!game || !room || room.removalFailures) {
       return;
     }
     if (!game.state.result && game.movedAt + IDLE_GAME_MS <= Date.now()) {
@@ -200,7 +220,6 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const open = new Set(this.joinedSockets().map(({ seat }) => seat));
-    const room = (await getRoom(this.ctx.storage))!;
     for (const seat of [0, 1] as const) {
       if (!open.has(seat) && room.seats[seat].version !== this.env.CF_VERSION.id) {
         await this.disconnect(seat);
@@ -211,7 +230,7 @@ export class GameRoom extends DurableObject<Env> {
   private async join(ws: WebSocket, player: Attachment['player']): Promise<void> {
     await this.settle();
     const room = await getRoom(this.ctx.storage);
-    if (!room) {
+    if (!room || room.removalFailures) {
       // `settle` turns every socket away when it expires the room.
       if (ws.readyState === WebSocket.READY_STATE_OPEN) {
         refuse(ws, 'expired');
@@ -287,7 +306,7 @@ export class GameRoom extends DurableObject<Env> {
   private async followRows(): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     const game = await getGame(this.ctx.storage);
-    if (!room || !game) {
+    if (!room || !game || room.removalFailures) {
       return;
     }
     const { movedAt, deadline } = game;
@@ -308,7 +327,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     await this.ctx.blockConcurrencyWhile(async () => {
       const current = await getGame(this.ctx.storage);
-      if (!current) {
+      if (!current || (await getRoom(this.ctx.storage))?.removalFailures) {
         return;
       }
       const next = { ...current };
@@ -422,7 +441,7 @@ export class GameRoom extends DurableObject<Env> {
   private async disconnect(seat: PlayerIndex): Promise<void> {
     const room = await getRoom(this.ctx.storage);
     // A close can follow an error of the same socket.
-    if (!room || !room.seats[seat].connected) {
+    if (!room || room.removalFailures || !room.seats[seat].connected) {
       return;
     }
     const dropped = room.seats[seat];

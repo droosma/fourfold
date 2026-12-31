@@ -6,7 +6,7 @@ import { expect, onTestFinished, vi } from 'vitest';
 
 import { findOrCreatePlayer } from '../src/players.js';
 import { createSession } from '../src/sessions.js';
-import { getGame, getRoom } from '../src/storage.js';
+import { getGame, getRoom, putRoom } from '../src/storage.js';
 
 export const ORIGIN = 'https://fourfold.test';
 
@@ -109,6 +109,13 @@ export const readStorage = (stub: ReturnType<typeof roomOf>) =>
     alarm: await storage.getAlarm(),
     keys: [...(await storage.list()).keys()],
   }));
+
+export const seatVersionIsOld = (stub: ReturnType<typeof roomOf>, seat: 0 | 1) =>
+  runInDurableObject(stub, async (_room, { storage }) => {
+    const room = (await getRoom(storage))!;
+    room.seats[seat].version = 'before-the-deploy';
+    await putRoom(storage, room);
+  });
 
 export async function dealtRoom() {
   const { gameId, host, stub } = await createRoom();
