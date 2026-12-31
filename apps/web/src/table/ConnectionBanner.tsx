@@ -8,8 +8,12 @@ type Props = { online: OnlineTable; opponent: string };
 
 export function ConnectionBanner({ online, opponent }: Props) {
   const lost = useLasting(!online.connected, BANNER_AFTER_MS);
-  /* Without an own connection, nothing is known of the other one. */
-  const away = useLasting(online.connected && !online.opponentConnected, BANNER_AFTER_MS);
+  /* Without an own connection, nothing is known of the other one. In an Anytime game,
+     the other one does not have to be there. */
+  const away = useLasting(
+    online.pace === 'live' && online.connected && !online.opponentConnected,
+    BANNER_AFTER_MS,
+  );
 
   return (
     <div role="status">
