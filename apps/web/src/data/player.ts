@@ -4,6 +4,7 @@ import { apiFetch, forgetTestPlayer } from './api';
 import { forgetBlocked } from './blocks';
 import { forgetLinkCodes } from './friendLink';
 import { forgetMadeGames } from './games';
+import { forgetInvites } from './invite';
 import { noteSignedIn } from './signedIn';
 
 export type PlayerState =
@@ -15,6 +16,7 @@ function forgetPlayer(): void {
   forgetTestPlayer();
   forgetMadeGames();
   forgetBlocked();
+  forgetInvites();
   noteSignedIn(false);
 }
 

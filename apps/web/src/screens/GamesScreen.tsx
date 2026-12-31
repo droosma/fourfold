@@ -1,6 +1,7 @@
 import type { FinishedGameItem, OpenGameItem, Outcome } from '@fourfold/protocol';
 import { useCallback, useEffect, useState } from 'react';
 import { cancelGame, inviteLink, useMyGames } from '../data/games';
+import { forgetInvite, sentInvite } from '../data/invite';
 import { usePlayer } from '../data/player';
 import { formatTimeLeft, PACE_TEXT } from '../data/relaxed';
 import { canShare, SHARE_OUTCOMES, SHARE_TEXT, shareLink } from '../data/shareLink';
@@ -41,6 +42,7 @@ function LinkActions({ game, onChanged }: { game: OpenGameItem; onChanged(): voi
   const [failed, setFailed] = useState(false);
   const keep = useCallback(() => setAsking(false), []);
   const link = inviteLink(game.gameId, game.pace);
+  const invited = sentInvite(game.gameId);
   const mounted = useMounted();
 
   async function stop() {
@@ -48,6 +50,7 @@ function LinkActions({ game, onChanged }: { game: OpenGameItem; onChanged(): voi
     setBusy(true);
     setFailed(false);
     const result = await cancelGame(game.gameId);
+    if (result === 'cancelled' || result === 'gone') forgetInvite(game.gameId);
     if (!mounted.current) return;
     if (result === 'signed-out') window.location.replace(signInHash(RETURN_TO));
     else {
@@ -60,26 +63,34 @@ function LinkActions({ game, onChanged }: { game: OpenGameItem; onChanged(): voi
   return (
     <>
       <div className={styles.actions}>
-        <button
-          type="button"
-          className={buttons.go}
-          onClick={() => void shareLink(link, SHARE_TEXT).then(setOutcome)}
-        >
-          {canShare() ? 'Share the link' : 'Copy the link'}
-        </button>
+        {!invited && (
+          <button
+            type="button"
+            className={buttons.go}
+            onClick={() => void shareLink(link, SHARE_TEXT).then(setOutcome)}
+          >
+            {canShare() ? 'Share the link' : 'Copy the link'}
+          </button>
+        )}
         <button
           type="button"
           className={buttons.button}
           disabled={busy}
           onClick={() => setAsking(true)}
         >
-          Cancel game
+          {invited ? 'Cancel invite' : 'Cancel game'}
         </button>
       </div>
       <p role="status">{outcome && SHARE_OUTCOMES[outcome]}</p>
       {outcome === 'failed' && <p className={styles.link}>{link}</p>}
       {failed && <p role="alert">Could not cancel. Try again.</p>}
-      {asking && <StopGameSheet onStop={() => void stop()} onKeep={keep} />}
+      {asking && (
+        <StopGameSheet
+          says={invited ? `${invited.name} can then no longer join.` : undefined}
+          onStop={() => void stop()}
+          onKeep={keep}
+        />
+      )}
     </>
   );
 }
@@ -101,7 +112,9 @@ function OpenGames({ games, onOpenGame, onChanged }: OpenProps) {
           <li key={game.gameId}>
             <button type="button" className={styles.row} onClick={() => onOpenGame(game.gameId)}>
               <strong>
-                {game.waits ? 'Waiting for someone' : (game.opponent ?? 'Deleted player')}
+                {game.waits
+                  ? `Waiting for ${sentInvite(game.gameId)?.name ?? 'someone'}`
+                  : (game.opponent ?? 'Deleted player')}
               </strong>
               {!game.waits && game.endsAt !== null && (
                 <span className={game.yourTurn ? styles.yourTurn : styles.turn}>

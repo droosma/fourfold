@@ -1,0 +1,217 @@
+import { newGame, viewFor } from '@fourfold/engine';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
+import { rememberInvite, sentInvite } from '../data/invite';
+import { stubWebSocket } from '../data/test-socket';
+import type { FakeSocket } from '../data/test-socket';
+import { fakeServer, robin } from '../test/fakeServer';
+
+let sockets: FakeSocket[];
+const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
+const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+const signedIn = () => Response.json(robin);
+const friends = () => Response.json({ friends: [{ id: 'f1', name: 'Ben' }], requests: [] });
+const made =
+  (gameId = 'abc') =>
+  () =>
+    Response.json({ gameId }, { status: 201 });
+const refused = (status: number, error: string, gameId?: string) => () =>
+  Response.json({ error, gameId }, { status });
+
+const openGame = {
+  gameId: 'abc',
+  pace: 'relaxed',
+  openedAt: Date.now(),
+  opponent: null,
+  yourTurn: false,
+  endsAt: Date.now() + 3 * 24 * 60 * 60 * 1000,
+  waits: 'link',
+};
+const myGames =
+  (lists: { open?: unknown[]; invites?: unknown[] } = {}) =>
+  () =>
+    Response.json({ open: [], finished: [], rematches: [], invites: [], ...lists });
+
+type Routes = Parameters<typeof fakeServer>[0];
+
+function show(hash: string, routes: Routes = {}) {
+  const calls = fakeServer({
+    'GET /api/me': signedIn,
+    'GET /api/me/friends': friends,
+    'GET /api/me/games': myGames(),
+    'POST /api/games': made(),
+    ...routes,
+  });
+  window.location.hash = hash;
+  render(<App />);
+  return calls;
+}
+
+async function join() {
+  await waitFor(() => expect(sockets.length).toBeGreaterThan(0));
+  const socket = sockets.at(-1)!;
+  socket.open();
+  socket.receive({ type: 'joined', seat: 0, gameId: 'abc', pace: 'live', opponentName: null });
+  return socket;
+}
+
+const invited = (endsAt = Date.now() + 10 * 60_000) =>
+  rememberInvite({ gameId: 'abc', friendshipId: 'f1', name: 'Ben', pace: 'live', endsAt });
+
+beforeEach(() => {
+  sockets = stubWebSocket();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+describe('invite a friend', () => {
+  it('invites from Friends in two taps and names the friend on the waiting screen', async () => {
+    const calls = show('#/friends');
+    await press('Play with Ben');
+    await press('Anytime');
+    await waitFor(() => expect(window.location.hash).toBe('#/game/abc'));
+    await join();
+    expect(await heading('Waiting for Ben')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /the link/ })).toBeNull();
+    expect(calls.find((call) => call.method === 'POST')!.body).toEqual({
+      friendshipId: 'f1',
+      pace: 'relaxed',
+    });
+  });
+
+  it('invites from Play with someone with the chosen kind of game', async () => {
+    const calls = show('#/new');
+    await press('Invite Ben');
+    await join();
+    expect(await heading('Waiting for Ben')).toBeDefined();
+    expect(screen.getByText(/The invite ends in (9|10) minutes\./)).toBeDefined();
+    expect(calls.find((call) => call.method === 'POST')!.body).toEqual({
+      friendshipId: 'f1',
+      pace: 'live',
+    });
+  });
+
+  it('leads to the open invite instead of a second game', async () => {
+    const calls = show('#/new', {
+      'POST /api/games': refused(409, 'already-invited', 'abc'),
+      'GET /api/me/games': myGames({ open: [openGame] }),
+    });
+    await press('Invite Ben');
+    await join();
+    expect(await heading('Waiting for Ben')).toBeDefined();
+    expect(sentInvite('abc')).toMatchObject({ pace: 'relaxed', endsAt: openGame.endsAt });
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+  });
+
+  it('says to answer first when the friend asked', async () => {
+    const theirs = { gameId: 'abc', pace: 'live', opponent: 'Ben', askedAt: 1, endsAt: 2 };
+    show('#/new', {
+      'POST /api/games': refused(409, 'already-invited', 'abc'),
+      'GET /api/me/games': myGames({ invites: [theirs] }),
+    });
+    await press('Invite Ben');
+    expect(
+      await screen.findByText('Ben invites you already. Answer that invite first.'),
+    ).toBeDefined();
+    expect(window.location.hash).toBe('#/new');
+  });
+
+  it.each([
+    [refused(404, 'not-a-friend'), 'Ben is not your friend anymore.'],
+    [refused(409, 'too-many-games'), 'You have too many open games. Finish or cancel one first.'],
+    [refused(500, 'broken'), 'Could not send the invite. Try again.'],
+  ])('says why no invite went out', async (answer, text) => {
+    show('#/friends', { 'POST /api/games': answer });
+    await press('Play with Ben');
+    await press('Live');
+    expect(await screen.findByText(text)).toBeDefined();
+    expect(sentInvite('abc')).toBeNull();
+    await press('Back');
+    expect(await screen.findByRole('button', { name: 'Play with Ben' })).toBeDefined();
+  });
+
+  it('takes the invite back, also when the game ends before the answer', async () => {
+    let answer: (response: Response) => void = () => {};
+    invited();
+    show('#/game/abc', {
+      'DELETE /api/games/abc/invite': () => new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    const socket = await join();
+    await press('Cancel invite');
+    socket.receive({ type: 'error', code: 'expired', message: 'over' });
+    expect(screen.queryByText('Ben cannot play now.')).toBeNull();
+    answer(new Response(null, { status: 204 }));
+    expect(await heading('Fourfold')).toBeDefined();
+    expect(sentInvite('abc')).toBeNull();
+  });
+
+  it.each([
+    ['invite-declined', 'Ben cannot play now.'],
+    ['invite-expired', 'Ben did not answer.'],
+  ] as const)('tells the one who waits after %s, and can invite again', async (code, text) => {
+    invited();
+    show('#/game/abc', { 'POST /api/games': made('def') });
+    const socket = await join();
+    socket.receive({ type: 'error', code, message: 'over' });
+    expect((await screen.findByRole('alert')).textContent).toBe(text);
+    await press('Invite Ben again');
+    await waitFor(() => expect(window.location.hash).toBe('#/game/def'));
+  });
+
+  it('forgets the invite when the game starts', async () => {
+    invited();
+    show('#/game/abc');
+    const socket = await join();
+    socket.receive({
+      type: 'state',
+      view: viewFor(newGame('invite', 0), 0),
+      seats: [
+        { name: 'Robin', connected: true },
+        { name: 'Ben', connected: true },
+      ],
+      deadline: 0,
+      msLeft: 60_000,
+    });
+    await screen.findByRole('heading', { name: 'Game' });
+    await waitFor(() => expect(sentInvite('abc')).toBeNull());
+  });
+
+  it('names the friend on Home', async () => {
+    invited();
+    show('#/', { 'GET /api/me/games': myGames({ open: [openGame] }) });
+    localStorage.setItem('fourfold.signedIn', '1');
+    window.location.hash = '#/games';
+    expect(await screen.findByText('Waiting for Ben')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /the link/ })).toBeNull();
+    await press('Home');
+    expect(
+      await screen.findByRole('button', { name: /Waiting for Ben.*Invite sent/ }),
+    ).toBeDefined();
+  });
+
+  it('takes the invite back from My games', async () => {
+    invited();
+    show('#/games', {
+      'GET /api/me/games': myGames({ open: [openGame] }),
+      'DELETE /api/games/abc/invite': () => new Response(null, { status: 204 }),
+    });
+    await press('Cancel invite');
+    expect(screen.getByText('Ben can then no longer join.')).toBeDefined();
+    await press('Stop game');
+    await waitFor(() => expect(sentInvite('abc')).toBeNull());
+  });
+
+  it('forgets the invites at sign-out', async () => {
+    invited();
+    show('#/profile', {
+      'GET /api/me/stats': () => new Response(null, { status: 500 }),
+      'POST /api/auth/signout': () => new Response(null, { status: 204 }),
+    });
+    await press('Sign out');
+    await waitFor(() => expect(sentInvite('abc')).toBeNull());
+  });
+});

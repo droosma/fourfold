@@ -5,6 +5,7 @@ import { BOT_LEVELS, loadLevel, saveLevel } from '../botLevel';
 import type { BotLevel } from '../botLevel';
 import { useFriends } from '../data/friends';
 import { useMyGames } from '../data/games';
+import { sentInvite } from '../data/invite';
 import { wasSignedIn } from '../data/signedIn';
 import buttons from '../ui/Button.module.css';
 import styles from './HomeScreen.module.css';
@@ -24,13 +25,13 @@ type Props = {
 
 const LEVEL_NAMES: Record<BotLevel, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
-function titleOf({ opponent, waits }: OpenGameItem): string {
-  if (waits === 'link') return 'Waiting for someone';
+function titleOf({ gameId, opponent, waits }: OpenGameItem): string {
+  if (waits === 'link') return `Waiting for ${sentInvite(gameId)?.name ?? 'someone'}`;
   return `Game with ${opponent ?? 'a player'}`;
 }
 
-function statusOf({ waits, yourTurn, endsAt }: OpenGameItem): string {
-  if (waits === 'link') return 'Share the link';
+function statusOf({ gameId, waits, yourTurn, endsAt }: OpenGameItem): string {
+  if (waits === 'link') return sentInvite(gameId) ? 'Invite sent' : 'Share the link';
   if (endsAt === null) return 'Not started';
   return yourTurn ? 'Your turn' : 'Their turn';
 }
