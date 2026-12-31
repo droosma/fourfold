@@ -11,11 +11,15 @@ export const Me = z.object({
   name: PlayerName,
   nameChosen: z.boolean(),
   createdAt: z.number(),
+  showOnline: z.boolean(),
 });
 export type Me = z.infer<typeof Me>;
 
 /** The body of `PATCH /api/me`. */
-export const PatchMe = z.strictObject({ name: PlayerName });
+export const PatchMe = z.union([
+  z.strictObject({ name: PlayerName }),
+  z.strictObject({ showOnline: z.boolean() }),
+]);
 
 export const PlayerStats = z.object({
   games: z.number().int(),

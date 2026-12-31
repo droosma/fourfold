@@ -127,7 +127,9 @@ test('the built site leads to the privacy page from sign-in and profile', async 
   let signedIn = false;
   await page.route('**/api/me', (route) =>
     signedIn
-      ? route.fulfill({ json: { id: 'p1', name: 'Robin', nameChosen: true, createdAt: 0 } })
+      ? route.fulfill({
+          json: { id: 'p1', name: 'Robin', nameChosen: true, createdAt: 0, showOnline: true },
+        })
       : route.fulfill({ status: 401 }),
   );
   await page.route('**/api/me/stats', (route) =>

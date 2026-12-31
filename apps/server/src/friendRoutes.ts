@@ -4,6 +4,7 @@ import type { Env } from './env.js';
 import { acceptFriend, askFriend, friendStatus, listFriends, removeFriend } from './friends.js';
 import { savedOpponent } from './games.js';
 import { type Player, getPlayer } from './players.js';
+import { friendPresence } from './presence.js';
 import type { OpponentBody } from './room.js';
 import { findRoom } from './rooms.js';
 
@@ -47,8 +48,18 @@ export async function getGameFriend(env: Env, gameId: string, player: Player): P
 }
 
 export async function getMyFriends(env: Env, player: Player): Promise<Response> {
-  const friends: MyFriends = await listFriends(env.DB, player.id);
-  return Response.json(friends, { headers: { 'Cache-Control': 'no-store' } });
+  const [{ friends, requests }, states] = await Promise.all([
+    listFriends(env.DB, player.id),
+    friendPresence(env, player.id, Date.now()),
+  ]);
+  const marked = friends.map((friend) => {
+    const presence = states.get(friend.id);
+    return presence ? { ...friend, presence } : friend;
+  });
+  marked.sort((a, b) => Number(states.has(b.id)) - Number(states.has(a.id)));
+  return Response.json({ friends: marked, requests } satisfies MyFriends, {
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }
 
 export async function answerFriend(
