@@ -31,7 +31,8 @@ export async function putPush(request: Request, env: Env, player: Player): Promi
     return badRequest();
   }
   const session = await sessionHash(request);
-  await addSubscription(env.DB, player.id, body.data, session, Date.now());
+  const site = appOrigin(request, env);
+  await addSubscription(env.DB, player.id, body.data, session, site, Date.now());
   return done();
 }
 

@@ -15,11 +15,15 @@ export const RELAXED_LINK_MS = 7 * 24 * 60 * 60 * 1000;
 export const REMATCH_TTL_MS = 10 * 60 * 1000;
 export const RELAXED_REMATCH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const REMATCH_RETRY_MS = 5000;
+export const REMIND_BEFORE_MS = 12 * 60 * 60 * 1000;
 
 export const turnMs = (pace: Pace) => (pace === 'relaxed' ? RELAXED_TURN_MS : LIVE_TURN_MS);
 
 export const idleGameMs = (pace: Pace) =>
   pace === 'relaxed' ? RELAXED_IDLE_GAME_MS : IDLE_GAME_MS;
+
+export const rematchTtlMs = (pace: Pace) =>
+  pace === 'relaxed' ? RELAXED_REMATCH_TTL_MS : REMATCH_TTL_MS;
 
 export const inviteEndsAt = (pace: Pace, askedAt: number) =>
   askedAt + (pace === 'relaxed' ? RELAXED_LINK_MS : JOIN_WAIT_MS);
@@ -43,13 +47,20 @@ export function deadlineAfter(
   return Math.max(game.deadline, now + CLAIM_QUIET_MS);
 }
 
+export function withReminder(game: StoredGame, pace: Pace): StoredGame {
+  const next = { ...game };
+  delete next.remindAt;
+  if (pace === 'relaxed' && next.deadline !== null) {
+    next.remindAt = next.deadline - REMIND_BEFORE_MS;
+  }
+  return next;
+}
+
 export const rowRetryDelay = (attempts: number) =>
   Math.min(5_000 * 2 ** (attempts - 1), 60 * 60 * 1000);
 
 export const voteEndsAt = ({ pace, rematch }: Room): number | null =>
-  rematch && rematch.gameId === undefined
-    ? rematch.askedAt + (pace === 'relaxed' ? RELAXED_REMATCH_TTL_MS : REMATCH_TTL_MS)
-    : null;
+  rematch && rematch.gameId === undefined ? rematch.askedAt + rematchTtlMs(pace) : null;
 
 export function roomEndsAt(room: Room, game: StoredGame | null): number {
   if (!game) {
@@ -69,6 +80,6 @@ export function roomEndsAt(room: Room, game: StoredGame | null): number {
 
 export function nextAlarm(room: Room, game: StoredGame | null, now: number): number {
   const end = roomEndsAt(room, game);
-  const due = [game?.rowDue?.at, voteEndsAt(room), room.rematch?.retryAt];
+  const due = [game?.rowDue?.at, game?.remindAt, voteEndsAt(room), room.rematch?.retryAt];
   return Math.max(now, Math.min(end, ...due.map((at) => at ?? end)));
 }

@@ -1,3 +1,4 @@
+import { waitUntil } from 'cloudflare:workers';
 import { type AlreadyInvited, NewGame } from '@fourfold/protocol';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
@@ -24,6 +25,7 @@ import { acceptInvite, endInvite } from './inviteRoutes.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
+import { notify } from './push.js';
 import { deletePush, getPushConfig, putPush } from './pushRoutes.js';
 import type { AnswerRematchBody, InitBody } from './room.js';
 import { findRoom } from './rooms.js';
@@ -127,6 +129,10 @@ async function createGame(request: Request, env: Env, player: Player): Promise<R
       body: JSON.stringify(init),
     });
     if (response.ok) {
+      if (invitedId !== null) {
+        const from = player.name;
+        waitUntil(notify(env, invitedId, { kind: 'invite', from, gameId, pace }));
+      }
       return Response.json({ gameId }, { status: 201 });
     }
     console.error('could not set up the room', response.status);

@@ -38,6 +38,7 @@ export type StoredGame = {
   movedAt: number;
   turns: Turns;
   unsaved?: true;
+  remindAt?: number;
   rowsRenewedAt?: number;
   rowDue?: { at: number; attempts: number };
 };

@@ -1,3 +1,4 @@
+import { waitUntil } from 'cloudflare:workers';
 import type { FriendAsked, FriendState, MyFriends } from '@fourfold/protocol';
 
 import type { Env } from './env.js';
@@ -5,6 +6,7 @@ import { acceptFriend, askFriend, friendStatus, listFriends, removeFriend } from
 import { savedOpponent } from './games.js';
 import { type Player, getPlayer } from './players.js';
 import { friendPresence } from './presence.js';
+import { notify } from './push.js';
 import type { OpponentBody } from './room.js';
 import { findRoom } from './rooms.js';
 
@@ -33,7 +35,9 @@ export async function postGameFriend(env: Env, gameId: string, player: Player): 
   if (opponentId === null || !(await getPlayer(env.DB, opponentId))) {
     return Response.json({ error: 'player-gone' }, { status: 409 });
   }
-  const result = await askFriend(env.DB, player.id, opponentId, Date.now());
+  const result = await askFriend(env.DB, player.id, opponentId, Date.now(), () => {
+    waitUntil(notify(env, opponentId, { kind: 'friend-request', from: player.name }));
+  });
   if (result === 'blocked') return Response.json({ error: 'blocked' }, { status: 409 });
   return typeof result === 'string'
     ? Response.json({ friend: result } satisfies FriendAsked)

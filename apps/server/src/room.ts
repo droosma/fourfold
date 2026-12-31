@@ -19,6 +19,7 @@ import {
   rowRetryDelay,
   turnMs,
   voteEndsAt,
+  withReminder,
 } from './clock.js';
 import type { Env } from './env.js';
 import { removeGameInvite } from './gameInvites.js';
@@ -26,6 +27,7 @@ import { finishedGame, saveGame } from './games.js';
 import { RENEW_AFTER_MS, claimOpenGame, followOpenGame, removeOpenGame } from './openGames.js';
 import { answerPings } from './pings.js';
 import { type Player, getPlayer } from './players.js';
+import { type Notice, notify } from './push.js';
 import { putRematchInvite, removeRematchInvite } from './rematchInvites.js';
 import { createSeed } from './shuffle.js';
 import {
@@ -47,6 +49,8 @@ export type InitBody = {
   pace: Pace;
   invite?: { playerId: string; askedAt: number };
   rematch?: { playerId: string; name: string; starter: PlayerIndex };
+  /** The players who see that the game starts, so they need no notification. */
+  present?: string[];
 };
 
 export type EndInviteBody = { playerId: string };
@@ -203,7 +207,7 @@ export class GameRoom extends DurableObject<Env> {
       const body = await request.json<AnswerRematchBody>();
       return this.ctx.blockConcurrencyWhile(() => this.answerRematch(body));
     }
-    const { playerId, name, pace, invite, rematch } = await request.json<InitBody>();
+    const { playerId, name, pace, invite, rematch, present } = await request.json<InitBody>();
     const createdAt = invite?.askedAt ?? Date.now();
     const room: Room = {
       gameId: this.ctx.id.toString(),
@@ -223,7 +227,7 @@ export class GameRoom extends DurableObject<Env> {
       this.ctx.storage.setAlarm(nextAlarm(room, null, createdAt)),
     ]);
     if (rematch && pace === 'relaxed') {
-      await this.ctx.blockConcurrencyWhile(() => this.deal(room));
+      await this.ctx.blockConcurrencyWhile(() => this.deal(room, present));
       await this.followChange();
     }
     return new Response(null, { status: 204 });
@@ -269,11 +273,12 @@ export class GameRoom extends DurableObject<Env> {
       const room = await getRoom(this.ctx.storage);
       if (room) {
         const now = Date.now();
-        const game = (await getGame(this.ctx.storage)) ?? null;
+        let game = (await getGame(this.ctx.storage)) ?? null;
         if (game?.state.result) {
           await this.followRematch(room, game, now);
         }
         if (!room.removalFailures && roomEndsAt(room, game) > now) {
+          game = game && (await this.remind(room, game, now));
           if (game?.rowDue && game.rowDue.at <= now) {
             this.unlisted = true;
           } else {
@@ -341,7 +346,7 @@ export class GameRoom extends DurableObject<Env> {
     room.seats[1] = { playerId, name, connected: false };
     room.waitingSince = Date.now();
     await putRoom(this.ctx.storage, room);
-    await this.deal(room);
+    await this.deal(room, [playerId]);
     await this.forgetGameInvite(room.gameId);
     return accepted();
   }
@@ -576,22 +581,64 @@ export class GameRoom extends DurableObject<Env> {
     });
   }
 
-  private async deal(room: Room): Promise<void> {
+  private async deal(room: Room, present: string[] = []): Promise<void> {
     const [coin] = crypto.getRandomValues(new Uint8Array(1));
     const now = Date.now();
-    const game: StoredGame = {
-      state: newGame(createSeed(), room.starter ?? (coin! % 2 === 0 ? 0 : 1)),
-      deadline: now + turnMs(room.pace),
-      startedAt: now,
-      movedAt: now,
-      turns: [0, 0],
-    };
+    const game = withReminder(
+      {
+        state: newGame(createSeed(), room.starter ?? (coin! % 2 === 0 ? 0 : 1)),
+        deadline: now + turnMs(room.pace),
+        startedAt: now,
+        movedAt: now,
+        turns: [0, 0],
+      },
+      room.pace,
+    );
     await Promise.all([
       putGame(this.ctx.storage, game),
       this.ctx.storage.setAlarm(nextAlarm(room, game, now)),
     ]);
     this.unlisted = true;
     this.broadcast(room, game, []);
+    this.tellTurn(room, game, { present });
+  }
+
+  private tellTurn(
+    room: Room,
+    { state }: StoredGame,
+    { kind = 'turn', present = [] }: { kind?: 'turn' | 'reminder'; present?: string[] },
+  ): void {
+    const { playerId } = room.seats[state.current];
+    const from = room.seats[otherSeat(state.current)].name;
+    if (room.pace !== 'relaxed' || state.result || playerId === null || from === null) {
+      return;
+    }
+    if (!present.includes(playerId) && !this.sees(state.current)) {
+      this.tell(playerId, { kind, from, gameId: room.gameId, pace: room.pace });
+    }
+  }
+
+  private async remind(room: Room, game: StoredGame, now: number): Promise<StoredGame> {
+    if (game.remindAt === undefined || game.remindAt > now) {
+      return game;
+    }
+    const reminded = { ...game };
+    delete reminded.remindAt;
+    await putGame(this.ctx.storage, reminded);
+    if (reminded.deadline !== null && now < reminded.deadline) {
+      this.tellTurn(room, reminded, { kind: 'reminder' });
+    }
+    return reminded;
+  }
+
+  private tell(playerId: string, notice: Notice): void {
+    this.ctx.waitUntil(notify(this.env, playerId, notice));
+  }
+
+  private sees(seat: PlayerIndex): boolean {
+    return this.joinedSockets().some(
+      (joined) => joined.seat === seat && !attachmentOf(joined.socket).hidden,
+    );
   }
 
   private async move(ws: WebSocket, seat: PlayerIndex, move: Move): Promise<void> {
@@ -624,7 +671,10 @@ export class GameRoom extends DurableObject<Env> {
     const room = (await getRoom(this.ctx.storage))!;
     const turns = turnsAfter(before.turns, state, events);
     const moved: StoredGame = { ...before, state, movedAt: now, turns };
-    const after: StoredGame = { ...moved, deadline: deadlineAfter(events, moved, now, room.pace) };
+    const deadline = deadlineAfter(events, moved, now, room.pace);
+    const timed: StoredGame = { ...moved, deadline };
+    const renewed = deadline === null || deadline === now + turnMs(room.pace);
+    const after = renewed ? withReminder(timed, room.pace) : timed;
     if (state.result) {
       // The alarm saves the game when the room restarts before it is saved.
       after.unsaved = true;
@@ -644,6 +694,9 @@ export class GameRoom extends DurableObject<Env> {
       state.current !== before.state.current ||
       now - (before.rowsRenewedAt ?? before.startedAt) >= RENEW_AFTER_MS;
     this.broadcast(room, after, events);
+    if (state.current !== before.state.current) {
+      this.tellTurn(room, after, {});
+    }
   }
 
   private async vote(ws: WebSocket, seat: PlayerIndex): Promise<void> {
@@ -686,6 +739,11 @@ export class GameRoom extends DurableObject<Env> {
     await this.storeRematch(room, game);
     this.sendResult(room, game);
     await this.showRequest(room, seat);
+    if (room.rematch.hiddenFrom !== asked && !this.sees(asked)) {
+      const { gameId, pace, seats } = room;
+      const from = seats[seat].name!;
+      this.tell(seats[asked].playerId!, { kind: 'rematch', from, gameId, pace });
+    }
   }
 
   private async answerRematch({ playerId, accept }: AnswerRematchBody): Promise<Response> {
@@ -720,7 +778,7 @@ export class GameRoom extends DurableObject<Env> {
       return Response.json({ gameId: rematch.gameId });
     }
     rematch.votes[seat] = true;
-    const refused = await this.openRematch(room, game);
+    const refused = await this.openRematch(room, game, playerId);
     if (refused) {
       const player = refused.seat === seat ? 'you' : 'opponent';
       return Response.json({ error: refused.reason, player }, { status: 409 });
@@ -730,7 +788,11 @@ export class GameRoom extends DurableObject<Env> {
       : Response.json({ gameId: rematch.gameId });
   }
 
-  private async openRematch(room: Room, game: StoredGame): Promise<RematchRefusal> {
+  private async openRematch(
+    room: Room,
+    game: StoredGame,
+    answeredBy?: string,
+  ): Promise<RematchRefusal> {
     const rematch = room.rematch!;
     const id =
       rematch.pendingId === undefined
@@ -755,6 +817,9 @@ export class GameRoom extends DurableObject<Env> {
             name: second.name,
             starter: otherSeat(game.state.starter),
           },
+          present: [first.id, second.id].filter(
+            (playerId, seat) => playerId === answeredBy || this.sees(seat as PlayerIndex),
+          ),
         };
         const response = await this.env.GAME_ROOM.get(id).fetch('https://room/init', {
           method: 'POST',

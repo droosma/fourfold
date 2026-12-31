@@ -111,7 +111,7 @@ The player sends:
 | `{ type: 'resign' }` | gives up. The other player wins |
 | `{ type: 'claimTimeout' }` | ends the game when the [time](#the-clock) of the other player is over |
 | `{ type: 'rematch' }` | asks for or agrees to a [rematch](#rematches) after the end |
-| `{ type: 'visibility', hidden }` | says that the page is hidden or visible. The room keeps it with the socket and does not use it yet |
+| `{ type: 'visibility', hidden }` | says that the page is hidden or visible. A player with a hidden page gets [notifications](#what-a-player-is-told) of the game |
 
 The server sends:
 
@@ -444,7 +444,7 @@ are in `apps/server/migrations`.
 | `players` | the id, the name, whether the player confirmed the name, the time of creation, whether friends see that the player is online, and the time of the last sign of life |
 | `identities` | the Google or dev sign-in that belongs to a player |
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
-| `push_subscriptions` | one row for each device that gets [notifications](#notifications): the address, the player, the two keys of the browser, whether it wants turns, the session that turned it on and the time |
+| `push_subscriptions` | one row for each device that gets [notifications](#notifications): the address, the player, the two keys of the browser, whether it wants turns, the session that turned it on, the address of the site and the time |
 | `rematch_invites` | one row for each rematch request that waits: the finished game, who asks, who is asked, the pace and the times |
 | `game_invites` | one row for each [invite](#invites) that waits: the game, who asks, who is asked, the pace and the times |
 | `friendships` | one row for each pair of players with a friend request or a friendship: who asked, who is asked, when, and `asked`, `friends` or `declined` |
@@ -460,7 +460,7 @@ A room keeps its game in the storage of its Durable Object, not in D1:
 | Key | Content |
 | --- | --- |
 | `room` | the game id, the pace, the times of creation and of the second seat, the invited friend, and for each seat the player id, the name at the time of the join, whether it is connected and to which version of the server. After a [rematch](#rematches) request, the finished room also has the votes, the time of the first vote and the id of the new game, or of the attempt to try again. The room of the new game has who starts |
-| `game` | the full state with the seed, the deadline, the times of the deal and of the last move, the turns of each seat, and whether the game still waits for its save |
+| `game` | the full state with the seed, the deadline, the times of the deal and of the last move, the turns of each seat, when the reminder of the turn is due, and whether the game still waits for its save |
 
 A `relaxed` game also has the SQL table `events`: one row for each move, with the
 seat and the events of the move. `lastMoves` comes from it.
@@ -496,7 +496,33 @@ signs out or runs out, and when the account is deleted.
 `apps/server/src/webPush.ts` holds the two standards of Web Push. `encryptMessage`
 encrypts a text for one browser (RFC 8291, `aes128gcm`). `vapidAuthorization`
 makes the `Authorization` header that names this server to the push service
-(RFC 8292). The signature is good for 12 hours. Nothing sends a message yet.
+(RFC 8292). The signature is good for 12 hours. The contact in it is the address
+of the site where the device was registered.
+
+### What a player is told
+
+`notify` in `apps/server/src/push.ts` sends a message to each device of a player.
+A message is `{ body, tag }`. A newer message with the same `tag` replaces the
+older one on the device.
+
+| When | `body` | `tag` | A push service keeps it |
+| --- | --- | --- | --- |
+| your turn in an Anytime game | `Your turn against Ana` | `turn:<gameId>` | 3 days |
+| less than 12 hours of that turn are left, once | `Your turn against Ana: less than 12 hours left` | `turn:<gameId>` | 12 hours |
+| an [invite](#invites) | `Ana invites you to a game` | `invite:<gameId>` | as long as the invite waits |
+| a [rematch](#rematches) request | `Ana wants a rematch` | `rematch:<gameId>` | as long as the request waits |
+| a new [friend](#friends) request | `Ana wants to be friends` | `friend-request:Ana` | 28 days |
+| somebody used your [friend link](#friend-links) | `Ana is now your friend` | `friend:Ana` | 28 days |
+
+The `body` of an invite or a rematch request of an Anytime game ends with
+` · Anytime`. A turn, a reminder and a rematch request are not sent to a player
+who has that game open and visible. A device with `turns` off gets no turns and
+no reminders. A player who [blocked](#blocks) the other gets no friend or rematch
+request from them.
+
+A push service gets 10 seconds to take a message. The server does not wait for it
+before it answers or makes a move. A device that the push service no longer knows
+(404 or 410) is removed. The server logs no address of a device.
 
 To make a key pair for the signature:
 
