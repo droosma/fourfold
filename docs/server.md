@@ -48,7 +48,8 @@ curl http://localhost:5173/api/health
 
 The sign-out route, the `/api/me` routes and the `/api/games` routes answer 401
 without a signed-in player. A request that changes something, and the WebSocket,
-need the `Origin` header of the app, else the answer is 403. The app is at `APP_ORIGIN`, or else at the origin of the request.
+need the `Origin` header of the app, else the answer is 403. The app is at
+`APP_ORIGIN`, or else at the origin of the request.
 `npm run dev` sets `APP_ORIGIN` to `http://localhost:<WEB_PORT>`.
 
 A name is 1 to 20 characters after trimming.
@@ -80,7 +81,7 @@ The server sends:
 
 | Message | Content |
 | --- | --- |
-| `joined` | `seat` (0 or 1), `gameId` and `opponentName`, or `null` while the second seat is free |
+| `joined` | `seat` (0 or 1), `gameId` and `opponentName`, or `null` while the second seat is free. Then also `linkMsLeft`, the time left of the invite link |
 | `events` | `events`: what the last move did, as [`eventsFor`](engine.md#events) gives it to this seat |
 | `state` | `view` of this seat, `seats` (`name` and `connected` of each), `deadline` and `msLeft` |
 | `gameOver` | `result`, `startedAt` and `endedAt` |
@@ -104,6 +105,7 @@ An error goes to the sender only, and the game does not change. `code` is one of
 | `room-full` | a third player. The socket closes |
 | `too-many-games` | a join at the [limit of open games](#open-games). The socket closes |
 | `expired` | the room is gone. The socket closes |
+| `account-deleted` | a join of an account that is deleted. The socket closes |
 | `unavailable` | the database fails at a join. The socket closes, and the player can try again |
 
 ## The clock
@@ -121,9 +123,9 @@ count it down without a correct clock of its own.
 
 ## Reconnects
 
-A lost connection never ends a game. A player who sends `join` again gets the same
-seat, `joined`, and the running game as `state`, with `gameOver` after the end. The
-missed `events` are not sent again.
+A lost connection never ends a game. A player who connects again and sends `join`
+gets the same seat, `joined`, and the running game as `state`, with `gameOver`
+after the end. The missed `events` are not sent again.
 
 A player has one connection to a game. A newer one takes over, and the server closes
 the older one with the code 4000.

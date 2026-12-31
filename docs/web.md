@@ -53,7 +53,7 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Start a game**, **Play with someone**, **Continue** when there is a saved game, **How to play**, **Profile** and the open games |
+| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile** and the open games |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
 | New game | `#/new` | makes a game, then leads to `#/game/<id>`. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
@@ -62,7 +62,7 @@ The part of the address after `#` selects the screen.
 | Profile | `#/profile` | the name of the player, **Change name**, **Sign out** and **Delete account**. See [sign-in](web/sign-in.md#the-profile) |
 | Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
 
-**Start a game** replaces the saved game. When you open `#/bot` without a saved
+**Play against the bot** replaces the saved game. When you open `#/bot` without a saved
 game, a new game starts.
 
 ### The table
@@ -135,9 +135,9 @@ the game is made. The app then shows the link of the game,
 
 - **Share the link** opens the share sheet of the phone. Where there is none, or it
   does not open, the button copies the link and the screen says so.
-- **Cancel game** asks once, then ends the game. The link no longer works.
+- **Cancel game** asks once, then ends the game. The link stops working.
 
-The link works for 10 minutes. When the server gives no answer to the request for a
+The link works for 10 minutes, and the screen shows the time that is left. When the server gives no answer to the request for a
 game, the app does not ask again: Home lists the game if it was made.
 
 Home lists the open games, with **Your turn** or **Their turn**. A game before the
@@ -205,7 +205,7 @@ The game is in the local storage of the browser:
 | `fourfold.game` | the level of the bot and the full state of one game |
 | `fourfold.level` | the level that you chose last |
 | `fourfold.signedIn` | present while a player is signed in here |
-| `fourfold.made` | the ids of the last 20 games that this device made |
+| `fourfold.made` | the ids of the last 20 games that this device made, until sign-out or account deletion |
 
 The app saves after each action, so you can close the page and continue later. A
 finished game stays saved until you start a new one.

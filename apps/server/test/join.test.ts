@@ -1,10 +1,11 @@
-import { runDurableObjectAlarm } from 'cloudflare:test';
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 
 import { viewFor } from '@fourfold/engine';
 
 import { IDLE_GAME_MS, JOIN_WAIT_MS } from '../src/clock.js';
+import { deletePlayer } from '../src/players.js';
 import {
   connect,
   createRoom,
@@ -14,6 +15,7 @@ import {
   setClock,
   signIn,
 } from './helpers.js';
+import { getRoom, putRoom } from '../src/storage.js';
 
 const START = 1_900_000_000_000;
 
@@ -28,6 +30,7 @@ describe('join', () => {
       seat: 0,
       gameId,
       opponentName: null,
+      linkMsLeft: JOIN_WAIT_MS,
     });
 
     const guest = await connect(gameId, await signIn(Date.now(), 'Bo'));
@@ -88,6 +91,45 @@ describe('join', () => {
 
     expect(await third.next()).toMatchObject({ type: 'error', code: 'room-full' });
     expect(await third.closed).toBe(1008);
+    expect(await readStorage(stub)).toEqual(before);
+  });
+
+  it('tells the maker who comes back how long the link still works', async () => {
+    setClock(START);
+    const { gameId, host } = await createRoom();
+    setClock(START + 4 * 60_000);
+    const client = await connect(gameId, host);
+
+    client.join();
+
+    expect(await nextOf(client, 'joined')).toMatchObject({ linkMsLeft: JOIN_WAIT_MS - 4 * 60_000 });
+  });
+
+  it('refuses a player whose account is deleted for good', async () => {
+    const { gameId, stub } = await createRoom();
+    const late = await signIn();
+    const client = await connect(gameId, late);
+    await deletePlayer(env.DB, late.player.id, Date.now());
+
+    client.join();
+
+    expect(await client.next()).toMatchObject({ type: 'error', code: 'account-deleted' });
+    expect(await client.closed).toBe(1008);
+    expect((await readStorage(stub)).room!.seats[1].playerId).toBeNull();
+  });
+
+  it('refuses a move of a room that could not remove its rows', async () => {
+    const { stub, clients, states } = await dealtRoom();
+    const mover = clients[states[0].view.current]!;
+    await runInDurableObject(stub, async (_room, { storage }) => {
+      await putRoom(storage, { ...(await getRoom(storage))!, removalFailures: 1 });
+    });
+    const before = await readStorage(stub);
+
+    mover.send(JSON.stringify({ type: 'act', action: { type: 'draw', source: 'pile' } }));
+
+    expect(await mover.next()).toMatchObject({ type: 'error', code: 'expired' });
+    expect(await mover.closed).toBe(1008);
     expect(await readStorage(stub)).toEqual(before);
   });
 

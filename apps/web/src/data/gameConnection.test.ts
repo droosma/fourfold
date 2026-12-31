@@ -281,14 +281,55 @@ describe('a connection to a game', () => {
     expect(connection.get().refusal).toBeUndefined();
   });
 
-  it.each(['room-full', 'too-many-games', 'expired'] as const)('is refused by %s', (code) => {
+  it('keeps a finished game over when another page takes over', () => {
+    const connection = connect();
+    join();
+    deal();
+    const result = { scores: [3, 1], winners: [0 as const], reason: 'resign' as const };
+    last().receive({ type: 'gameOver', result, startedAt: 1, endedAt: 2 });
+    last().drop(4000);
+    expect(connection.get()).toMatchObject({ phase: 'over', online: false, result });
+  });
+
+  it('connects a hidden page at most once a minute', () => {
+    connect();
+    join();
+    setVisibility('hidden');
+    for (let loss = 1; loss <= 3; loss += 1) {
+      const madeAt = Date.now();
+      last().drop();
+      vi.advanceTimersByTime(madeAt + 59_999 - Date.now());
+      expect(sockets).toHaveLength(loss);
+      vi.advanceTimersByTime(1);
+      expect(sockets).toHaveLength(loss + 1);
+    }
+  });
+
+  it('counts the time of the invite link from the arrival', () => {
+    vi.setSystemTime(1_000_000);
     const connection = connect();
     last().open();
-    last().receive({ type: 'error', code, message: 'No.' });
-    vi.advanceTimersByTime(120_000);
-    expect(sockets).toHaveLength(1);
-    expect(connection.get()).toMatchObject({ phase: 'refused', refusal: code });
+    last().receive({
+      type: 'joined',
+      seat: 0,
+      gameId: 'abc',
+      opponentName: null,
+      linkMsLeft: 60_000,
+    });
+    expect(connection.get().linkEndsAt).toBe(1_060_000);
   });
+
+  it.each(['room-full', 'too-many-games', 'expired', 'account-deleted'] as const)(
+    'is refused by %s',
+    (code) => {
+      const connection = connect();
+      last().open();
+      last().receive({ type: 'error', code, message: 'No.' });
+      vi.advanceTimersByTime(120_000);
+      expect(sockets).toHaveLength(1);
+      expect(connection.get()).toMatchObject({ phase: 'refused', refusal: code });
+    },
+  );
 
   it('keeps a finished game over when it has expired on return', () => {
     const connection = connect();

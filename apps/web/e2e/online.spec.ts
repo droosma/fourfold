@@ -139,7 +139,9 @@ async function countsOf(page: Page) {
 }
 
 async function expectSameScores(ana: Page, ben: Page) {
-  await expect.poll(async () => (await countsOf(ben)).reverse()).toEqual(await countsOf(ana));
+  await expect(async () => {
+    expect((await countsOf(ben)).reverse()).toEqual(await countsOf(ana));
+  }).toPass({ timeout: 10_000 });
 }
 
 /** What a move of this page changes, once the server has answered it. */

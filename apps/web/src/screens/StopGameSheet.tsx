@@ -27,7 +27,7 @@ export function StopGameSheet({ onStop, onKeep }: Props) {
         }}
       >
         <h2 id="stop-title">Stop this game?</h2>
-        <p>The link no longer works.</p>
+        <p>The link will stop working.</p>
         <button type="button" className={buttons.button} onClick={onStop}>
           Stop game
         </button>

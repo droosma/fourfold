@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import buttons from '../ui/Button.module.css';
 import { keepFocusInside } from '../ui/keepFocusInside';
 import sheet from '../ui/Sheet.module.css';
@@ -15,6 +15,16 @@ type Props = {
 export function TableMenu({ over, blocked, onHome, onResign }: Props) {
   const [open, setOpen] = useState<'menu' | 'confirm' | null>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open !== 'menu') return;
+    function onPointerDown(event: PointerEvent) {
+      if (!menu.current!.contains(event.target as Node)) setOpen(null);
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [open]);
 
   function close() {
     setOpen(null);
@@ -23,6 +33,7 @@ export function TableMenu({ over, blocked, onHome, onResign }: Props) {
 
   return (
     <div
+      ref={menu}
       className={styles.menu}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) close();

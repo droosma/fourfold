@@ -163,6 +163,7 @@ describe('ServerMessage types', () => {
       | 'claim-own-turn'
       | 'expired'
       | 'unavailable'
+      | 'account-deleted'
     >();
   });
 });

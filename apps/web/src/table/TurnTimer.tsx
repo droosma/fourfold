@@ -38,7 +38,7 @@ export function TurnTimer({ endsAt, mine, opponent, blocked, onClaim }: Props) {
       ) : (
         <span
           role="timer"
-          aria-label={`${seconds} seconds left in ${whose}`}
+          aria-label={`${seconds} ${seconds === 1 ? 'second' : 'seconds'} left in ${whose}`}
           className={urgent ? styles.urgent : styles.time}
         >
           {seconds} s
@@ -47,6 +47,7 @@ export function TurnTimer({ endsAt, mine, opponent, blocked, onClaim }: Props) {
       {/* Its text changes only at a limit, so it is read out once. */}
       <p role="status" className={over && mine ? styles.over : styles.spoken}>
         {over && mine && 'Your time is over. You can still play.'}
+        {over && !mine && `The time of ${opponent} is over.`}
         {urgent && `Less than ${URGENT_SECONDS} seconds left in ${whose}.`}
       </p>
     </div>

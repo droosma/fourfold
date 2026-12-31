@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
 import worker from '../src/index.js';
+import { deleteMe } from '../src/me.js';
 import { findOrCreatePlayer, getPlayer } from '../src/players.js';
 import { createSession } from '../src/sessions.js';
 import { ORIGIN, signIn } from './helpers.js';
@@ -110,6 +111,13 @@ describe('DELETE /api/me', () => {
 
     expect(response.status).toBe(403);
     expect(await getPlayer(env.DB, player.id)).toEqual(player);
+  });
+
+  it('answers 204 for a player who is already gone', async () => {
+    const { player } = await signIn();
+
+    expect((await deleteMe(env, player)).status).toBe(204);
+    expect((await deleteMe(env, player)).status).toBe(204);
   });
 
   it('answers 401 without a session', async () => {

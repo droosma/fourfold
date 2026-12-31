@@ -2,6 +2,7 @@ import { newGame, viewFor } from '@fourfold/engine';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TableScreen } from '../screens/TableScreen';
+import { TableMenu } from './TableMenu';
 import type { OnlineTable, TableGame } from './tableGame';
 
 const claim = vi.fn();
@@ -91,6 +92,13 @@ describe('the time of the turn', () => {
     expect(claim).toHaveBeenCalledOnce();
   });
 
+  it('tells a screen reader that the time of the other player is over', () => {
+    show({}, true, 1);
+    expect(screen.getByRole('timer', { name: '1 second left in the turn of Ben' })).toBeDefined();
+    pass(1000);
+    expect(spoken()).toContain('The time of Ben is over.');
+  });
+
   it('takes the offer away when a new turn starts', () => {
     const { update } = show({}, true, 0);
     expect(button('End the game')).toBeDefined();
@@ -165,6 +173,33 @@ describe('the menu of the table', () => {
     fireEvent.keyDown(button('Keep playing'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(button('Game menu'));
+  });
+
+  it('closes with a press outside it', () => {
+    show();
+    fireEvent.click(button('Game menu'));
+    fireEvent.pointerDown(button('Home'));
+    expect(query('Resign')).not.toBeNull();
+    fireEvent.pointerDown(document.body);
+    expect(query('Resign')).toBeNull();
+  });
+
+  it('keeps the focus on the only control that works in the question', () => {
+    const { update } = show();
+    fireEvent.click(button('Game menu'));
+    fireEvent.click(button('Resign'));
+    update({ pending: true });
+    fireEvent.keyDown(button('Keep playing'), { key: 'Tab' });
+    expect(document.activeElement).toBe(button('Keep playing'));
+    expect(fireEvent.keyDown(button('Keep playing'), { key: 'Tab' })).toBe(false);
+  });
+
+  it('offers only Home after the end of the game', () => {
+    render(<TableMenu over blocked={false} onHome={onHome} onResign={resign} />);
+    fireEvent.click(button('Game menu'));
+    expect(button('Home')).toBeDefined();
+    expect(query('Resign')).toBeNull();
+    expect(screen.queryByText(/You can come back/)).toBeNull();
   });
 
   it('does not resign while a move cannot be sent', () => {

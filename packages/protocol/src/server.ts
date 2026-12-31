@@ -119,6 +119,7 @@ export const ErrorCode = z.enum([
   'claim-own-turn',
   'expired',
   'unavailable',
+  'account-deleted',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -135,6 +136,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
     gameId: z.string(),
     /** null while the other seat is empty. */
     opponentName: z.string().nullable(),
+    /** The time left of the invite link, only while the other seat is empty. */
+    linkMsLeft: z.number().int().nonnegative().optional(),
   }),
   z.object({
     type: z.literal('state'),

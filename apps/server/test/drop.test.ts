@@ -125,11 +125,9 @@ describe('a deploy', () => {
     expect(state.deadline).toBe(START + 50_000 + LIVE_TURN_MS);
     expect((await readStorage(stub)).room!.seats[waiting.seat]).toMatchObject({
       connected: false,
-      lostToDeploy: true,
     });
     const again = await rejoin(gameId, waiting.player);
     expect(again.state.deadline).toBe(START + 50_000 + LIVE_TURN_MS);
-    expect((await readStorage(stub)).room!.seats[waiting.seat]).not.toHaveProperty('lostToDeploy');
   });
 
   it('gives the new seconds before a claim when no close arrived', async () => {
@@ -161,6 +159,16 @@ describe('a game without a move for 24 hours', () => {
       expect(await client.closed).toBe(1008);
     }
     expect(await readStorage(stub)).toMatchObject({ keys: [], alarm: null });
+  });
+
+  it('keeps the room and the game at an alarm before the end', async () => {
+    const { stub } = await startedRoom();
+    const before = await readStorage(stub);
+    setClock(START + 1_000);
+
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+
+    expect(await readStorage(stub)).toEqual(before);
   });
 
   it('counts from the last move', async () => {

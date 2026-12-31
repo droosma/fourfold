@@ -25,7 +25,7 @@ const pressed = (name: string) => button(name).getAttribute('aria-pressed');
 describe('HomeScreen', () => {
   it('starts a game at normal when nothing is chosen', () => {
     const { onStart } = show();
-    press('Start a game');
+    press('Play against the bot');
     expect(pressed('Normal')).toBe('true');
     expect(onStart).toHaveBeenCalledWith('normal');
   });
@@ -33,7 +33,7 @@ describe('HomeScreen', () => {
   it.each(['Easy', 'Normal', 'Hard'])('starts a game at the chosen level %s', (name) => {
     const { onStart } = show();
     press(name);
-    press('Start a game');
+    press('Play against the bot');
     expect(onStart).toHaveBeenCalledWith(name.toLowerCase());
   });
 
@@ -64,7 +64,7 @@ describe('HomeScreen', () => {
     expect(pressed('Normal')).toBe('true');
     press('Hard');
     expect(pressed('Hard')).toBe('true');
-    press('Start a game');
+    press('Play against the bot');
     expect(onStart).toHaveBeenCalledWith('hard');
     expect(read).toHaveBeenCalled();
     expect(write).toHaveBeenCalled();

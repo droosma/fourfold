@@ -88,16 +88,16 @@ export function HomeScreen({
           ))}
         </div>
         <button type="button" className={buttons.go} onClick={() => onStart(level)}>
-          Start a game
-        </button>
-        <button type="button" className={buttons.button} onClick={onPlayWithSomeone}>
-          Play with someone
+          Play against the bot
         </button>
         {saved && (
           <button type="button" className={buttons.button} onClick={onContinue}>
             Continue
           </button>
         )}
+        <button type="button" className={buttons.button} onClick={onPlayWithSomeone}>
+          Play with someone
+        </button>
         <button type="button" className={buttons.button} onClick={onRules}>
           How to play
         </button>
