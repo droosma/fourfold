@@ -11,9 +11,13 @@ profile call the server.
 Install first: see [README.md](../README.md#play).
 
 ```sh
+npm run dev                           # with the server, for sign-in and profile
 npm run dev -w apps/web               # this computer only
 npm run dev -w apps/web -- --host     # also other devices in your network
 ```
+
+Only `npm run dev` starts [the server](server.md). The two other commands give the
+game against the bot.
 
 `npm run build` writes the static files to `apps/web/dist`. `npm run preview -w
 apps/web` serves them. Nothing is deployed.

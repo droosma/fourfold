@@ -18,7 +18,8 @@ signed-out player to the sign-in.
 | `signed-in`, name not confirmed | the name sheet |
 | `signed-in` | nothing: the app goes to `returnTo` |
 
-**Home** is on the screen in each state. On the name sheet, **Cancel** and Escape lead to\nHome.
+**Home** is on the screen in each state. On the name sheet, **Cancel** and Escape
+lead to Home.
 
 **Continue with Google** opens `/api/auth/google/start`. Its `returnTo` is the sign-in
 address itself, so a new player confirms the name before the app goes on. A failed
