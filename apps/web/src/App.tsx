@@ -14,15 +14,26 @@ import { SignInScreen } from './screens/SignInScreen';
 import { InvitedScreen } from './screens/InvitedScreen';
 import { NewGameScreen } from './screens/NewGameScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
+import { FriendsScreen } from './screens/FriendsScreen';
 
 export type Route =
-  'home' | 'bot' | 'new' | 'games' | 'online' | 'invited' | 'rules' | 'profile' | 'signin';
+  | 'home'
+  | 'bot'
+  | 'new'
+  | 'games'
+  | 'friends'
+  | 'online'
+  | 'invited'
+  | 'rules'
+  | 'profile'
+  | 'signin';
 
 const HASHES: Record<Exclude<Route, 'online' | 'invited' | 'signin'>, string> = {
   home: '#/',
   bot: '#/bot',
   new: '#/new',
   games: '#/games',
+  friends: '#/friends',
   rules: '#/rules',
   profile: '#/profile',
 };
@@ -38,6 +49,7 @@ function routeOf(hash: string): Route {
   if (gameIdOf(hash)) return isInvite(hash) ? 'invited' : 'online';
   if (hash === HASHES.new) return 'new';
   if (hash === HASHES.games) return 'games';
+  if (hash === HASHES.friends) return 'friends';
   if (hash === HASHES.rules) return 'rules';
   if (hash === HASHES.profile) return 'profile';
   if (isSignInHash(hash)) return 'signin';
@@ -94,6 +106,7 @@ export function App() {
           onPlayWithSomeone={() => go('new')}
           onOpenGame={openGame}
           onGames={() => go('games')}
+          onFriends={() => go('friends')}
           onRules={() => go('rules')}
           onProfile={() => go('profile')}
         />
@@ -121,6 +134,7 @@ export function App() {
       )}
       {route === 'new' && <NewGameScreen onHome={() => go('home')} />}
       {route === 'games' && <GamesScreen onHome={() => go('home')} onOpenGame={openGame} />}
+      {route === 'friends' && <FriendsScreen onHome={() => go('home')} />}
       {route === 'rules' && <RulesScreen onBack={() => go('home')} />}
       {route === 'profile' && <ProfileScreen onHome={() => go('home')} />}
       {route === 'signin' && <SignInScreen {...readSignInHash(hash)} onHome={() => go('home')} />}

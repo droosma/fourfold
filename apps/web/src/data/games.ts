@@ -3,6 +3,7 @@ import type { Pace } from '@fourfold/protocol';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './api';
 import { noteSignedIn } from './signedIn';
+import { useOnReturn } from './useOnReturn';
 
 export type CreateResult =
   { ok: true; gameId: string } | { ok: false; reason: 'signed-out' | 'too-many-games' | 'failed' };
@@ -111,21 +112,7 @@ export function useMyGames(enabled = true) {
     };
   }, [enabled, attempt]);
 
-  useEffect(() => {
-    if (!enabled) return;
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') reload();
-    };
-    const onShown = (event: PageTransitionEvent) => {
-      if (event.persisted) reload();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('pageshow', onShown);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('pageshow', onShown);
-    };
-  }, [enabled, reload]);
+  useOnReturn(enabled, reload);
 
   return { games: state.games, failed: state.failed, signedOut: state.signedOut ?? false, reload };
 }

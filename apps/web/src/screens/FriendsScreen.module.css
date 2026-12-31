@@ -1,0 +1,12 @@
+.friend {
+  composes: row from './GamesScreen.module.css';
+}
+
+.actions {
+  composes: actions from './GamesScreen.module.css';
+  grid-column: 1 / -1;
+}
+
+.question {
+  grid-column: 1 / -1;
+}
