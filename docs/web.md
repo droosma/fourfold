@@ -70,8 +70,31 @@ All folders are in `apps/web/src`.
 | `cards/` | the cards and the texts of the species |
 | `game/` | the game against the bot (`useBotGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
+| `data/` | the connection to an online game (`gameConnection.ts`); no screen uses it yet |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
+
+## Lost connections
+
+`data/gameConnection.ts` holds one WebSocket to `/api/games/<id>`. A connection
+can die without a `close`, so the page asks the server with the text `ping`.
+
+| When | What the page does |
+| --- | --- |
+| 10 seconds without a message | sends `ping` |
+| a move without an answer for 3 seconds | sends `ping` |
+| the page becomes visible, `pageshow` or `online` | sends `ping`, or connects at once when there is no socket |
+| no message for 5 seconds after a `ping` | lets the socket go |
+| a new socket is not joined after 8 seconds | lets the socket go |
+| the browser says `offline` | lets the socket go |
+
+After a loss it connects again after 0.5, 1, 2 and 4 seconds, then every 5 seconds
+in the first minute and every 15 seconds after that. A hidden page sends no `ping`
+and tries at most once a minute. The page stops only when another page took over
+the seat (close code 4000), or after `room-full`, `too-many-games` or `expired`.
+
+The page never sends a move again by itself. `send` gives false while there is no
+connection.
 
 ## Where a game is saved
 
