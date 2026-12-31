@@ -1,0 +1,49 @@
+# The web app: sign-in and player
+
+The home screen and the game against the bot need no account and never call the
+server. A player signs in only for something that needs an account.
+
+## The address
+
+`#/signin?returnTo=<hash route>` opens the sign-in screen. When the player is signed
+in and has confirmed the name, the app replaces the address with `returnTo`. A
+`returnTo` that does not start with `#/` leads to Home. No screen links to the
+sign-in yet.
+
+| Player state | What the screen shows |
+| --- | --- |
+| `loading` | "Loading…" |
+| `signed-out` | **Continue with Google** |
+| `unreachable` | **Try again**, which loads the player again |
+| `signed-in`, name not confirmed | the name sheet |
+| `signed-in` | nothing: the app goes to `returnTo` |
+
+**Home** is on the screen in each state.
+
+**Continue with Google** opens `/api/auth/google/start`. Its `returnTo` is the sign-in
+address itself, so a new player confirms the name before the app goes on. A failed
+sign-in comes back on `#/signin?error=1`, and the screen says so.
+
+## The name
+
+Other players see the display name of the account. After the first sign-in with Google
+the name sheet shows with the suggested name. A name is 1 to 20 characters after
+trimming.
+
+## Test players
+
+In a development build, when `GET /api/auth/config` says `dev: true`, as under
+`npm run dev`, the screen also offers **Play as Ana** and **Play as Ben**. The choice
+is for this tab only: each API call then has `dev=<name>`. Open the app at
+`localhost`, because the server refuses changes from another origin.
+
+## The parts
+
+| Path in `apps/web/src` | Content |
+| --- | --- |
+| `data/api.ts` | `apiFetch`: `fetch` with a limit of 10 s to read and 15 s to change |
+| `data/player.ts` | `usePlayer()`: the state of the player, `rename`, `signOut` and `reload` |
+| `data/signInRoute.ts` | the sign-in address |
+
+The browser keeps the test player in `sessionStorage` under `fourfold.dev`. The sign-in
+itself is a cookie that the server sets.

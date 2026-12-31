@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { isSignInHash, readSignInHash } from './data/signInRoute';
 import { loadGame } from './game/savedGame';
 import { newSeed } from './game/newSeed';
 import { useBotGame } from './game/useBotGame';
@@ -7,14 +8,20 @@ import { HomeScreen } from './screens/HomeScreen';
 import { TableScreen } from './screens/TableScreen';
 import { AppFrame } from './ui/AppFrame';
 import { RulesScreen } from './screens/RulesScreen';
+import { SignInScreen } from './screens/SignInScreen';
 
-export type Route = 'home' | 'game' | 'rules';
+export type Route = 'home' | 'game' | 'rules' | 'signin';
 
-const HASHES: Record<Route, string> = { home: '#/', game: '#/game', rules: '#/rules' };
+const HASHES: Record<Exclude<Route, 'signin'>, string> = {
+  home: '#/',
+  game: '#/game',
+  rules: '#/rules',
+};
 
 function routeOf(hash: string): Route {
   if (hash === HASHES.game) return 'game';
   if (hash === HASHES.rules) return 'rules';
+  if (isSignInHash(hash)) return 'signin';
   return 'home';
 }
 
@@ -23,7 +30,7 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener('hashchange', onChange);
 }
 
-function go(route: Route) {
+function go(route: keyof typeof HASHES) {
   window.location.hash = HASHES[route];
 }
 
@@ -43,7 +50,8 @@ function Game({ start, onStarted, onHome, onPlayAgain }: GameProps) {
 const newStart = (level: BotLevel) => ({ level, seed: newSeed() });
 
 export function App() {
-  const route = useSyncExternalStore(subscribe, () => routeOf(window.location.hash));
+  const hash = useSyncExternalStore(subscribe, () => window.location.hash);
+  const route = routeOf(hash);
   const [start, setStart] = useState<GameProps['start']>('saved');
   const [round, setRound] = useState(0);
   const resume = useCallback(() => setStart('saved'), []);
@@ -73,6 +81,7 @@ export function App() {
         />
       )}
       {route === 'rules' && <RulesScreen onBack={() => go('home')} />}
+      {route === 'signin' && <SignInScreen {...readSignInHash(hash)} onHome={() => go('home')} />}
     </AppFrame>
   );
 }
