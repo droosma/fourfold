@@ -39,7 +39,9 @@ async function openTable(page: Page, current: 0 | 1, msLeft: number, opponentCon
   await page.routeWebSocket('**/api/games/*', (socket) => {
     socket.onMessage((message) => {
       if (message === 'ping') return socket.send('pong');
-      socket.send(JSON.stringify({ type: 'joined', seat: 0, gameId: 'g', opponentName: 'Ben' }));
+      socket.send(
+        JSON.stringify({ type: 'joined', seat: 0, gameId: 'g', pace: 'live', opponentName: 'Ben' }),
+      );
       socket.send(
         JSON.stringify({
           type: 'state',
