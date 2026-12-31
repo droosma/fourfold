@@ -134,7 +134,7 @@ describe('HomeScreen', () => {
       gameId: `${index}`,
       yourTurn: index < count,
     }));
-    fakeServer({ 'GET /api/me/games': () => Response.json({ finished: [], open }) });
+    fakeServer({ 'GET /api/me/games': () => Response.json({ finished: [], rematches: [], open }) });
     onTestFinished(() => void vi.unstubAllGlobals());
 
     const { onGames } = show();
