@@ -130,6 +130,25 @@ describe('a deploy', () => {
     expect(again.state.deadline).toBe(START + 50_000 + LIVE_TURN_MS);
   });
 
+  it('treats a room that was stored without a pace as live', async () => {
+    const { gameId, stub, onTurn, waiting } = await startedRoom();
+    await seatVersionIsOld(stub, waiting.seat);
+    await runInDurableObject(stub, async (_room, { storage }) => {
+      const room = (await storage.get<object>('room'))!;
+      Reflect.deleteProperty(room, 'pace');
+      await storage.put('room', room);
+    });
+    setClock(START + 50_000);
+
+    waiting.client.close();
+
+    const state = await nextOf(onTurn.client, 'state');
+    expect(state.deadline).toBe(START + 50_000 + LIVE_TURN_MS);
+    const again = await connect(gameId, waiting.player);
+    again.join();
+    expect(await nextOf(again, 'joined')).toMatchObject({ pace: 'live' });
+  });
+
   it('gives the new seconds before a claim when no close arrived', async () => {
     const { stub, onTurn, waiting } = await startedRoom();
     await loseSilently(stub, onTurn.seat);
