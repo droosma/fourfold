@@ -148,6 +148,8 @@ test('the built site leads to the privacy page from sign-in and profile', async 
     }),
   );
 
+  await page.route('**/api/me/blocks', (route) => route.fulfill({ json: { blocks: [] } }));
+
   await page.goto('/privacy');
   await expect(heading).toBeVisible();
   await page.goto(`${BUILT_URL}/privacy`);

@@ -9,11 +9,14 @@ import type {
 } from '@fourfold/engine';
 import { useEffect, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
+import { useBlocked } from '../data/blocks';
 import { pointsText } from '../cards/texts';
 import { sentenceName } from '../table/tableGame';
 import type { TableGame } from '../table/tableGame';
 import buttons from '../ui/Button.module.css';
 import { keepFocusInside } from '../ui/keepFocusInside';
+import { AddFriend } from './AddFriend';
+import { BlockButton } from './Block';
 import { ResultRematch } from './ResultRematch';
 import styles from './ResultSheet.module.css';
 
@@ -74,6 +77,7 @@ export function ResultSheet({ game, result, onPlayAgain, onLook, onHome }: Props
   const { view, opponent, online } = game;
   const reason = reasonOf(result, view.seat, sentenceName(opponent));
   const first = useRef<HTMLButtonElement>(null);
+  const blocked = useBlocked(online?.gameId);
   useEffect(() => first.current?.focus(), []);
 
   const players = [
@@ -130,7 +134,15 @@ export function ResultSheet({ game, result, onPlayAgain, onLook, onHome }: Props
           </section>
         ))}
         <div className={styles.actions}>
-          {online && <ResultRematch seat={view.seat} opponent={opponent.name} online={online} />}
+          {online && !blocked && (
+            <ResultRematch seat={view.seat} opponent={opponent.name} online={online} />
+          )}
+          {online && (
+            <>
+              <AddFriend gameId={online.gameId} opponent={opponent.name} />
+              <BlockButton gameId={online.gameId} name={opponent.name} />
+            </>
+          )}
           {onPlayAgain && (
             <button ref={first} type="button" className={buttons.go} onClick={onPlayAgain}>
               Play again

@@ -1,5 +1,5 @@
-import { FriendLimit, MyFriends } from '@fourfold/protocol';
-import type { FriendItem } from '@fourfold/protocol';
+import { FriendAsked, FriendLimit, FriendState, MyFriends } from '@fourfold/protocol';
+import type { FriendItem, FriendStatus } from '@fourfold/protocol';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './api';
 import { noteSignedIn } from './signedIn';
@@ -12,8 +12,43 @@ export type AcceptResult =
 
 export type RemoveResult = 'removed' | 'signed-out' | 'failed';
 
-export function limitText({ player }: FriendLimit, name: string): string {
-  return player === 'you' ? 'You already have 100 friends.' : `${name} already has 100 friends.`;
+export function limitText({ error, player }: FriendLimit, name: string): string {
+  const what = error === 'too-many-friends' ? '100 friends' : '100 open requests';
+  return player === 'you' ? `You already have ${what}.` : `${name} already has ${what}.`;
+}
+
+export type AskResult =
+  | { ok: true; friend: FriendAsked['friend'] }
+  | { ok: false; reason: 'signed-out' | 'player-gone' | 'blocked' | 'failed' }
+  | ({ ok: false; reason: 'limit' } & FriendLimit);
+
+const gamePathOf = (gameId: string) => `/api/games/${encodeURIComponent(gameId)}/friend`;
+
+export async function friendStatus(gameId: string): Promise<FriendStatus> {
+  try {
+    const response = await apiFetch(gamePathOf(gameId));
+    return response.ok ? FriendState.parse(await response.json()).friend : 'none';
+  } catch {
+    return 'none';
+  }
+}
+
+export async function askFriend(gameId: string): Promise<AskResult> {
+  try {
+    const response = await apiFetch(gamePathOf(gameId), { method: 'POST' });
+    if (response.status === 401) return { ok: false, reason: 'signed-out' };
+    if (response.status === 409) {
+      const body = (await response.json()) as { error?: unknown };
+      if (body.error === 'player-gone' || body.error === 'blocked') {
+        return { ok: false, reason: body.error };
+      }
+      return { ok: false, reason: 'limit', ...FriendLimit.parse(body) };
+    }
+    if (!response.ok) return { ok: false, reason: 'failed' };
+    return { ok: true, friend: FriendAsked.parse(await response.json()).friend };
+  } catch {
+    return { ok: false, reason: 'failed' };
+  }
 }
 
 const pathOf = (id: string) => `/api/me/friends/${encodeURIComponent(id)}`;

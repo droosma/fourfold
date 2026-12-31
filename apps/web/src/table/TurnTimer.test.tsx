@@ -11,6 +11,7 @@ const onHome = vi.fn();
 
 function show(changes: Partial<OnlineTable> = {}, waiting = false, seconds: number | null = 60) {
   const online: OnlineTable = {
+    gameId: 'g',
     pace: 'live',
     turnEndsAt: seconds === null ? null : Date.now() + seconds * 1000,
     connected: true,
@@ -221,7 +222,16 @@ describe('the menu of the table', () => {
   });
 
   it('offers only Home after the end of the game', () => {
-    render(<TableMenu over blocked={false} onHome={onHome} onResign={resign} />);
+    render(
+      <TableMenu
+        gameId="g"
+        opponent="Ben"
+        over
+        blocked={false}
+        onHome={onHome}
+        onResign={resign}
+      />,
+    );
     fireEvent.click(button('Game menu'));
     expect(button('Home')).toBeDefined();
     expect(query('Resign')).toBeNull();

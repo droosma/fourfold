@@ -14,6 +14,7 @@ export type TableGame = {
 };
 
 export type OnlineTable = {
+  gameId: string;
   pace: Pace;
   turnEndsAt: number | null;
   connected: boolean;

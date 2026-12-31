@@ -1,6 +1,7 @@
 import { Me } from '@fourfold/protocol';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, forgetTestPlayer } from './api';
+import { forgetBlocked } from './blocks';
 import { forgetLinkCodes } from './friendLink';
 import { forgetMadeGames } from './games';
 import { noteSignedIn } from './signedIn';
@@ -13,6 +14,7 @@ export class OpenGamesError extends Error {}
 function forgetPlayer(): void {
   forgetTestPlayer();
   forgetMadeGames();
+  forgetBlocked();
   noteSignedIn(false);
 }
 

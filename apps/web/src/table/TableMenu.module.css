@@ -23,7 +23,7 @@
   background: var(--deep);
 }
 
-.popover p {
+.popover > p {
   margin: 0;
   color: var(--soft);
   font-size: 13px;

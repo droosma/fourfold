@@ -14,7 +14,7 @@ const NOT_SENT = 'Not connected. Your move was not sent.';
 function tableGameOf(
   state: ConnectionState,
   act: TableGame['act'],
-  ways: Pick<OnlineTable, 'claim' | 'resign' | 'askRematch' | 'declineRematch'>,
+  ways: Pick<OnlineTable, 'gameId' | 'claim' | 'resign' | 'askRematch' | 'declineRematch'>,
 ): TableGame | null {
   const { view, pace, recent, opponentName, turnEndsAt, online, opponentConnected, pending } =
     state;
@@ -68,7 +68,13 @@ export function useOnlineGame(gameId: string): {
 
   return {
     state: unsentIn === state ? { ...state, error: NOT_SENT } : state,
-    game: tableGameOf(state, act, { resign, claim, askRematch, declineRematch: decline }),
+    game: tableGameOf(state, act, {
+      gameId,
+      resign,
+      claim,
+      askRematch,
+      declineRematch: decline,
+    }),
     resign,
     claim,
   };
