@@ -1,0 +1,35 @@
+/* The style of privacy.html. The policy in _headers allows no inline style, and a static page
+   does not load the tokens of the app. The colors repeat src/styles/tokens.css. */
+
+html {
+  background: #111a16;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  color: #e8ebe2;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 20px 32px;
+}
+
+h1,
+h2 {
+  line-height: 1.25;
+}
+
+h2 {
+  margin-top: 24px;
+  font-size: 18px;
+}
+
+a {
+  color: #e0a030;
+}

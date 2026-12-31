@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 import { devPorts } from '../../scripts/dev-ports.mjs';
@@ -16,8 +17,20 @@ const siteHeaders = Object.fromEntries(
   [...everyPath.matchAll(/^ {2}([\w-]+): (.+)$/gm)].map(([, name, value]) => [name, value]),
 );
 
+// The built site and its host answer /privacy with privacy.html. The dev server
+// would answer it with the app.
+const privacyPage: Plugin = {
+  name: 'privacy-page',
+  configureServer(server) {
+    server.middlewares.use((request, _response, next) => {
+      if (request.url === '/privacy') request.url = '/privacy.html';
+      next();
+    });
+  },
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), privacyPage],
   // A test run has its own cache. It also holds the lock that lets only one dev
   // server of a project run.
   ...(stateDir ? { cacheDir: join(stateDir, 'vite') } : {}),

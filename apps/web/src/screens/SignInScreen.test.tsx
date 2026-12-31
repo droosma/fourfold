@@ -28,6 +28,12 @@ describe('SignInScreen', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('links to the privacy page', () => {
+    fakeServer({ 'GET /api/me': signedOut });
+    show();
+    expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy');
+  });
+
   it('says that the sign-in did not work', async () => {
     fakeServer({ 'GET /api/me': signedOut });
     show({ failed: true });

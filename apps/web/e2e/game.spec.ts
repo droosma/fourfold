@@ -107,6 +107,35 @@ test('the built site plays a full game under its own policy', async ({ page }, t
   expect(errors).toEqual([]);
 });
 
+test('the built site leads to the privacy page from sign-in and profile', async ({ page }) => {
+  const errors = errorsOf(page);
+  const heading = page.getByRole('heading', { name: 'Privacy', level: 1 });
+  let signedIn = false;
+  await page.route('**/api/me', (route) =>
+    signedIn
+      ? route.fulfill({ json: { id: 'p1', name: 'Robin', nameChosen: true, createdAt: 0 } })
+      : route.fulfill({ status: 401 }),
+  );
+
+  await page.goto('/privacy');
+  await expect(heading).toBeVisible();
+  await page.goto(`${BUILT_URL}/privacy`);
+  await expect(heading).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await page.goto(`${BUILT_URL}/#/signin`);
+  await page.getByRole('link', { name: 'Privacy' }).click();
+  await expect(heading).toBeVisible();
+
+  signedIn = true;
+  await page.goto(`${BUILT_URL}/#/profile`);
+  await expect(page.getByText('Robin')).toBeVisible();
+  await page.getByRole('link', { name: 'Privacy' }).click();
+  await expect(heading).toBeVisible();
+
+  expect(errors.filter((error) => !error.includes('401'))).toEqual([]);
+});
+
 test('has no serious accessibility findings', async ({ page }, testInfo) => {
   const errors = errorsOf(page);
   await page.clock.install();

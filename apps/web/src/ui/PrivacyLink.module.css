@@ -1,0 +1,11 @@
+.link {
+  display: block;
+  padding: 10px;
+  color: var(--soft);
+  text-align: center;
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--go);
+  outline-offset: 1px;
+}
