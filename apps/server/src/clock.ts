@@ -80,6 +80,12 @@ export function roomEndsAt(room: Room, game: StoredGame | null): number {
 
 export function nextAlarm(room: Room, game: StoredGame | null, now: number): number {
   const end = roomEndsAt(room, game);
-  const due = [game?.rowDue?.at, game?.remindAt, voteEndsAt(room), room.rematch?.retryAt];
+  const due = [
+    game?.rowDue?.at,
+    game?.remindAt,
+    voteEndsAt(room),
+    room.rematch?.retryAt,
+    room.staleClaims?.at,
+  ];
   return Math.max(now, Math.min(end, ...due.map((at) => at ?? end)));
 }

@@ -520,6 +520,37 @@ describe('a database that fails', () => {
     expect(await openIds(room.players[0])).toEqual([]);
   });
 
+  it.each(['declines', 'lets the time pass'] as const)(
+    'removes the row of a failed attempt after the database failed when the player %s',
+    async (how) => {
+      const room = await askedRoom();
+      await failForTheGuest(room);
+      await env.DB.prepare(
+        "CREATE TRIGGER no_removal BEFORE DELETE ON open_games BEGIN SELECT RAISE(ABORT, 'no'); END",
+      ).run();
+      const end = how === 'declines' ? START : START + REMATCH_TTL_MS;
+      try {
+        setClock(end);
+        if (how === 'declines') {
+          expect((await answer('DELETE', room.gameId, room.players[1])).status).toBe(204);
+        } else {
+          expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+        }
+        await resultsOf(room.clients);
+        expect(await openIds(room.players[0])).toHaveLength(1);
+      } finally {
+        await env.DB.prepare('DROP TRIGGER no_removal').run();
+      }
+      expect((await readStorage(room.stub)).room!.staleClaims!.ids).toHaveLength(1);
+
+      setClock(end + 5_000);
+      expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+
+      expect(await openIds(room.players[0])).toEqual([]);
+      expect((await readStorage(room.stub)).room!.staleClaims).toBeUndefined();
+    },
+  );
+
   it('does not stop two votes when the request cannot be stored', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const room = await finishedRoom();

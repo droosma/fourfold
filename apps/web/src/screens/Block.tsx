@@ -95,12 +95,7 @@ export function BlockButton({ gameId, name }: { gameId: string; name: string }) 
   return (
     <>
       {!blocked && (
-        <button
-          ref={button}
-          type="button"
-          className={buttons.button}
-          onClick={() => setAsking(true)}
-        >
+        <button ref={button} type="button" className={styles.quiet} onClick={() => setAsking(true)}>
           Block {name}
         </button>
       )}

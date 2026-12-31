@@ -1,6 +1,7 @@
 import type { ErrorCode } from '@fourfold/protocol';
 import { useEffect, useState } from 'react';
 import { forgetInvite, sentInvite } from '../data/invite';
+import { useMyGames } from '../data/games';
 import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
 import { useOnlineGame } from '../game/useOnlineGame';
@@ -62,11 +63,14 @@ function OnlineGame({ gameId, onHome }: Props) {
 
   const waits =
     !game && state.phase === 'waiting' && state.seat === 0 && state.opponentName === null;
-  if (sent && !game && (waits || takeBack.busy)) {
+  const { games } = useMyGames(!sent && waits);
+  const invited = games?.open.find((open) => open.gameId === gameId)?.invited;
+  const friend = sent ?? (invited === undefined ? null : { name: invited, pace: state.pace });
+  if (friend && !game && (waits || takeBack.busy)) {
     return (
       <InviteWaiting
-        sent={sent}
-        endsAt={state.linkEndsAt ?? sent.endsAt}
+        sent={friend}
+        endsAt={state.linkEndsAt ?? sent?.endsAt ?? 0}
         takeBack={takeBack}
         onHome={onHome}
       />

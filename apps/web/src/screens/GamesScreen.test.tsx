@@ -242,4 +242,34 @@ describe('GamesScreen', () => {
     render(<GamesScreen onHome={vi.fn()} onOpenGame={vi.fn()} />);
     await waitFor(() => expect(window.location.hash).toBe('#/signin?returnTo=%23%2Fgames'));
   });
+
+  const request = (endsAt: number) => ({
+    gameId: 'r',
+    pace: 'live',
+    opponent: 'Ben',
+    askedAt: 1,
+    endsAt,
+  });
+  const requests = (now: number, endsAt: number) => () =>
+    Response.json({
+      now,
+      open: [],
+      finished: [],
+      rematches: [],
+      invites: [request(endsAt)],
+    });
+
+  it('shows an invite to a device whose clock is ahead of the server', async () => {
+    const server = Date.now() - HOUR;
+    show(requests(server, server + 10 * 60_000 + 30_000));
+    expect(await screen.findByRole('region', { name: 'Invite from Ben' })).toBeDefined();
+    expect(screen.getByText('Live · 10 minutes left')).toBeDefined();
+    expect(screen.queryByText('No games yet.')).toBeNull();
+  });
+
+  it('says there are no games when the time of the only invite is over', async () => {
+    show(requests(Date.now(), Date.now() - 1));
+    expect(await screen.findByText('No games yet.')).toBeDefined();
+    expect(screen.queryByRole('region', { name: 'Invite from Ben' })).toBeNull();
+  });
 });

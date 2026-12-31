@@ -185,13 +185,18 @@ describe('a declined request', () => {
 });
 
 describe('ending a friendship', () => {
-  it.each(['ana', 'bo'] as const)('ends it for both, and %s can ask again', async (who) => {
+  it.each([
+    ['ana', 'ana'],
+    ['ana', 'bo'],
+    ['bo', 'ana'],
+    ['bo', 'bo'],
+  ] as const)('ends it for both when %s ends it, and %s can ask again', async (ends, who) => {
     const two = await pair();
     await ask(two.gameId, two.ana);
     const id = await requestId(two.bo);
     await accept(id, two.bo);
 
-    expect((await remove(id, two.ana)).status).toBe(204);
+    expect((await remove(id, two[ends])).status).toBe(204);
 
     expect(await friendsOf(two.ana)).toEqual({ friends: [], requests: [] });
     expect(await friendsOf(two.bo)).toEqual({ friends: [], requests: [] });

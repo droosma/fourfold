@@ -87,6 +87,18 @@ describe.each([
     return calls;
   }
 
+  it('is blocked and said so when the browser keeps no data', async () => {
+    await open({ 'POST /api/me/blocks': status(204) });
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    await block();
+    expect(await screen.findByText('Ben is blocked')).toBeDefined();
+    expect(screen.getByText('Ben is blocked').getAttribute('aria-live')).toBe('polite');
+    expect(button('Block Ben')).toBeNull();
+    write.mockRestore();
+  });
+
   it('can be added as a friend', async () => {
     const calls = await open({ 'POST /api/games/old/friend': friend('asked') });
     await waitFor(() =>

@@ -25,13 +25,13 @@ type Props = {
 
 const LEVEL_NAMES: Record<BotLevel, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
-function titleOf({ gameId, opponent, waits }: OpenGameItem): string {
-  if (waits === 'link') return `Waiting for ${sentInvite(gameId)?.name ?? 'someone'}`;
+function titleOf({ gameId, opponent, waits, invited }: OpenGameItem): string {
+  if (waits === 'link') return `Waiting for ${invited ?? sentInvite(gameId)?.name ?? 'someone'}`;
   return `Game with ${opponent ?? 'a player'}`;
 }
 
-function statusOf({ gameId, waits, yourTurn, endsAt }: OpenGameItem): string {
-  if (waits === 'link') return sentInvite(gameId) ? 'Invite sent' : 'Share the link';
+function statusOf({ gameId, waits, invited, yourTurn, endsAt }: OpenGameItem): string {
+  if (waits === 'link') return (invited ?? sentInvite(gameId)) ? 'Invite sent' : 'Share the link';
   if (endsAt === null) return 'Not started';
   return yourTurn ? 'Your turn' : 'Their turn';
 }

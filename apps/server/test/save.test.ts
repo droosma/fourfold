@@ -129,19 +129,41 @@ describe('the save of a finished game', () => {
 
   it('counts no turns before the deploy for a game that was stored without them', async () => {
     const room = await dealtRoom();
+    const states = [...room.states];
+    const endTurn = async () => {
+      const seat = (await readStorage(room.stub)).game!.state.current;
+      const view = states[seat]!.view;
+      const action = chooseAction({ ...view, current: seat }, 'easy', 'deploy');
+      room.clients[seat]!.send(JSON.stringify({ type: 'act', action }));
+      for (const client of room.clients) {
+        await nextOf(client, 'events');
+        states[client === room.clients[0] ? 0 : 1] = await nextOf(client, 'state');
+      }
+      return seat;
+    };
+    let turn = (await readStorage(room.stub)).game!.state.turn;
+    const playTurn = async () => {
+      let seat;
+      do seat = await endTurn();
+      while ((await readStorage(room.stub)).game!.state.turn === turn);
+      turn += 1;
+      return seat;
+    };
+    await playTurn();
     await runInDurableObject(room.stub, async (_room, { storage }) => {
       const stored = (await storage.get<Record<string, unknown>>('game'))!;
       delete stored.turns;
       await storage.put('game', stored);
     });
 
+    const after = await playTurn();
     await resign(room, 0);
     await untilSaved(room.stub);
 
     const { seats } = await rowsOf(room.gameId);
-    expect(seats.map((row) => (JSON.parse(row.summary) as { turns: number }).turns)).toEqual([
-      0, 0,
-    ]);
+    expect(seats.map((row) => (JSON.parse(row.summary) as { turns: number }).turns)).toEqual(
+      after === 0 ? [1, 0] : [0, 1],
+    );
   });
 
   it('tries again after 5 and 10 seconds when D1 fails twice, also after a restart', async () => {

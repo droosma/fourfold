@@ -44,7 +44,7 @@ curl http://localhost:5173/api/health
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt, showOnline }` |
 | `PATCH /api/me` with `{ name }` or `{ showOnline }` | 200 with the new account, or 400 for a bad body. `showOnline` sets [who sees that you are online](#who-is-online) |
 | `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [blocks](#blocks) and the [rematch](#rematches) requests and the [invites](#invites) of the player, removes the [friend links](#friend-links), removes the [devices](#notifications), takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
-| `GET /api/me/games` | 200 `{ open, finished, rematches, invites }`: the [open games](#open-games), the last [finished games](#finished-games), the [rematch](#rematches) requests and the [invites](#invites), with `Cache-Control: no-store`. With the header `X-Fourfold-Visible` it is a [sign of life](#who-is-online) |
+| `GET /api/me/games` | 200 `{ now, open, finished, rematches, invites }`, where `now` is the time of the server: the [open games](#open-games), the last [finished games](#finished-games), the [rematch](#rematches) requests and the [invites](#invites), with `Cache-Control: no-store`. With the header `X-Fourfold-Visible` it is a [sign of life](#who-is-online) |
 | `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
 | `GET /api/me/friends` | 200 `{ friends, requests }`: the [friends](#friends) and the requests that wait for you, with `Cache-Control: no-store` |
 | `POST /api/me/friends/:id` | 204: accepts a [friend](#friends) request, 404 without one, 409 `{ error, player }` at a limit |
@@ -202,7 +202,9 @@ the game. Two players have at most one invite, whoever asked.
 
 `invites` in `GET /api/me/games` shows the invite to the friend: `gameId`, `pace`,
 `opponent`, `askedAt` and `endsAt`, newest first. An invite waits 10 minutes in a `live` game
-and 7 days in a `relaxed` game.
+and 7 days in a `relaxed` game. An invite to a game in which the friend already
+has a seat is not listed. A game that waits for its invited friend has `invited`,
+the name of that friend, in `open` of the player who asked.
 
 The friend takes the seat with `join`. An Anytime invite can also be accepted with
 `POST /api/games/:id/invite`, which deals the cards with nobody connected.
@@ -377,6 +379,8 @@ answer tells the blocked player about the block:
   `asked`. The [limits](#friends) apply as before.
 - A later rematch request of the blocked player waits until its time is over. The
   blocker does not see it and cannot accept it with the rematch routes.
+- A rematch request that was hidden stays hidden, also after the block is taken
+  back.
 
 The player who blocked cannot ask the blocked player to be friends: the answer is
 409 `{ error: 'blocked' }`. A rematch request from that player operates as usual.
@@ -460,7 +464,7 @@ A room keeps its game in the storage of its Durable Object, not in D1:
 
 | Key | Content |
 | --- | --- |
-| `room` | the game id, the pace, the times of creation and of the second seat, the invited friend, and for each seat the player id, the name at the time of the join, whether it is connected and to which version of the server. After a [rematch](#rematches) request, the finished room also has the votes, the time of the first vote, the seat that does not see the request because of a [block](#blocks) and the id of the new game, or of the attempt to try again. The room of the new game has who starts |
+| `room` | the game id, the pace, the times of creation and of the second seat, the invited friend, and for each seat the player id, the name at the time of the join, whether it is connected and to which version of the server. After a [rematch](#rematches) request, the finished room also has the votes, the time of the first vote, the seat that does not see the request because of a [block](#blocks) and the id of the new game, or of the attempt to try again. It also has the rows of `open_games` of ended rematch requests that the database could not remove yet, which the room removes later. The room of the new game has who starts |
 | `game` | the full state with the seed, the deadline, the times of the deal and of the last move, the turns of each seat, when the reminder of the turn is due, and whether the game still waits for its save |
 
 A `relaxed` game also has the SQL table `events`: one row for each move, with the

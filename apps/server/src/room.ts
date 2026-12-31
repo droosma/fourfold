@@ -277,6 +277,7 @@ export class GameRoom extends DurableObject<Env> {
         if (game?.state.result) {
           await this.followRematch(room, game, now);
         }
+        await this.retryStaleClaims(room, now);
         if (!room.removalFailures && roomEndsAt(room, game) > now) {
           game = game && (await this.remind(room, game, now));
           if (game?.rowDue && game.rowDue.at <= now) {
@@ -355,7 +356,11 @@ export class GameRoom extends DurableObject<Env> {
     try {
       const gameId = this.ctx.id.toString();
       await removeOpenGame(this.env.DB, gameId);
-      if ((await getRoom(this.ctx.storage))?.invitedId !== undefined) {
+      const room = await getRoom(this.ctx.storage);
+      for (const staleId of room?.staleClaims?.ids ?? []) {
+        await removeOpenGame(this.env.DB, staleId);
+      }
+      if (room?.invitedId !== undefined) {
         await removeGameInvite(this.env.DB, gameId);
       }
       await this.ctx.storage.deleteAll();
@@ -835,10 +840,11 @@ export class GameRoom extends DurableObject<Env> {
     if (created) {
       rematch.gameId = gameId;
     } else {
-      await this.removeClaim(gameId);
       if (refused) {
+        await this.releaseClaim(room, gameId);
         delete room.rematch;
       } else {
+        await this.removeClaim(gameId);
         rematch.pendingId = gameId;
         rematch.retryAt = Date.now() + REMATCH_RETRY_MS;
       }
@@ -919,15 +925,48 @@ export class GameRoom extends DurableObject<Env> {
     const pendingId = room.rematch?.pendingId;
     delete room.rematch;
     if (pendingId !== undefined) {
-      await this.removeClaim(pendingId);
+      await this.releaseClaim(room, pendingId);
     }
   }
 
-  private async removeClaim(gameId: string): Promise<void> {
+  private async releaseClaim(room: Room, gameId: string): Promise<void> {
+    if (await this.removeClaim(gameId)) {
+      return;
+    }
+    const { ids = [], attempts = 0 } = room.staleClaims ?? {};
+    room.staleClaims = {
+      ids: [...new Set([...ids, gameId])],
+      at: Date.now() + rowRetryDelay(attempts + 1),
+      attempts: attempts + 1,
+    };
+  }
+
+  private async retryStaleClaims(room: Room, now: number): Promise<void> {
+    const stale = room.staleClaims;
+    if (!stale || stale.at > now) {
+      return;
+    }
+    const left: string[] = [];
+    for (const gameId of stale.ids) {
+      if (!(await this.removeClaim(gameId))) {
+        left.push(gameId);
+      }
+    }
+    delete room.staleClaims;
+    if (left.length > 0) {
+      const attempts = stale.attempts + 1;
+      room.staleClaims = { ids: left, at: now + rowRetryDelay(attempts), attempts };
+    }
+    await putRoom(this.ctx.storage, room);
+  }
+
+  private async removeClaim(gameId: string): Promise<boolean> {
     try {
       await removeOpenGame(this.env.DB, gameId);
+      return true;
     } catch (error) {
       console.error('could not remove the open game', error);
+      return false;
     }
   }
 

@@ -42,7 +42,8 @@ function LinkActions({ game, onChanged }: { game: OpenGameItem; onChanged(): voi
   const [failed, setFailed] = useState(false);
   const keep = useCallback(() => setAsking(false), []);
   const link = inviteLink(game.gameId, game.pace);
-  const [invited] = useState(() => sentInvite(game.gameId));
+  const [sent] = useState(() => sentInvite(game.gameId));
+  const invited = game.invited ?? sent?.name;
   const mounted = useMounted();
 
   async function stop() {
@@ -86,7 +87,7 @@ function LinkActions({ game, onChanged }: { game: OpenGameItem; onChanged(): voi
       {failed && <p role="alert">Could not cancel. Try again.</p>}
       {asking && (
         <StopGameSheet
-          says={invited ? `${invited.name} can then no longer join.` : undefined}
+          says={invited ? `${invited} can then no longer join.` : undefined}
           onStop={() => void stop()}
           onKeep={keep}
         />
@@ -113,7 +114,7 @@ function OpenGames({ games, onOpenGame, onChanged }: OpenProps) {
             <button type="button" className={styles.row} onClick={() => onOpenGame(game.gameId)}>
               <strong>
                 {game.waits
-                  ? `Waiting for ${sentInvite(game.gameId)?.name ?? 'someone'}`
+                  ? `Waiting for ${game.invited ?? sentInvite(game.gameId)?.name ?? 'someone'}`
                   : (game.opponent ?? 'Deleted player')}
               </strong>
               {!game.waits && game.endsAt !== null && (
@@ -176,9 +177,11 @@ function Games({ onHome, onOpenGame, onSignedOut }: ListProps) {
       )}
       {!games && !failed && <p role="status">Loading your games…</p>}
       {games &&
-        [games.open, games.finished, games.rematches, games.invites].every(
-          ({ length }) => !length,
-        ) && (
+        [
+          games.open,
+          games.finished,
+          [...games.rematches, ...games.invites].filter(({ endsAt }) => endsAt > Date.now()),
+        ].every(({ length }) => !length) && (
           <>
             <p>No games yet.</p>
             <button type="button" className={buttons.go} onClick={onHome}>

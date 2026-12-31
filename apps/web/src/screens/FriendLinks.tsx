@@ -150,6 +150,7 @@ export function FriendLinks({ playerId, onSignedOut }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
+  const link = shown === null ? null : friendLinkUrl(shown);
   const [asking, setAsking] = useState(false);
   const mounted = useMounted();
 
@@ -165,7 +166,7 @@ export function FriendLinks({ playerId, onSignedOut }: Props) {
     if (!mounted.current) return;
     setBusy(false);
     setMessage(SHARED[outcome]);
-    if (outcome === 'failed') setShown(url);
+    if (outcome === 'failed') setShown(code);
   }
 
   async function invite() {
@@ -207,10 +208,25 @@ export function FriendLinks({ playerId, onSignedOut }: Props) {
   return (
     <div className={styles.links}>
       <button type="button" className={buttons.go} disabled={busy} onClick={() => void invite()}>
-        Invite a friend
+        Add a friend
       </button>
       <p role="status">{message}</p>
-      {shown && <p className={styles.url}>{shown}</p>}
+      {shown && (
+        <>
+          <p className={styles.url}>{link}</p>
+          <button
+            type="button"
+            className={buttons.go}
+            disabled={busy}
+            onClick={() => {
+              start();
+              void share(shown);
+            }}
+          >
+            {canShare() ? 'Share' : 'Copy'}
+          </button>
+        </>
+      )}
       {failure && (
         <>
           <p role="alert">Your links did not load.</p>

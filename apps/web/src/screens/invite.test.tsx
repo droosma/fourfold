@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { rememberInvite, sentInvite } from '../data/invite';
+import { noteSignedIn } from '../data/signedIn';
 import { stubWebSocket } from '../data/test-socket';
 import type { FakeSocket } from '../data/test-socket';
 import { fakeServer, robin } from '../test/fakeServer';
@@ -294,5 +295,24 @@ describe('invite a friend', () => {
     });
     await press('Sign out');
     await waitFor(() => expect(sentInvite('abc')).toBeNull());
+  });
+
+  it('names the friend of an invite that another device sent', async () => {
+    const open = [{ ...openGame, invited: 'Ben' }];
+    show('#/game/abc', { 'GET /api/me/games': myGames({ open }) });
+    await join();
+    expect(await heading('Waiting for Ben')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /the link/ })).toBeNull();
+  });
+
+  it.each([
+    ['#/', /Waiting for Ben.*Invite sent/],
+    ['#/games', /Waiting for Ben/],
+  ])('names the friend of another device at %s', async (hash, name) => {
+    noteSignedIn(true);
+    const open = [{ ...openGame, invited: 'Ben' }];
+    show(hash, { 'GET /api/me/games': myGames({ open }) });
+    expect(await screen.findByRole('button', { name })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /the link/ })).toBeNull();
   });
 });

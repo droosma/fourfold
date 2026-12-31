@@ -95,7 +95,8 @@ These parts open on top of the table or in its middle:
 - **Tree sheet**: tap a tree in the forest to read its texts and points. The arrows
   go to the other trees.
 - **Result**: shows at the end of a game, with the winner or a draw, the points of
-  both players and their parts, **Look at the forests** and **Home**. Against the
+  both players and their parts, **Look at the forests** and **Home** side by side.
+  Against the
   bot it also has **Play again** at the same level.
 
 ## An online game
@@ -159,7 +160,7 @@ A line says what happens:
 ### The other player
 
 The result of an online game and its menu **⋯** have **Add friend** and **Block**, both
-during and after the game. In the place of **Add friend** the app says **Request sent**
+during and after the game. In the result, **Block** is a quiet text button. In the place of **Add friend** the app says **Request sent**
 or **Friends** when that is so. **Block** asks once and says what it does. After a
 block, the app says that the player is blocked and the result offers no rematch.
 Profile lists the [blocked players](server.md#blocks), each with **Unblock**.
@@ -173,7 +174,8 @@ Home and My games show the [invites](server.md#invites) of friends and the remat
 requests together, the newest first. Each has Live or Anytime, the time left, **Play**
 and **No thanks**. **Play** on an invite opens the game. **Play** on a rematch request
 opens the new game, and when no game can start, a line says why. A request whose time
-is over goes away.
+is over goes away. The app counts the time left from the time of the server, so a
+wrong clock of the device has no effect.
 
 ### Start a game
 
@@ -200,7 +202,8 @@ server gives no answer to the request for a game, the app does not ask again: Ho
 lists the game if it was made.
 
 Home lists the open games, with **Your turn** or **Their turn**. A game with an invite
-shows **Waiting for** the name of the friend, with **Invite sent**. A game before the
+shows **Waiting for** the name of the friend, with **Invite sent**, also on a device
+that did not send the invite. A game before the
 deal shows **Share the link** while nobody else has a seat, and else
 **Not started**. Tap a game to open it. When the list cannot load, Home says so.
 
@@ -248,7 +251,7 @@ has **Try again**.
 `#/friends` shows the [friends](server.md#friends) of the signed-in player. A
 signed-out player signs in first and comes back.
 
-- **Invite a friend** makes a [friend link](#friend-links) and shares it. **Your
+- **Add a friend** makes a [friend link](#friend-links) and shares it. **Your
   links** lists the links that work.
 - **Requests** shows when a request waits, each with **Accept** and **No thanks**.
 - **Your friends** has each friend with a mark and **Online**, **In a game** or
@@ -262,7 +265,7 @@ where a player signed in, Home has **Friends**, with how many requests wait.
 
 ### Friend links
 
-**Invite a friend** makes a new [friend link](server.md#friend-links),
+**Add a friend** makes a new [friend link](server.md#friend-links),
 `/#/friend/<code>`, and opens the share sheet of the phone, or copies the link. The
 server keeps only a hash of the code, so the device that made the link keeps the code.
 
@@ -278,6 +281,9 @@ signed-out player signs in first and comes back. The screen asks **Accept** or *
 thanks**. **Accept** leads to Friends. When there is nothing to accept, a line says why:
 the link is over, it is your own, you are friends already, a player has 100 friends, or
 you tried too many links that did not work.
+
+When the share sheet does not open and the link cannot be copied, the app shows the
+link with a button **Share** or **Copy**.
 
 ### The invite link
 

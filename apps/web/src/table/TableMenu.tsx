@@ -77,13 +77,12 @@ export function TableMenu({ gameId, opponent, over, blocked, onHome, onResign }:
             </button>
           )}
           <AddFriend gameId={gameId} opponent={opponent} />
-          {isBlocked ? (
-            <p>{opponent} is blocked</p>
-          ) : (
+          {!isBlocked && (
             <button type="button" className={buttons.button} onClick={() => setOpen('block')}>
               Block {opponent}
             </button>
           )}
+          <p aria-live="polite">{isBlocked ? `${opponent} is blocked` : ''}</p>
         </div>
       )}
       {open === 'block' && (

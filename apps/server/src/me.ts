@@ -33,7 +33,7 @@ export async function getMyGames(request: Request, env: Env, player: Player): Pr
     listRematchItems(env.DB, player.id, Date.now()),
     listInviteItems(env.DB, player.id, Date.now()),
   ]);
-  return uncached({ open, finished, rematches, invites } satisfies MyGames);
+  return uncached({ now: Date.now(), open, finished, rematches, invites } satisfies MyGames);
 }
 
 export async function getMyStats(env: Env, player: Player): Promise<Response> {
