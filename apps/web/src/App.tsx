@@ -24,8 +24,10 @@ const HASHES: Record<Exclude<Route, 'online' | 'invited' | 'signin'>, string> = 
   profile: '#/profile',
 };
 
-const gameIdOf = (hash: string) => /^#\/game\/([^/?]+)(\?invite=1)?$/.exec(hash)?.[1];
-const isInvite = (hash: string) => hash.endsWith('?invite=1');
+const gameIdOf = (hash: string) =>
+  /^#\/game\/([^/?]+)(\?invite=1(&pace=relaxed)?)?$/.exec(hash)?.[1];
+const isInvite = (hash: string) => hash.includes('?invite=1');
+const paceOf = (hash: string) => (hash.endsWith('&pace=relaxed') ? 'relaxed' : 'live');
 const lacksGameId = (hash: string) => hash === '#/game' || hash === '#/game/';
 
 function routeOf(hash: string): Route {
@@ -104,7 +106,12 @@ export function App() {
       )}
       {route === 'online' && <GameScreen key={gameId} gameId={gameId!} onHome={() => go('home')} />}
       {route === 'invited' && (
-        <InvitedScreen key={gameId} gameId={gameId!} onHome={() => go('home')} />
+        <InvitedScreen
+          key={gameId}
+          gameId={gameId!}
+          pace={paceOf(hash)}
+          onHome={() => go('home')}
+        />
       )}
       {route === 'new' && <NewGameScreen onHome={() => go('home')} />}
       {route === 'rules' && <RulesScreen onBack={() => go('home')} />}

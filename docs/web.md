@@ -56,7 +56,7 @@ The part of the address after `#` selects the screen.
 | --- | --- | --- |
 | Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile** and the open games |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
-| New game | `#/new` | makes a game, then leads to `#/game/<id>`. See [start a game](#start-a-game) |
+| New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
 | Online game | `#/game/<id>` | the table of a game against a person. See [an online game](#an-online-game) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
@@ -112,8 +112,9 @@ shows the result again while the server keeps the game.
 
 The table of an online game also shows:
 
-- The seconds that are left of the turn. Under 10 seconds they stand out and are
-  read out once. The count starts when the state of the server arrives, so a wrong
+- The time that is left of the turn. In a live game these are seconds; under 10
+  seconds they stand out and are read out once. In an Anytime game these are whole
+  days, hours or minutes. The count starts when the state of the server arrives, so a wrong
   clock of the device has no effect.
 - When the time is over: on your own turn, that you can still play. On the turn of
   the other player, **End the game**, which asks once.
@@ -131,15 +132,25 @@ another page.
 
 ### Start a game
 
-**Play with someone** on Home opens `#/new`. A signed-out player signs in first, then
-the game is made. The app then shows the link of the game,
-`/#/game/<id>?invite=1`:
+**Play with someone** on Home opens `#/new`. A signed-out player signs in first. Then
+the player chooses the kind of game and presses **Get a link**:
+
+| Choice | Line | `pace` of [the server](server.md) |
+| --- | --- | --- |
+| Live | You are both here. 60 seconds per turn. | `live` |
+| Anytime | Play when it suits you. Up to 3 days per turn. | `relaxed` |
+
+The device remembers the choice. The first time it is Live. The app then shows the link
+of the game, `/#/game/<id>?invite=1`. The link of an Anytime game ends in
+`&pace=relaxed`.
 
 - **Share the link** opens the share sheet of the phone. Where there is none, or it
   does not open, the button copies the link and the screen says so.
 - **Cancel game** asks once, then ends the game. The link stops working.
 
-The link works for 10 minutes, and the screen shows the time that is left. When the
+The link of a live game works for 10 minutes and that of an Anytime game for 7 days,
+and the screen shows the time that is left. The screen of an Anytime game also says
+that you can leave. When the
 server gives no answer to the request for a game, the app does not ask again: Home
 lists the game if it was made.
 
@@ -149,7 +160,8 @@ deal shows **Share the link** while nobody else has a seat, and else
 
 ### The invite link
 
-The link shows that it is a game of Fourfold, with **Play** and **No thanks**.
+The link shows that it is a game of Fourfold and whether it is Live or Anytime, with
+**Play** and **No thanks**.
 **Play** opens the game, and a signed-out player signs in first. **No thanks** leads
 Home and takes no seat. A player who has a seat in the game, and the device that made
 it, go straight to the game.

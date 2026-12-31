@@ -127,6 +127,7 @@ export function TableScreen({ game, notice, onHome, onPlayAgain }: TableProps) {
       </p>
       {online && !view.result && online.turnEndsAt !== null && (
         <TurnTimer
+          pace={online.pace}
           endsAt={online.turnEndsAt}
           mine={!waiting}
           opponent={name}
