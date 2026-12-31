@@ -267,6 +267,9 @@ run of the deploy. It needs no Cloudflare account and deploys nothing.
 
 ## Deploy and check the site
 
+[The deploy guide](deploy.md) leads the owner through the setup, the first deploy,
+an update and a return to an older version.
+
 Only the owner starts the GitHub workflow `Deploy`, by hand and from `main`. It
 needs the secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the environment `production`. It
