@@ -62,6 +62,12 @@ describe('DELETE /api/me', () => {
       .bind(player.id)
       .run();
     await env.DB.prepare(
+      `INSERT INTO push_subscriptions
+       (endpoint, player_id, p256dh, auth, turns, created_at) VALUES ('device', ?, '', '', 1, 0)`,
+    )
+      .bind(player.id)
+      .run();
+    await env.DB.prepare(
       'INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?1, ?2, 0), (?2, ?1, 0)',
     )
       .bind(player.id, other.player.id)
@@ -91,6 +97,7 @@ describe('DELETE /api/me', () => {
       'identities',
       'open_games',
       'players',
+      'push_subscriptions',
       'rematch_invites',
       'sessions',
     ]);

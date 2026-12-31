@@ -21,6 +21,7 @@ const SENTENCE_OF_TABLE: Record<string, string> = {
   blocks: 'A player you blocked',
   friend_links: 'A friend link you made',
   friend_link_misses: 'Wrong friend link codes that you tried',
+  push_subscriptions: 'Only if you turn on notifications',
 };
 
 const tablesOf = (sql: string) =>

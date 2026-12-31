@@ -35,12 +35,15 @@ curl http://localhost:5173/api/health
 | --- | --- |
 | `GET /api/health` | 200 `{ ok: true, version }`, or 503 `{ ok: false, failed: 'database' }` when the database does not answer or lacks the newest migration |
 | `GET /api/auth/config` | 200 `{ dev }`: true when [the dev player](#dev-player) is allowed |
+| `GET /api/push` | 200 `{ publicKey }`: the public key for [notifications](#notifications), or `null` |
+| `PUT /api/me/push` with `{ endpoint, keys: { p256dh, auth }, turns }` | 204: stores the [device](#notifications), 400 for a bad body or an address that is not of a push service, 409 `{ error: 'no-notifications' }` without the keys |
+| `DELETE /api/me/push` with `{ endpoint }` | 204: removes the [device](#notifications) of the player, or 400 |
 | `GET /api/auth/google/start?returnTo=` | 302 to Google, or 503 without the Google keys |
 | `GET /api/auth/google/callback` | 302 to `returnTo` with a session, or to `#/signin?error=1` without one |
-| `POST /api/auth/signout` | 204: ends the session |
+| `POST /api/auth/signout` | 204: ends the session and removes the [devices](#notifications) that it turned on |
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt, showOnline }` |
 | `PATCH /api/me` with `{ name }` or `{ showOnline }` | 200 with the new account, or 400 for a bad body. `showOnline` sets [who sees that you are online](#who-is-online) |
-| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [blocks](#blocks) and the [rematch](#rematches) requests and the [invites](#invites) of the player, removes the [friend links](#friend-links), takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
+| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [blocks](#blocks) and the [rematch](#rematches) requests and the [invites](#invites) of the player, removes the [friend links](#friend-links), removes the [devices](#notifications), takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
 | `GET /api/me/games` | 200 `{ open, finished, rematches, invites }`: the [open games](#open-games), the last [finished games](#finished-games), the [rematch](#rematches) requests and the [invites](#invites), with `Cache-Control: no-store`. With the header `X-Fourfold-Visible` it is a [sign of life](#who-is-online) |
 | `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
 | `GET /api/me/friends` | 200 `{ friends, requests }`: the [friends](#friends) and the requests that wait for you, with `Cache-Control: no-store` |
@@ -441,6 +444,7 @@ are in `apps/server/migrations`.
 | `players` | the id, the name, whether the player confirmed the name, the time of creation, whether friends see that the player is online, and the time of the last sign of life |
 | `identities` | the Google or dev sign-in that belongs to a player |
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
+| `push_subscriptions` | one row for each device that gets [notifications](#notifications): the address, the player, the two keys of the browser, whether it wants turns, the session that turned it on and the time |
 | `rematch_invites` | one row for each rematch request that waits: the finished game, who asks, who is asked, the pace and the times |
 | `game_invites` | one row for each [invite](#invites) that waits: the game, who asks, who is asked, the pace and the times |
 | `friendships` | one row for each pair of players with a friend request or a friendship: who asked, who is asked, when, and `asked`, `friends` or `declined` |
@@ -470,6 +474,22 @@ an empty one, stop the server and run:
 ```sh
 rm -rf apps/server/.wrangler/state/v3/d1
 ```
+
+## Notifications
+
+A player can register a device for Web Push. The server offers this only when it
+has both `VAPID_PUBLIC_KEY` and the secret `VAPID_PRIVATE_KEY`. For a local run,
+put them in `apps/server/.dev.vars`. The contact that the server gives a push
+service is the address of the site.
+
+The server stores an address only when it is `https` on the default port, without
+a user name, and on one of these push services: `fcm.googleapis.com`,
+`*.push.services.mozilla.com`, `*.push.apple.com` or `*.notify.windows.com`. So
+nobody can make the server call another address.
+
+A device belongs to the player who registered it last. A player has at most 10
+devices: a new one replaces the oldest. A device is removed when its session
+signs out or runs out, and when the account is deleted.
 
 ## Notification messages
 
@@ -503,9 +523,9 @@ nothing. It also does a dry run with the [deploy configuration](#deploy-configur
 
 `apps/server/scripts/deploy-config.mjs` writes `apps/server/wrangler.deploy.toml`,
 which git ignores. It is `wrangler.toml` plus the database id, the files of
-`apps/web/dist`, `run_worker_first` for `/api/*` and the public variables
-`VAPID_PUBLIC_KEY` and `VAPID_CONTACT`. The script writes these two only when both
-are set in the environment. Nothing uses them yet.
+`apps/web/dist`, `run_worker_first` for `/api/*` and, when it is set in the
+environment, the public variable `VAPID_PUBLIC_KEY`. It never writes the private
+key.
 
 The script needs the database id in `D1_DATABASE_ID`. With `--check` it uses a
 placeholder id instead. It fails when `wrangler.toml` contains `DEV_SIGN_IN` or
@@ -525,7 +545,9 @@ an update and a return to an older version.
 
 Only the owner starts the GitHub workflow `Deploy`, by hand and from `main`. It
 needs the secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
-`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the environment `production`. It
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the environment `production`. The
+variable `VAPID_PUBLIC_KEY` and the secret `VAPID_PRIVATE_KEY` are
+[optional](deploy.md#notifications-optional). It
 stops unless the CI run of this commit on `main` succeeded, because the browser
 tests run only there. It runs the lint, type, test and build checks, makes or finds
 the D1 database `fourfold`, applies the migrations, deploys and checks the site. A
