@@ -1,6 +1,8 @@
 import type { GameEvent, GameState, PlayerIndex } from '@fourfold/engine';
 import type { Pace } from '@fourfold/protocol';
 
+import type { Turns } from './summary.js';
+
 export type Seat = {
   playerId: string | null;
   name: string | null;
@@ -22,6 +24,8 @@ export type StoredGame = {
   deadline: number | null;
   startedAt: number;
   movedAt: number;
+  turns: Turns;
+  unsaved?: true;
   rowsRenewedAt?: number;
   rowDue?: { at: number; attempts: number };
 };
@@ -33,7 +37,10 @@ export const getRoom = async (storage: DurableObjectStorage): Promise<Room | und
 
 export const putRoom = (storage: DurableObjectStorage, room: Room) => storage.put('room', room);
 
-export const getGame = (storage: DurableObjectStorage) => storage.get<StoredGame>('game');
+export const getGame = async (storage: DurableObjectStorage): Promise<StoredGame | undefined> => {
+  const game = await storage.get<Omit<StoredGame, 'turns'> & { turns?: Turns }>('game');
+  return game && { ...game, turns: game.turns ?? [0, 0] };
+};
 
 export const putGame = (storage: DurableObjectStorage, game: StoredGame) =>
   storage.put('game', game);

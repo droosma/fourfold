@@ -40,7 +40,7 @@ curl http://localhost:5173/api/health
 | `POST /api/auth/signout` | 204: ends the session |
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt }` |
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
-| `DELETE /api/me` | 204: removes the player, the identities and the sessions, or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
+| `DELETE /api/me` | 204: removes the player, the identities and the sessions, takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
 | `GET /api/me/games` | 200 `{ open }`: the [open games](#open-games), with `Cache-Control: no-store` |
 | `POST /api/games` with `{ pace? }` | 201 `{ gameId }`, 400 for a bad body, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
 | `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, 404 when the player has no seat in such a game, 409 when the second seat is taken |
@@ -158,7 +158,7 @@ turn gets 60 new seconds.
 | not dealt, `relaxed` | 7 days after the game was made |
 | running, `live` | 24 hours after the last move, without a result |
 | running, `relaxed` | 14 days after the last move, without a result |
-| finished | 24 hours after the end |
+| finished | 24 hours after the end, and never before the game is [saved](#finished-games) |
 
 `DELETE /api/games/:id/invite` ends a room that waits for its second player.
 
@@ -186,6 +186,25 @@ tries again later. This also applies to a room that expires: it seats nobody and
 keeps only what it needs to remove its rows. It stops after 35 tries. A row
 without a move for 25 hours does not count, or for 14 days and one hour in a
 `relaxed` game.
+
+## Finished games
+
+The room writes each game with a result to the database when the game ends. A
+game that ends without a result is not saved. When the database fails, the room
+tries again after 5 seconds, then 10, then twice as long each time, up to one
+hour. It keeps trying until the game is saved. A second save changes nothing.
+
+The summary of a seat has these numbers:
+
+| Field | Content |
+| --- | --- |
+| `score` | the score in the result |
+| `trees` | the trees in the row |
+| `guests` | the guests on those trees |
+| `turns` | the turns that the player ended, and the turn that completed the game |
+| `timeouts` | 1 when the player lost because the time was over, else 0 |
+
+When a player deletes the account, the saved games stay, without the player.
 
 ## Sign in with Google
 
@@ -235,13 +254,15 @@ are in `apps/server/migrations`.
 | `identities` | the Google or dev sign-in that belongs to a player |
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
 | `open_games` | one row for each player of an open game: the pace, the turn and the end of the turn |
+| `games` | one row for each [finished game](#finished-games): the pace, the times of the deal and of the end, who started and how it ended |
+| `game_players` | one row for each seat of a finished game: the player or nothing, `won`, `lost` or `draw`, and the summary as JSON |
 
 A room keeps its game in the storage of its Durable Object, not in D1:
 
 | Key | Content |
 | --- | --- |
 | `room` | the game id, the pace, the times of creation and of the second seat, and for each seat the player id, the name at the time of the join, and whether it is connected |
-| `game` | the full state with the seed, the deadline, and the times of the deal and of the last move |
+| `game` | the full state with the seed, the deadline, the times of the deal and of the last move, the turns of each seat, and whether the game still waits for its save |
 
 A `relaxed` game also has the SQL table `events`: one row for each move, with the
 seat and the events of the move. `lastMoves` comes from it.

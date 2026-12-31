@@ -53,7 +53,14 @@ describe('DELETE /api/me', () => {
     expect(response.status).toBe(204);
     expect(response.headers.get('Set-Cookie')).toMatch(/^__Host-fourfold=;.*Max-Age=0$/);
     const after = await dump();
-    expect(Object.keys(after).sort()).toEqual(['identities', 'open_games', 'players', 'sessions']);
+    expect(Object.keys(after).sort()).toEqual([
+      'game_players',
+      'games',
+      'identities',
+      'open_games',
+      'players',
+      'sessions',
+    ]);
     for (const [table, rows] of Object.entries(after)) {
       for (const secret of secrets) expect(rows, table).not.toContain(secret);
     }

@@ -47,6 +47,9 @@ export function roomEndsAt(room: Room, game: StoredGame | null): number {
     }
     return (room.waitingSince ?? room.createdAt) + JOIN_WAIT_MS;
   }
+  if (game.unsaved) {
+    return Infinity;
+  }
   return game.movedAt + (game.state.result ? KEEP_FINISHED_MS : idleGameMs(room.pace));
 }
 
