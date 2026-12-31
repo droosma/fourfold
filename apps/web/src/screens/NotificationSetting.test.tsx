@@ -124,6 +124,35 @@ describe('NotificationSetting', () => {
     expect(changes(calls)).toHaveLength(2);
   });
 
+  it('does not store a device that was made for an older server key', async () => {
+    fakePush({ permission: 'granted', existingKey: [9] });
+    localStorage.setItem('fourfold.push', 'p1');
+    const calls = server();
+    await syncSubscription('p1');
+    expect(calls.map(({ path }) => path)).toEqual(['/api/push']);
+  });
+
+  it('has a heading', async () => {
+    fakePush();
+    server();
+    show();
+    expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeDefined();
+  });
+
+  it('works in a browser that refuses to store anything', async () => {
+    fakePush();
+    const calls = server();
+    const refuse = () => {
+      throw new DOMException('refused', 'SecurityError');
+    };
+    vi.stubGlobal('localStorage', { getItem: refuse, setItem: refuse, removeItem: refuse });
+    show();
+    await turnOn();
+    fireEvent.click(await yourTurn());
+    await waitFor(async () => expect((await yourTurn()).checked).toBe(false));
+    expect(changes(calls).at(-1)).toMatchObject({ method: 'PUT', body: { turns: false } });
+  });
+
   it('ends the device of another player', async () => {
     const { unsubscribe } = fakePush();
     server();

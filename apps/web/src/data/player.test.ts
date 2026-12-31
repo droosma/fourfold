@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fakePush } from '../test/fakePush';
+import { fakePush, PUSH_KEY } from '../test/fakePush';
 import { fakeServer, robin } from '../test/fakeServer';
 import { saveLinkCode, savedLinkCodes } from './friendLink';
 import { usePlayer } from './player';
@@ -24,6 +24,25 @@ describe('usePlayer', () => {
     const player = await load();
     await act(() => player.current.signOut());
     await waitFor(() => expect(unsubscribe).toHaveBeenCalledOnce());
+  });
+
+  it('stores the device again once the player is loaded', async () => {
+    fakePush({ permission: 'granted', existingKey: [1, 0, 1] });
+    localStorage.setItem('fourfold.push', robin.id);
+    const calls = fakeServer({
+      'GET /api/me': () => Response.json(robin),
+      'GET /api/push': () => Response.json({ publicKey: PUSH_KEY }),
+      'PUT /api/me/push': () => new Response(null, { status: 204 }),
+    });
+    await load();
+    await waitFor(() =>
+      expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+        'GET /api/me',
+        'GET /api/push',
+        'PUT /api/me/push',
+      ]),
+    );
+    localStorage.clear();
   });
 
   it.each([

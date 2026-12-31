@@ -492,7 +492,8 @@ a user name, and on one of these push services: `fcm.googleapis.com`,
 `*.push.services.mozilla.com`, `*.push.apple.com` or `*.notify.windows.com`. So
 nobody can make the server call another address.
 
-A device belongs to the player who registered it last. A player has at most 10
+A device is stored only while the session that registers it exists. A device
+belongs to the player who registered it last. A player has at most 10
 devices: a new one replaces the oldest. A device is removed when its session
 signs out or runs out, and when the account is deleted.
 
@@ -501,7 +502,8 @@ signs out or runs out, and when the account is deleted.
 `apps/server/src/webPush.ts` holds the two standards of Web Push. `encryptMessage`
 encrypts a text for one browser (RFC 8291, `aes128gcm`). `vapidAuthorization`
 makes the `Authorization` header that names this server to the push service
-(RFC 8292). The signature is good for 12 hours. The contact in it is the address
+(RFC 8292). A text of more than 3993 bytes does not fit in one message and is
+refused. The signature is good for 12 hours. The contact in it is the address
 of the site where the device was registered.
 
 ### What a player is told

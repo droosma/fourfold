@@ -1,6 +1,6 @@
 import { newGame, scoreForest, viewFor } from '@fourfold/engine';
 import type { EndReason, PlacedTree, PlayerIndex, PlayerView } from '@fourfold/engine';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TableGame } from '../table/tableGame';
 import { fakeServer, robin } from '../test/fakeServer';
@@ -107,15 +107,18 @@ describe('ResultSheet', () => {
 describe('ResultSheet after an online game', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('offers notifications after an Anytime game', async () => {
+  it.each([
+    { pace: 'relaxed' as const, outcome: 'offers' },
+    { pace: 'live' as const, outcome: 'does not offer' },
+  ])('after a $pace game $outcome notifications', async ({ pace }) => {
     fakePush();
-    fakeServer({
+    const calls = fakeServer({
       'GET /api/me': () => Response.json(robin),
       'GET /api/push': () => Response.json({ publicKey: PUSH_KEY }),
     });
     const view = viewFor(newGame('result', 0), 0);
     const result = { scores: [0, 0], winners: [0 as const], reason: 'completed' as const };
-    const online = { gameId: 'abc', pace: 'relaxed' as const, rematch: null };
+    const online = { gameId: 'abc', pace, rematch: null };
     const game = {
       view: { ...view, result },
       recent: [],
@@ -125,6 +128,13 @@ describe('ResultSheet after an online game', () => {
       online: online as unknown as NonNullable<TableGame['online']>,
     };
     render(<ResultSheet game={game} result={result} onLook={vi.fn()} onHome={vi.fn()} />);
-    expect(await screen.findByRole('button', { name: 'Turn on notifications' })).toBeDefined();
+    const name = 'Turn on notifications';
+    if (pace === 'relaxed') {
+      expect(await screen.findByRole('button', { name })).toBeDefined();
+    } else {
+      await act(() => new Promise((resolve) => setTimeout(resolve)));
+      expect(calls.map(({ path }) => path)).not.toContain('/api/push');
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 });

@@ -3,7 +3,7 @@ import { SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { MAX_SUBSCRIPTIONS, allowedEndpoint } from '../src/push.js';
+import { MAX_SUBSCRIPTIONS, addSubscription, allowedEndpoint } from '../src/push.js';
 import { createSession } from '../src/sessions.js';
 import { base64url } from '../src/cookies.js';
 import { ORIGIN, type SignedIn, setClock, signIn } from './helpers.js';
@@ -178,6 +178,14 @@ describe('the subscriptions', () => {
     expect((await signOut(mira.cookie)).status).toBe(204);
 
     expect(await endpointsOf(mira)).toEqual([kept]);
+  });
+
+  it('stores no device for a session that ended in the meantime', async () => {
+    const mira = await signIn();
+
+    await addSubscription(env.DB, mira.player.id, newDevice(), 'ended', ORIGIN, Date.now());
+
+    expect(await stored()).toEqual([]);
   });
 
   it('removes the devices with the account', async () => {

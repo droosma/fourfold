@@ -1,3 +1,13 @@
+.section {
+  display: grid;
+  gap: 8px;
+}
+
+.title {
+  margin: 8px 0 0;
+  font-size: 18px;
+}
+
 .hint {
   margin: 0;
   color: var(--soft);

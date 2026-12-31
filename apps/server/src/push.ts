@@ -57,7 +57,8 @@ export async function addSubscription(
       .prepare(
         `INSERT OR REPLACE INTO push_subscriptions
          (endpoint, player_id, p256dh, auth, turns, session, site, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+         WHERE ?6 IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?6)`,
       )
       .bind(endpoint, playerId, keys.p256dh, keys.auth, turns ? 1 : 0, session, site, now),
     db
