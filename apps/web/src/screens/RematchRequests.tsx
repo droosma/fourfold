@@ -1,10 +1,11 @@
 import type { RematchItem } from '@fourfold/protocol';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { acceptRematch, declineRematch } from '../data/rematch';
 import type { AcceptResult } from '../data/rematch';
 import { PACE_TEXT } from '../data/relaxed';
 import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
+import { useMounted } from '../ui/useMounted';
 import styles from './RematchRequests.module.css';
 
 const NOT_SENT = 'Could not send your answer. Try again.';
@@ -32,15 +33,8 @@ export function RematchRequests({ requests, returnTo, onOpenGame, onChanged }: P
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [answered, setAnswered] = useState<string[]>([]);
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const list = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   function over(request: RematchItem) {
     setAnswered((ids) => [...ids, idOf(request)]);

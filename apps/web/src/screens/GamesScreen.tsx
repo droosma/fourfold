@@ -1,5 +1,5 @@
 import type { FinishedGameItem, OpenGameItem, Outcome } from '@fourfold/protocol';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { cancelGame, inviteLink, useMyGames } from '../data/games';
 import { usePlayer } from '../data/player';
 import { formatTimeLeft, PACE_TEXT } from '../data/relaxed';
@@ -7,6 +7,7 @@ import { canShare, SHARE_OUTCOMES, SHARE_TEXT, shareLink } from '../data/shareLi
 import type { ShareOutcome } from '../data/shareLink';
 import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
+import { useMounted } from '../ui/useMounted';
 import styles from './GamesScreen.module.css';
 import { RematchRequests } from './RematchRequests';
 import { REASONS } from './ResultSheet';
@@ -40,14 +41,7 @@ function LinkActions({ game, onChanged }: { game: OpenGameItem; onChanged(): voi
   const [failed, setFailed] = useState(false);
   const keep = useCallback(() => setAsking(false), []);
   const link = inviteLink(game.gameId, game.pace);
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
 
   async function stop() {
     setAsking(false);

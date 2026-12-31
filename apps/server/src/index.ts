@@ -14,6 +14,7 @@ import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
 import type { AnswerRematchBody, InitBody } from './room.js';
+import { findRoom } from './rooms.js';
 
 export { GameRoom } from './room.js';
 
@@ -130,14 +131,12 @@ async function answerRematch(
   gameId: string,
   accept: boolean,
 ): Promise<Response> {
-  let id: DurableObjectId;
-  try {
-    id = env.GAME_ROOM.idFromString(gameId);
-  } catch {
+  const room = findRoom(env, gameId);
+  if (!room) {
     return new Response('Not found', { status: 404 });
   }
   const body: AnswerRematchBody = { playerId: player.id, accept };
-  const response = await env.GAME_ROOM.get(id).fetch('https://room/rematch', {
+  const response = await room.fetch('https://room/rematch', {
     method: 'POST',
     body: JSON.stringify(body),
   });
@@ -150,19 +149,15 @@ async function openSocket(
   gameId: string,
   player: Player,
 ): Promise<Response> {
-  let id: DurableObjectId;
-  try {
-    id = env.GAME_ROOM.idFromString(gameId);
-  } catch {
+  const room = findRoom(env, gameId);
+  if (!room) {
     return new Response('Not found', { status: 404 });
   }
   const headers = new Headers(request.headers);
   headers.set('X-Player-Id', player.id);
   // A header holds no text outside Latin-1.
   headers.set('X-Player-Name', encodeURIComponent(player.name));
-  const { status, webSocket } = await env.GAME_ROOM.get(id).fetch(
-    new Request(request, { headers }),
-  );
+  const { status, webSocket } = await room.fetch(new Request(request, { headers }));
   // A copy: the headers of a fetched response cannot take the renewed cookie.
   return new Response(null, { status, webSocket });
 }

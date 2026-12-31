@@ -1,15 +1,14 @@
 import type { Env } from './env.js';
 import type { Player } from './players.js';
 import type { AcceptInviteBody, EndInviteBody } from './room.js';
+import { findRoom } from './rooms.js';
 
 async function askRoom(env: Env, gameId: string, path: string, body: unknown): Promise<Response> {
-  let id: DurableObjectId;
-  try {
-    id = env.GAME_ROOM.idFromString(gameId);
-  } catch {
+  const room = findRoom(env, gameId);
+  if (!room) {
     return new Response('Not found', { status: 404 });
   }
-  const response = await env.GAME_ROOM.get(id).fetch(`https://room/${path}`, {
+  const response = await room.fetch(`https://room/${path}`, {
     method: 'POST',
     body: JSON.stringify(body),
   });

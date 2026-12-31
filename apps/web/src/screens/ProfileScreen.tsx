@@ -4,6 +4,7 @@ import { signInHash } from '../data/signInRoute';
 import { InstallOffer } from '../pwa/InstallOffer';
 import buttons from '../ui/Button.module.css';
 import { PrivacyLink } from '../ui/PrivacyLink';
+import { useMounted } from '../ui/useMounted';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { NameSheet } from './NameSheet';
 import { PlayerNumbers } from './PlayerNumbers';
@@ -21,15 +22,8 @@ export function ProfileScreen({ onHome }: Props) {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const leaving = useRef(false);
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const signedOut = state.status === 'signed-out';
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (signedOut && !leaving.current) window.location.replace(signInHash('#/profile'));

@@ -1,11 +1,12 @@
 import type { Pace } from '@fourfold/protocol';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { cancelGame, inviteLink } from '../data/games';
 import { formatTimeLeft } from '../data/relaxed';
 import { canShare, SHARE_OUTCOMES, SHARE_TEXT, shareLink } from '../data/shareLink';
 import type { ShareOutcome } from '../data/shareLink';
 import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
+import { useMounted } from '../ui/useMounted';
 import { Notice } from './Notice';
 import { StopGameSheet } from './StopGameSheet';
 import styles from './WaitingScreen.module.css';
@@ -41,14 +42,7 @@ export function WaitingScreen({ gameId, pace, linkEndsAt, onHome }: Props) {
   const keep = useCallback(() => setAsking(false), []);
   const link = inviteLink(gameId, pace);
   const Time = pace === 'relaxed' ? LongLinkTime : LinkTime;
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
 
   async function stop() {
     setAsking(false);

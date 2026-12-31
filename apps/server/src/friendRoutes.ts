@@ -5,6 +5,7 @@ import { acceptFriend, askFriend, friendStatus, listFriends, removeFriend } from
 import { savedOpponent } from './games.js';
 import { type Player, getPlayer } from './players.js';
 import type { OpponentBody } from './room.js';
+import { findRoom } from './rooms.js';
 
 const notFound = () => new Response('Not found', { status: 404 });
 
@@ -15,14 +16,10 @@ export async function opponentOf(
 ): Promise<string | null | undefined> {
   const saved = await savedOpponent(env.DB, gameId, playerId);
   if (saved !== undefined) return saved;
-  let id: DurableObjectId;
-  try {
-    id = env.GAME_ROOM.idFromString(gameId);
-  } catch {
-    return undefined;
-  }
+  const room = findRoom(env, gameId);
+  if (!room) return undefined;
   const body: OpponentBody = { playerId };
-  const response = await env.GAME_ROOM.get(id).fetch('https://room/opponent', {
+  const response = await room.fetch('https://room/opponent', {
     method: 'POST',
     body: JSON.stringify(body),
   });
