@@ -235,10 +235,9 @@ the app is not verified.
 
 ## Notifications (optional)
 
-The server needs two keys of your own to offer notifications. Without them the
-site works as before, `<site>/api/push` shows `"publicKey":null`, and a deploy
-succeeds. The server cannot send a message yet: do this step when you want the
-keys in place.
+The server needs two keys of your own to offer
+[notifications](web.md#notifications). Without them the site works as before,
+`<site>/api/push` shows `"publicKey":null`, and a deploy succeeds.
 
 1. On your own computer, in the repository, run
    `node apps/server/scripts/vapid-keys.mjs`. It prints a new key pair and stores
@@ -253,7 +252,9 @@ keys in place.
 The server names the address of the site to the push services as its contact. It
 needs no email address.
 
-**Check:** `<site>/api/push` shows your public key.
+**Check:** `<site>/api/push` shows your public key, and **Profile** shows **Turn
+on notifications**. On an iPhone, first add the site to the home screen and open it
+from there.
 
 A new key pair ends each subscription: players must turn notifications on again.
 To stop the offer, delete the variable `VAPID_PUBLIC_KEY` and deploy.

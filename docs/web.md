@@ -63,7 +63,7 @@ The part of the address after `#` selects the screen.
 | Friends | `#/friends` | the friend requests and the friends. See [friends](#friends) |
 | Friend link | `#/friend/<code>` | what a friend link opens. See [friend links](#friend-links) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
-| Profile | `#/profile` | the name of the player, the switch [**Show friends when I am online**](server.md#who-is-online), [the numbers of the player](web/sign-in.md#the-profile), **Change name**, **Sign out**, **Delete account** and the offer to [install the app](#install-on-the-home-screen). See [sign-in](web/sign-in.md#the-profile) |
+| Profile | `#/profile` | the name of the player, the switch [**Show friends when I am online**](server.md#who-is-online), [notifications](#notifications), [the numbers of the player](web/sign-in.md#the-profile), **Change name**, **Sign out**, **Delete account** and the offer to [install the app](#install-on-the-home-screen). See [sign-in](web/sign-in.md#the-profile) |
 | Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
 
 **Play against the bot** replaces the saved game. When you open `#/bot` without a saved
@@ -249,7 +249,8 @@ has **Try again**.
 ### Friends
 
 `#/friends` shows the [friends](server.md#friends) of the signed-in player. A
-signed-out player signs in first and comes back.
+signed-out player signs in first and comes back. It also has the setting for
+[notifications](#notifications).
 
 - **Add a friend** makes a [friend link](#friend-links) and shares it. **Your
   links** lists the links that work.
@@ -300,14 +301,14 @@ All folders are in `apps/web/src`.
 | Path | Content |
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
-| `screens/` | the home, my games, friends, friend link, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, the requests that wait for you, the list of blocked players, the switch for who is online, and the sheets for the name, to block and to delete the account |
+| `screens/` | the home, my games, friends, friend link, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, the requests that wait for you, the list of blocked players, the switch for who is online, the setting and the offer of notifications, and the sheets for the name, to block and to delete the account |
 | `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
 | `noEval.ts` | turns `eval` off in `zod` |
-| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, blocks, statistics and rematches of the player, the invites and the sign of life, the choice between Live and Anytime, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
+| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, blocks, statistics and rematches of the player, the invites and the sign of life, the choice between Live and Anytime, the notifications of this browser (`push.ts`), the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 | `pwa/` | the offer to install (`install.ts`, `InstallOffer.tsx`) and the tests of the manifest, `public/sw.js` and `public/recover.js` |
@@ -336,8 +337,39 @@ Profile shows the offer that fits the browser:
 
 A production build registers `public/sw.js`. It has no `fetch` handler and no
 cache, so each page and each call goes to the network and a new version shows at
-once. It shows the [notifications](server.md#notifications), and a tap on one opens
-the game, My games or Friends. Friends and Profile turn them on and off.
+once. It also shows the [notifications](#notifications).
+
+## Notifications
+
+A signed-in player turns notifications on and off on Friends or Profile, for this
+browser only. The browser asks for permission only after a tap on **Turn on
+notifications**.
+
+| State | The screen shows |
+| --- | --- |
+| Off | **Turn on notifications** |
+| On | **Turn off notifications** and the switch **Your turn** |
+| The browser blocks them | how to allow them in the settings |
+| An iPhone browser without push support | that you must install Fourfold first |
+| The server has no [keys](server.md#notifications), or there is no service worker | nothing |
+
+The service worker is only in a production build, so `npm run dev` shows nothing.
+
+With **Your turn** off, this device gets no turns and no reminders, but still
+the other [messages](server.md#what-a-player-is-told). The result of an Anytime
+game offers notifications one time on each device, when they are not on already.
+**Not now** closes the offer.
+
+Each message has the title Fourfold. It is silent from 22:00 to 8:00 on the
+device. A tap opens the game for a turn or a reminder, My games for an invite or a
+rematch request, and Friends for the other messages. An open page of the app
+takes the tap; else a new window opens. An online game that is visible closes its
+notifications.
+
+When the app loads the signed-in player, it stores the device on the server again,
+so the device belongs to the current session. A sign-out, a deleted account or a
+session that ended also ends the subscription in the browser. So does a sign-in of
+another player.
 
 ## Lost connections
 
@@ -378,6 +410,9 @@ The game is in the local storage of the browser:
 | `fourfold.signedIn` | present while a player is signed in here |
 | `fourfold.made` | the ids of the last 20 games that this device made, until sign-out or account deletion |
 | `fourfold.friendLinks.<player id>` | the codes of the friend links that this device made, until the list loads without the link, or account deletion |
+| `fourfold.push` | the id of the player who turned [notifications](#notifications) on here, until they are turned off, or sign-out or account deletion |
+| `fourfold.push.noturns.<player id>` | present while that player has **Your turn** off |
+| `fourfold.push.offered` | present after the result of a game offered notifications |
 | `fourfold.invites` | the last 10 invites that this device sent, each with the game, the friend, the kind and its end. One goes when you open its started game, cancel it or invite again, or when it is over and you send a new one, all at sign-out or account deletion |
 
 The code of an opened friend link is in `sessionStorage` under `fourfold.friendLink`,

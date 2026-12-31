@@ -38,9 +38,10 @@
         <li>
           Only if you turn on notifications: for each of your devices, the address of the push
           service of your browser and two keys for it, whether that device wants to hear of your
-          turn, which of your sessions turned it on and when. This is deleted when you turn
-          notifications off on that device, when that session is deleted or when you delete your
-          account. At most 10 devices are kept: a newer one replaces the oldest.
+          turn, which of your sessions turned it on, the address of this site and when. This is
+          deleted when you turn notifications off on that device, when that session is deleted, when
+          the push service no longer knows the device or when you delete your account. At most 10
+          devices are kept: a newer one replaces the oldest.
         </li>
       </ul>
       <p>These stay until you delete your account. A session ends sooner: see below.</p>
@@ -112,8 +113,15 @@
       <ul>
         <li>
           A small script of the site, a service worker, so that you can put Fourfold on your home
-          screen. It keeps no data.
+          screen and see notifications. It keeps no data.
         </li>
+        <li>
+          Only if you turn on notifications: a subscription at the push service of your browser and
+          your player id, until you turn them off, sign out or delete your account here. If you turn
+          off the notice of your turn, that choice and your player id stay until you turn it on
+          again or clear the data of this site.
+        </li>
+        <li>That notifications were offered to you after a game, until you clear the data.</li>
         <li>
           One cookie that keeps you signed in, until 30 days after your last visit. Signing out ends
           the session and deletes it. A session that ran out is deleted from the server at a later
@@ -171,6 +179,11 @@
       <p>
         Cloudflare hosts Fourfold and stores the data. Cloudflare receives your IP address to
         deliver the site; Fourfold does not store it.
+      </p>
+      <p>
+        If you turn on notifications, they go through the push service of your browser, for example
+        of Google, Mozilla, Apple or Microsoft. A message is encrypted, so that service cannot read
+        it. It does see that a message is sent to your device, and when.
       </p>
 
       <h2>How to delete everything</h2>
