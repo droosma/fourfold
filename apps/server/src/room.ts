@@ -192,6 +192,10 @@ export class GameRoom extends DurableObject<Env> {
       const found = await getRoom(this.ctx.storage);
       return new Response(null, { status: found && !found.removalFailures ? 204 : 404 });
     }
+    if (pathname === '/abandon') {
+      await this.ctx.blockConcurrencyWhile(() => this.abandon());
+      return new Response(null, { status: 204 });
+    }
     if (pathname === '/end-invite') {
       const { playerId } = await request.json<EndInviteBody>();
       const status = await this.ctx.blockConcurrencyWhile(() => this.endInvite(playerId));
@@ -310,6 +314,11 @@ export class GameRoom extends DurableObject<Env> {
       game?.state.result === null &&
       this.joinedSockets().some(({ seat }) => room.seats[seat].playerId === playerId);
     return new Response(null, { status: there ? 204 : 404 });
+  }
+
+  private async abandon(): Promise<void> {
+    await this.ctx.storage.deleteAll();
+    this.turnAway('expired');
   }
 
   private async endInvite(playerId: string): Promise<204 | 404 | 409> {

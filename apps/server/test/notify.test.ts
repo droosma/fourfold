@@ -539,6 +539,20 @@ describe('requests', () => {
   });
 });
 
+describe('a match', () => {
+  it('tells of the opponent for 3 days', async () => {
+    const ana = await subscribed('Ana');
+    const sent = pushService();
+
+    await notify(env, ana.player.id, { kind: 'match', from: 'Bo', gameId: 'g1', pace: 'relaxed' });
+
+    expect(await received(sent, ana)).toEqual([
+      { body: 'Opponent found: a game against Bo · Anytime', tag: 'match:g1' },
+    ]);
+    expect(sent[0]!.headers.get('TTL')).toBe(String((3 * 24 * HOUR) / 1000));
+  });
+});
+
 describe('a push service', () => {
   it('gets the address of the site of the device as the contact', async () => {
     const bo = await subscribed('Bo');
