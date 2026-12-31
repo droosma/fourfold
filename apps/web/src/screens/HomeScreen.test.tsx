@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { noteSignedIn } from '../data/signedIn';
 import { fakeServer } from '../test/fakeServer';
@@ -12,6 +12,7 @@ function show(saved = false) {
     onPlayWithSomeone: vi.fn(),
     onOpenGame: vi.fn(),
     onGames: vi.fn(),
+    onFriends: vi.fn(),
     onRules: vi.fn(),
     onProfile: vi.fn(),
   };
@@ -157,6 +158,41 @@ describe('HomeScreen', () => {
     onTestFinished(() => void vi.unstubAllGlobals());
     show();
     expect(await screen.findByText('Your games did not load.')).toBeDefined();
+  });
+
+  it.each([
+    [1, '1 request waits for you'],
+    [2, '2 requests wait for you'],
+  ])('marks the way to the friends when %i requests wait', async (count, text) => {
+    noteSignedIn(true);
+    const requests = Array.from({ length: count }, (_, index) => ({ id: `${index}`, name: 'Ben' }));
+    fakeServer({ 'GET /api/me/friends': () => Response.json({ friends: [], requests }) });
+    onTestFinished(() => void vi.unstubAllGlobals());
+
+    const { onFriends } = show();
+
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(`Friends.*${text}`) }));
+    expect(onFriends).toHaveBeenCalledOnce();
+  });
+
+  it('leads to the friends without a mark when no request waits', async () => {
+    noteSignedIn(true);
+    const calls = fakeServer({
+      'GET /api/me/friends': () =>
+        Response.json({ friends: [{ id: 'f', name: 'Ben' }], requests: [] }),
+    });
+    onTestFinished(() => void vi.unstubAllGlobals());
+
+    show();
+
+    await waitFor(() => expect(calls.some((call) => call.path === '/api/me/friends')).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    expect(button('Friends').textContent).toBe('Friends');
+  });
+
+  it('offers no friends to who never signed in here', () => {
+    show();
+    expect(screen.queryByRole('button', { name: /Friends/ })).toBeNull();
   });
 
   it('opens the rules', () => {

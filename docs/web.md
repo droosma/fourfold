@@ -54,12 +54,13 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile**, the open games, the [rematch](#rematch) requests and, after a sign-in, **My games** with how many games wait for you |
+| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile**, the open games, the [rematch](#rematch) requests and, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
 | New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
 | Online game | `#/game/<id>` | the table of a game against a person. See [an online game](#an-online-game) |
 | My games | `#/games` | the open and the finished games. See [my games](#my-games) |
+| Friends | `#/friends` | the friend requests and the friends. See [friends](#friends) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
 | Profile | `#/profile` | the name of the player, [the numbers of the player](web/sign-in.md#the-profile), **Change name**, **Sign out**, **Delete account** and the offer to [install the app](#install-on-the-home-screen). See [sign-in](web/sign-in.md#the-profile) |
 | Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
@@ -200,6 +201,18 @@ and comes back.
 The list loads again when the page comes back. When a load fails, the screen says so and
 has **Try again**.
 
+### Friends
+
+`#/friends` shows the [friends](server.md#friends) of the signed-in player. A
+signed-out player signs in first and comes back.
+
+- **Requests** shows when a request waits, each with **Accept** and **No thanks**.
+- **Your friends** has each friend with **End friendship**, which asks once.
+
+When an answer does not work, a line says why. The list loads again when the page
+comes back. When a load fails, the screen says so and has **Try again**. On a device
+where a player signed in, Home has **Friends**, with how many requests wait.
+
 ### The invite link
 
 The link shows that it is a game of Fourfold and whether it is Live or Anytime, with
@@ -215,14 +228,14 @@ All folders are in `apps/web/src`.
 | Path | Content |
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
-| `screens/` | the home, my games, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
+| `screens/` | the home, my games, friends, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
 | `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
 | `noEval.ts` | turns `eval` off in `zod` |
-| `data/` | the calls to the server, the signed-in player, the games, statistics and rematches of the player, the choice between Live and Anytime, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
+| `data/` | the calls to the server, the signed-in player, the games, friends, statistics and rematches of the player, the choice between Live and Anytime, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 | `pwa/` | the offer to install (`install.ts`, `InstallOffer.tsx`) and the tests of the manifest, `public/sw.js` and `public/recover.js` |

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { treeArt } from '../art';
 import { BOT_LEVELS, loadLevel, saveLevel } from '../botLevel';
 import type { BotLevel } from '../botLevel';
+import { useFriends } from '../data/friends';
 import { useMyGames } from '../data/games';
 import { wasSignedIn } from '../data/signedIn';
 import buttons from '../ui/Button.module.css';
@@ -16,6 +17,7 @@ type Props = {
   onPlayWithSomeone(): void;
   onOpenGame(gameId: string): void;
   onGames(): void;
+  onFriends(): void;
   onRules(): void;
   onProfile(): void;
 };
@@ -40,12 +42,14 @@ export function HomeScreen({
   onPlayWithSomeone,
   onOpenGame,
   onGames,
+  onFriends,
   onRules,
   onProfile,
 }: Props) {
   const [level, setLevel] = useState(loadLevel);
   const [signedInBefore] = useState(wasSignedIn);
   const { games, failed, reload } = useMyGames(signedInBefore);
+  const { requests } = useFriends(signedInBefore);
   const open = games?.open ?? [];
   const waiting = open.filter((game) => game.yourTurn).length;
 
@@ -90,6 +94,18 @@ export function HomeScreen({
             {waiting > 0 && (
               <span className={styles.waiting}>
                 {waiting === 1 ? '1 game waits for you' : `${waiting} games wait for you`}
+              </span>
+            )}
+          </button>
+        )}
+        {signedInBefore && (
+          <button type="button" className={buttons.button} onClick={onFriends}>
+            Friends
+            {requests.length > 0 && (
+              <span className={styles.waiting}>
+                {requests.length === 1
+                  ? '1 request waits for you'
+                  : `${requests.length} requests wait for you`}
               </span>
             )}
           </button>
