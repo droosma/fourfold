@@ -46,6 +46,7 @@ const press = async (name: string | RegExp) =>
   fireEvent.click(await screen.findByRole('button', { name }));
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -66,6 +67,21 @@ describe('GamesScreen', () => {
       'CleoYour turnAnytime · 2 days 2 hours left',
       expect.stringMatching(/^BenTheir turnAnytime · .* left$/),
     ]);
+  });
+
+  it('names no turn for a game that is not dealt yet', async () => {
+    show(list({ open: [open('Ben', { pace: 'live', endsAt: null })] }));
+    await screen.findByRole('region', { name: 'Open' });
+    expect(rows('Open')).toEqual(['BenLive · Not started']);
+  });
+
+  it('counts the time down while the page stays open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    show(list({ open: [open('Ben', { pace: 'live', endsAt: Date.now() + 90_000 })] }));
+    await screen.findByRole('region', { name: 'Open' });
+    expect(rows('Open')).toEqual(['BenTheir turnLive · 1 minute left']);
+    await act(() => vi.advanceTimersByTimeAsync(100_000));
+    expect(rows('Open')).toEqual(['BenTheir turnLive · Time is over']);
   });
 
   it('shows the finished games with both scores below the open ones', async () => {
@@ -158,6 +174,35 @@ describe('GamesScreen', () => {
     });
     expect(await screen.findByRole('alert')).toBeDefined();
     expect(screen.getByRole('button', { name: /Cleo/ })).toBeDefined();
+  });
+
+  it('keeps the list when trying again fails too', async () => {
+    let fails = false;
+    const { calls } = show(() =>
+      fails ? new Response(null, { status: 500 }) : list({ open: [open('Ben')] })(),
+    );
+    await screen.findByRole('button', { name: /Ben/ });
+    fails = true;
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    const loads = () => calls.filter((call) => call.path === '/api/me/games').length;
+    await press('Try again');
+    await waitFor(() => expect(loads()).toBe(3));
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    expect(screen.getByRole('button', { name: /Ben/ })).toBeDefined();
+    expect(screen.getByRole('alert')).toBeDefined();
+  });
+
+  it('sends a player whose session ended to the sign-in on trying again', async () => {
+    window.location.hash = '';
+    let ended = false;
+    show(() => (ended ? new Response(null, { status: 401 }) : list({})()), {
+      'GET /api/me': () => (ended ? new Response(null, { status: 401 }) : Response.json(robin)),
+    });
+    await screen.findByText('No games yet.');
+    ended = true;
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await press('Try again');
+    await waitFor(() => expect(window.location.hash).toBe('#/signin?returnTo=%23%2Fgames'));
   });
 
   it('sends a signed-out player to the sign-in', async () => {

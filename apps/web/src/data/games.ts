@@ -127,5 +127,5 @@ export function useMyGames(enabled = true) {
     };
   }, [enabled, reload]);
 
-  return { games: state.games, failed: state.failed, reload };
+  return { games: state.games, failed: state.failed, signedOut: state.signedOut ?? false, reload };
 }
