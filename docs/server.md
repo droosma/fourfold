@@ -264,3 +264,22 @@ npm run deploy:check
 
 This builds the web app, writes the configuration with `--check` and does a dry
 run of the deploy. It needs no Cloudflare account and deploys nothing.
+
+## Deploy and check the site
+
+Only the owner starts the GitHub workflow `Deploy`, by hand and from `main`. It
+needs the secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the environment `production`. It
+runs the lint, type, test and build checks, makes or finds the D1 database
+`fourfold`, applies the migrations, deploys and checks the site. A migration stays
+when the deploy fails, so it must also work with the previous version of the
+server.
+
+To check a running site from outside:
+
+```sh
+node scripts/smoke.mjs <url> [version]
+```
+
+It tries for up to one minute. The exit code is 1 when a check fails, for example
+when another version answers or the [dev player](#dev-player) is allowed.
