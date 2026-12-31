@@ -43,8 +43,8 @@ curl http://localhost:5173/api/health
 | `POST /api/auth/signout` | 204: ends the session and removes the [devices](#notifications) that it turned on |
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt, showOnline }` |
 | `PATCH /api/me` with `{ name }` or `{ showOnline }` | 200 with the new account, or 400 for a bad body. `showOnline` sets [who sees that you are online](#who-is-online) |
-| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [blocks](#blocks) and the [rematch](#rematches) requests and the [invites](#invites) of the player, removes the [friend links](#friend-links), removes the [devices](#notifications), takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
-| `GET /api/me/games` | 200 `{ now, open, finished, rematches, invites }`, where `now` is the time of the server: the [open games](#open-games), the last [finished games](#finished-games), the [rematch](#rematches) requests and the [invites](#invites), with `Cache-Control: no-store`. With the header `X-Fourfold-Visible` it is a [sign of life](#who-is-online) |
+| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [search](#search-for-an-opponent), the [blocks](#blocks) and the [rematch](#rematches) requests and the [invites](#invites) of the player, removes the [friend links](#friend-links), removes the [devices](#notifications), takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
+| `GET /api/me/games` | 200 `{ now, open, finished, rematches, invites, searches }`, where `now` is the time of the server: the [open games](#open-games), the last [finished games](#finished-games), the [rematch](#rematches) requests, the [invites](#invites) and the waiting [search](#search-for-an-opponent), with `Cache-Control: no-store`. With the header `X-Fourfold-Visible` it is a [sign of life](#who-is-online) |
 | `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
 | `GET /api/me/friends` | 200 `{ friends, requests }`: the [friends](#friends) and the requests that wait for you, with `Cache-Control: no-store` |
 | `POST /api/me/friends/:id` | 204: accepts a [friend](#friends) request, 404 without one, 409 `{ error, player }` at a limit |
@@ -62,6 +62,8 @@ curl http://localhost:5173/api/health
 | `DELETE /api/me/blocks` with `{ gameId }` | 204: takes back the [block](#blocks) of the other player of the game, or 400, 404 or 409 as for `POST` |
 | `GET /api/me/blocks` | 200 `{ blocks }`: the [blocks](#blocks) of the player, with `Cache-Control: no-store` |
 | `DELETE /api/me/blocks/:id` | 204: takes back the [block](#blocks) with that id, or 404 |
+| `POST /api/search` | 201 `{ state: 'matched', gameId }` or 202 `{ state: 'waiting', endsAt }` of a [search for an opponent](#search-for-an-opponent), 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails |
+| `DELETE /api/search` | 204: stops the waiting [search](#search-for-an-opponent), or 404 without one, also when it already found a game |
 | `GET /api/games/:id/friend` | 200 `{ friend }`: `friend`, `asked` or `none` for the other player of the game, or 404 |
 | `POST /api/games/:id/friend` | 200 `{ friend }`: `asked` or `friend`, 404 when you have no seat in a dealt game, 409 `{ error }`: `player-gone` or `blocked`, or 409 `{ error, player }` at a limit |
 | `POST /api/games` with `{ pace?, friendshipId? }` | 201 `{ gameId }`, 400 for a bad body, 404 `{ error: 'not-a-friend' }`, 409 `{ error: 'too-many-games' }` at the limit, 409 `{ error: 'already-invited', gameId }` while the two have an [invite](#invites), 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
@@ -71,7 +73,7 @@ curl http://localhost:5173/api/health
 | `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, or declines an [invite](#invites), 404 when the player has no seat in such a game and no invite to it, 409 when the second seat is taken |
 | `GET /api/games/:id` as a WebSocket | 101: the connection to an [online game](#online-games), or 404 for a text that is not a game id |
 
-The sign-out route, the `/api/me`, `/api/friend-link` and `/api/games` routes answer 401
+The sign-out route, the `/api/me`, `/api/friend-link`, `/api/search` and `/api/games` routes answer 401
 without a signed-in player. A request that changes something, and the WebSocket,
 need the `Origin` header of the app, else the answer is 403. The app is at
 `APP_ORIGIN`, or else at the origin of the request.
@@ -216,7 +218,8 @@ the two [blocks](#blocks) the other. A waiting player gets the error
 
 ## Open games
 
-A player has at most 5 open games. A game is open for its maker from the start,
+A player has at most 5 open games. A waiting [search](#search-for-an-opponent)
+counts as one of them. A game is open for its maker from the start,
 and for the other player from the join. A [rematch](#rematches) is open for both
 from the start. It is not open after its end or after its
 room expires. A join of a sixth game gets the error `too-many-games`.
@@ -389,6 +392,32 @@ A player has at most 200 blocks. Each item of `blocks` has an `id`, the `name` o
 the blocked player and `blockedAt` in epoch milliseconds, newest first. The `id`
 is that of the block: no reply has the id of a player.
 
+## Search for an opponent
+
+`POST /api/search` finds an opponent for a player, without a link, for an
+Anytime game. When somebody waits, both get the game at once and the cards are
+dealt. Else the player waits up to 7 days. A player has at most one waiting
+search: a second `POST` keeps the first one. `searches` in `GET /api/me/games`
+has it, with `endsAt`.
+
+The player who waits longest is taken first and gets the first seat, with these
+rules:
+
+- A player is never matched with their own account or with a player on either side
+  of a [block](#blocks).
+- The player of the last game from a search is taken only when nobody else fits.
+- A player with 3 or more [timeouts](#finished-games) in their last 20 games, at
+  the time of the `POST`, is matched only with others like that. After 24 hours of
+  waiting, that player is matched with everybody.
+
+One database transaction takes both searches and adds the open game of both.
+When the room of the game cannot be made, both searches wait again with their old
+time. The Durable Object `Matchmaker` then tries again after 60 seconds. Its
+alarm also matches when 24 hours of a wait are over, and after a block is taken
+back.
+
+The player who waited gets a [notification](#what-a-player-is-told).
+
 ## Statistics
 
 `GET /api/me/stats` counts all saved games of the signed-in player. It takes no
@@ -446,7 +475,7 @@ are in `apps/server/migrations`.
 
 | Table | Content |
 | --- | --- |
-| `players` | the id, the name, whether the player confirmed the name, the time of creation, whether friends see that the player is online, and the time of the last sign of life |
+| `players` | the id, the name, whether the player confirmed the name, the time of creation, whether friends see that the player is online, the time of the last sign of life and the opponent of the last game from a [search](#search-for-an-opponent) |
 | `identities` | the Google or dev sign-in that belongs to a player |
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
 | `push_subscriptions` | one row for each device that gets [notifications](#notifications): the address, the player, the two keys of the browser, whether it wants turns, the session that turned it on, the address of the site and the time |
@@ -456,6 +485,7 @@ are in `apps/server/migrations`.
 | `friend_links` | one row for each [friend link](#friend-links): the hash of the code, the owner, the id, the name, the times it was made and ends, and the number of friends from it |
 | `friend_link_misses` | for a player with wrong codes in the current hour: their number and the start of the hour |
 | `blocks` | one row for each block: its id, who blocked, who is blocked and when |
+| `searches` | one row for each [search](#search-for-an-opponent) that waits: the player, when it was asked and whether the player had 3 timeouts then |
 | `open_games` | one row for each player of an open game: the pace, the turn and the end of the turn |
 | `games` | one row for each [finished game](#finished-games): the pace, the times of the deal and of the end, who started and how it ended |
 | `game_players` | one row for each seat of a finished game: the player or nothing, `won`, `lost` or `draw`, and the summary as JSON |
@@ -519,6 +549,7 @@ older one on the device.
 | an [invite](#invites) | `Ana invites you to a game` | `invite:<gameId>` | as long as the invite waits |
 | a [rematch](#rematches) request | `Ana wants a rematch` | `rematch:<gameId>` | as long as the request waits |
 | a new [friend](#friends) request | `Ana wants to be friends` | `friend-request:<friendshipId>` | 28 days |
+| your [search](#search-for-an-opponent) found an opponent | `Opponent found: a game against Ana · Anytime` | `match:<gameId>` | 3 days |
 | somebody used your [friend link](#friend-links) | `Ana is now your friend` | `friend:<friendshipId>` | 28 days |
 
 The `body` of an invite or a rematch request of an Anytime game ends with

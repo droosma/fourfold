@@ -55,7 +55,7 @@ function showLink(extra: Routes = {}, hash = '#/friend/sample') {
     'GET /api/me/friends': () => Response.json({ friends: [], requests: [] }),
     'GET /api/me/friend-links': () => Response.json({ links: [] }),
     'GET /api/me/games': () =>
-      Response.json({ open: [], finished: [], rematches: [], invites: [] }),
+      Response.json({ open: [], finished: [], rematches: [], invites: [], searches: [] }),
     'POST /api/friend-link/open': () => Response.json({ state: 'ask', name: 'Ana' }),
     'POST /api/friend-link/accept': done,
     ...extra,

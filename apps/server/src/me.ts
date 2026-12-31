@@ -8,6 +8,7 @@ import { listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
 import { setShowOnline, signOfLife } from './presence.js';
 import { listRematchItems } from './rematchInvites.js';
+import { listSearches } from './searches.js';
 import { clearedSessionCookie, endSession } from './sessions.js';
 import { statsOf } from './stats.js';
 
@@ -27,13 +28,15 @@ export async function getMyGames(request: Request, env: Env, player: Player): Pr
       console.error('could not store the sign of life', error);
     }
   }
-  const [open, finished, rematches, invites] = await Promise.all([
+  const [open, finished, rematches, invites, searches] = await Promise.all([
     listOpenGames(env.DB, player.id, Date.now()),
     listFinishedGames(env.DB, player.id),
     listRematchItems(env.DB, player.id, Date.now()),
     listInviteItems(env.DB, player.id, Date.now()),
+    listSearches(env.DB, player.id, Date.now()),
   ]);
-  return uncached({ now: Date.now(), open, finished, rematches, invites } satisfies MyGames);
+  const games = { now: Date.now(), open, finished, rematches, invites, searches };
+  return uncached(games satisfies MyGames);
 }
 
 export async function getMyStats(env: Env, player: Player): Promise<Response> {

@@ -31,7 +31,8 @@ async function show(hash = '#/', routes: Parameters<typeof fakeServer>[0] = {}) 
   noteSignedIn(true);
   const calls = fakeServer({
     'GET /api/me': () => Response.json(robin),
-    'GET /api/me/games': () => Response.json({ open: [], finished: [], rematches, invites }),
+    'GET /api/me/games': () =>
+      Response.json({ open: [], finished: [], rematches, invites, searches: [] }),
     ...routes,
   });
   window.location.hash = hash;

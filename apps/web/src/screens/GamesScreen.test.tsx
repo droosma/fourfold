@@ -37,7 +37,7 @@ function show(answer: () => Response, extra: Parameters<typeof fakeServer>[0] = 
 }
 
 const list = (lists: { open?: OpenGameItem[]; finished?: FinishedGameItem[] }) => () =>
-  Response.json({ open: [], finished: [], rematches: [], invites: [], ...lists });
+  Response.json({ open: [], finished: [], rematches: [], invites: [], searches: [], ...lists });
 const rows = (name: string) =>
   within(screen.getByRole('region', { name }))
     .getAllByRole('listitem')
@@ -162,7 +162,7 @@ describe('GamesScreen', () => {
     let status = 500;
     let games = [open('abc', { pace: 'live', opponent: null, endsAt: null, waits: 'link' })];
     const { calls } = show(
-      () => Response.json({ open: games, finished: [], rematches: [], invites: [] }),
+      () => Response.json({ open: games, finished: [], rematches: [], invites: [], searches: [] }),
       {
         'DELETE /api/games/abc/invite': () => new Response(null, { status }),
       },
@@ -257,6 +257,7 @@ describe('GamesScreen', () => {
       finished: [],
       rematches: [],
       invites: [request(endsAt)],
+      searches: [],
     });
 
   it('shows an invite to a device whose clock is ahead of the server', async () => {

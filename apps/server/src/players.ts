@@ -111,6 +111,8 @@ export async function deletePlayer(db: D1Database, id: string, now: number): Pro
       'DELETE FROM sessions WHERE player_id = ?1',
       'DELETE FROM rematch_invites WHERE (asker_id = ?1 OR asked_id = ?1)',
       'DELETE FROM game_invites WHERE (asker_id = ?1 OR asked_id = ?1)',
+      'DELETE FROM searches WHERE player_id = ?1',
+      'UPDATE players SET last_stranger_id = NULL WHERE last_stranger_id = ?1',
       'DELETE FROM blocks WHERE (blocker_id = ?1 OR blocked_id = ?1)',
       'DELETE FROM friendships WHERE (asker_id = ?1 OR asked_id = ?1)',
       'DELETE FROM friend_links WHERE player_id = ?1',

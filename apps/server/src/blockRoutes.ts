@@ -5,6 +5,7 @@ import type { Env } from './env.js';
 import { opponentOf } from './friendRoutes.js';
 import { gameInviteOfPair } from './gameInvites.js';
 import { endInvite } from './inviteRoutes.js';
+import { wakeMatchmaker } from './matchmaker.js';
 import { type Player, getPlayer } from './players.js';
 
 const done = () => new Response(null, { status: 204 });
@@ -25,6 +26,7 @@ export async function changeBlock(
   }
   if (!block) {
     await removeBlock(env.DB, player.id, opponentId);
+    await wakeMatchmaker(env, Date.now());
     return done();
   }
   const added = await addBlock(env.DB, player.id, opponentId, Date.now());
@@ -42,5 +44,7 @@ export async function getMyBlocks(env: Env, player: Player): Promise<Response> {
 }
 
 export async function deleteBlock(env: Env, id: string, player: Player): Promise<Response> {
-  return (await removeBlockById(env.DB, player.id, id)) ? done() : notFound();
+  if (!(await removeBlockById(env.DB, player.id, id))) return notFound();
+  await wakeMatchmaker(env, Date.now());
+  return done();
 }

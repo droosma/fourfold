@@ -29,7 +29,9 @@ import { notify } from './push.js';
 import { deletePush, getPushConfig, putPush } from './pushRoutes.js';
 import type { AnswerRematchBody, InitBody } from './room.js';
 import { findRoom } from './rooms.js';
+import { deleteSearch, postSearch } from './searchRoutes.js';
 
+export { Matchmaker } from './matchmaker.js';
 export { GameRoom } from './room.js';
 
 async function forPlayer(
@@ -279,6 +281,12 @@ export default {
     }
     if (request.method === 'POST' && friendOf !== undefined) {
       return forPlayer(request, env, (player) => postGameFriend(env, friendOf, player));
+    }
+    if (request.method === 'POST' && pathname === '/api/search') {
+      return forPlayer(request, env, (player) => postSearch(env, player, { waitUntil }));
+    }
+    if (request.method === 'DELETE' && pathname === '/api/search') {
+      return forPlayer(request, env, (player) => deleteSearch(env, player));
     }
     if (request.method === 'POST' && pathname === '/api/games') {
       return forPlayer(request, env, (player) => createGame(request, env, player));

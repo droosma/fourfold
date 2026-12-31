@@ -3,6 +3,7 @@ declare global {
     interface Env {
       DB: D1Database;
       GAME_ROOM: DurableObjectNamespace<import('./room.js').GameRoom>;
+      MATCHMAKER: DurableObjectNamespace<import('./matchmaker.js').Matchmaker>;
       CF_VERSION: WorkerVersionMetadata;
       APP_ORIGIN?: string;
       DEV_SIGN_IN?: string;
