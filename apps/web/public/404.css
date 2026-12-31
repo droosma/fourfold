@@ -1,0 +1,14 @@
+body {
+  margin: 0;
+  padding: 24px;
+  background: #111a16;
+  color: #e8ebe2;
+  font:
+    16px/1.4 system-ui,
+    sans-serif;
+  text-align: center;
+}
+
+a {
+  color: #e0a030;
+}

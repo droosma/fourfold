@@ -21,7 +21,24 @@ Only `npm run dev` starts [the server](server.md). The two other commands give t
 game against the bot.
 
 `npm run build` writes the static files to `apps/web/dist`. `npm run preview -w
-apps/web` serves them. Nothing is deployed.
+apps/web` serves them with the headers for all paths in `public/_headers`. Nothing
+is deployed.
+
+## Security headers and updates
+
+`public/_headers` gives each file of the site a Content-Security-Policy of
+`default-src 'self'`. The page can load only files of its own site. Thus there is
+no inline script, no inline style element and no `data:` address. The build does
+not inline assets. `zod` tries `eval` to check data faster, so `noEval.ts` turns that
+off before a schema is built.
+
+For a short time after a deploy, a server with the old version does not have the
+files of the new one. `public/recover.js` loads the page again after 2, 4 and 8
+seconds when the script or a style sheet does not load. Then it shows **Try
+again**. It never reloads a page that runs.
+
+`public/404.html` is the page for an address that does not exist. `npm run preview`
+does not use it for such an address.
 
 ## The screens
 
@@ -138,9 +155,11 @@ All folders are in `apps/web/src`.
 | `cards/` | the cards and the texts of the species |
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
+| `noEval.ts` | turns `eval` off in `zod` |
 | `data/` | the calls to the server, the signed-in player, the games of the player, the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
+| `pwa/` | the test of `public/recover.js` |
 
 ## Lost connections
 
@@ -195,6 +214,7 @@ play, but the game is not saved.
   bot (Easy at 320 px wide, the others at 360 px), and a check for accessibility.
   It also checks that the table of an online game fits at 320 x 568 px, with a
   server that the test fakes.
+  One game runs on the built site with its headers, and fails on a console error.
   See [README.md](../README.md#browser-test) to install the browser.
 
 CI runs both.

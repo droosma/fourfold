@@ -1,0 +1,33 @@
+.boot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 100dvh;
+  padding: 16px;
+  text-align: center;
+}
+
+.boot-name {
+  margin: 0;
+  font-size: 34px;
+}
+
+.boot-status {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--soft);
+}
+
+.boot-button {
+  min-height: 44px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--go);
+  color: var(--go-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page, TestInfo } from '@playwright/test';
+import { BUILT_URL } from '../playwright.config';
 
 const SEED = 'e2e';
 const BOT_STEP = 1000;
@@ -129,6 +130,30 @@ async function startGame(page: Page) {
   await expect(page.getByRole('heading', { name: 'Game' })).toBeAttached();
 }
 
+async function playGame(page: Page, testInfo: TestInfo) {
+  await startGame(page);
+
+  let reloaded = false;
+  for (let action = 0; ; action += 1) {
+    await waitForTurn(page);
+    if (await result(page).isVisible()) break;
+    await expectNoSidewaysScroll(page);
+    const scores = await scoresOf(page);
+    if (!reloaded && action >= 10 && !scores[0]!.endsWith(' 0 points')) {
+      await capture(page, testInfo, 'table');
+      await page.reload();
+      await waitForTurn(page);
+      expect(await scoresOf(page)).toEqual(scores);
+      reloaded = true;
+    }
+    await takeAction(page);
+  }
+
+  expect(reloaded, 'the game was reloaded in the middle').toBe(true);
+  await expectNoSidewaysScroll(page);
+  await capture(page, testInfo, 'result');
+}
+
 for (const { level, viewport } of GAMES) {
   test.describe(`at ${viewport.width} x ${viewport.height} px`, () => {
     test.use({ viewport });
@@ -138,31 +163,24 @@ for (const { level, viewport } of GAMES) {
       await page.clock.install();
       await page.goto(`/?seed=${SEED}`);
       await page.getByRole('button', { name: level }).click();
-      await startGame(page);
-
-      let reloaded = false;
-      for (let action = 0; ; action += 1) {
-        await waitForTurn(page);
-        if (await result(page).isVisible()) break;
-        await expectNoSidewaysScroll(page);
-        const scores = await scoresOf(page);
-        if (!reloaded && action >= 10 && !scores[0]!.endsWith(' 0 points')) {
-          await capture(page, testInfo, 'table');
-          await page.reload();
-          await waitForTurn(page);
-          expect(await scoresOf(page)).toEqual(scores);
-          reloaded = true;
-        }
-        await takeAction(page);
-      }
-
-      expect(reloaded, 'the game was reloaded in the middle').toBe(true);
-      await expectNoSidewaysScroll(page);
-      await capture(page, testInfo, 'result');
+      await playGame(page, testInfo);
       expect(errors).toEqual([]);
     });
   });
 }
+
+test('the built site plays a full game under its own policy', async ({ page }, testInfo) => {
+  const errors = errorsOf(page);
+  await page.clock.install();
+  const response = await page.goto(BUILT_URL);
+  expect(response!.headers()['content-security-policy']).toContain("default-src 'self'");
+  await playGame(page, testInfo);
+  await page.goto(`${BUILT_URL}/#/rules`);
+  await page.waitForLoadState('networkidle');
+  await page.goto(`${BUILT_URL}/404.html`);
+  await expect(page.getByRole('link', { name: 'Open Fourfold' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
 test('has no serious accessibility findings', async ({ page }, testInfo) => {
   const errors = errorsOf(page);
