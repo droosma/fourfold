@@ -72,8 +72,12 @@ const without = (gameId: string) => read().filter((invite) => invite.gameId !== 
 export const sentInvite = (gameId: string): SentInvite | null =>
   read().find((invite) => invite.gameId === gameId) ?? null;
 
-export const rememberInvite = (invite: SentInvite): void =>
-  write([...without(invite.gameId).filter((other) => other.endsAt > Date.now()), invite]);
+export function rememberInvite(invite: SentInvite): void {
+  const kept = without(invite.gameId).filter(
+    (other) => other.friendshipId !== invite.friendshipId && other.endsAt > Date.now(),
+  );
+  write([...kept, invite]);
+}
 
 export function forgetInvite(gameId: string): void {
   if (sentInvite(gameId)) write(without(gameId));
