@@ -1,6 +1,9 @@
-import { createDeck, viewFor } from '@fourfold/engine';
+import { createDeck, newGame, playGame, viewFor } from '@fourfold/engine';
+import type { GameEvent, GameState, PlayerIndex } from '@fourfold/engine';
 import { describe, expect, it } from 'vitest';
 
+import type { Room, StoredGame } from '../src/storage.js';
+import { messagesFor } from '../src/views.js';
 import { connect, dealtRoom, nextOf, readStorage, signIn } from './helpers.js';
 
 const deck = createDeck();
@@ -46,5 +49,64 @@ describe('privacy of the deal', () => {
     );
 
     expect(await seeds[0]).not.toBe(await seeds[1]);
+  });
+});
+
+const room: Room = {
+  gameId: 'random-game',
+  createdAt: 0,
+  seats: [
+    { playerId: 'a', name: 'Ana', connected: true },
+    { playerId: 'b', name: 'Bo', connected: true },
+  ],
+};
+
+const stored = (state: GameState): StoredGame => ({
+  state,
+  deadline: null,
+  startedAt: 0,
+  movedAt: 0,
+});
+
+const shownToAll = (events: readonly GameEvent[]) =>
+  events.flatMap((event) => {
+    if (event.type === 'drew' && event.source === 'floor') return [event.card!.id];
+    if (event.type === 'turnedUp') return [event.card.id];
+    return event.type === 'played' ? event.paid : [];
+  });
+
+const laidFaceDown = (events: readonly GameEvent[], by: PlayerIndex) =>
+  events.flatMap((event) =>
+    event.type === 'played' && event.player === by && event.as.type === 'bare'
+      ? [event.cardId!]
+      : [],
+  );
+
+describe('privacy of a whole game', () => {
+  it('puts no hidden card id in a frame in 20 random games', { timeout: 120_000 }, () => {
+    for (let game = 0; game < 20; game++) {
+      const seed = `privacy-${game}`;
+      const faceDown: [string[], string[]] = [[], []];
+      const dealt = stored(newGame(seed, 0));
+      const leaksOf = (before: StoredGame, after: StoredGame, events: GameEvent[]) =>
+        ([0, 1] as const).flatMap((seat) => {
+          const other = seat === 0 ? 1 : 0;
+          faceDown[other].push(...laidFaceDown(events, other));
+          const known = shownToAll(events);
+          const hidden = [
+            ...after.state.pile.map((card) => card.id),
+            ...after.state.players[other].hand.map((card) => card.id),
+            ...faceDown[other],
+          ].filter((id) => !known.includes(id));
+          const frames = JSON.stringify(messagesFor(room, before, after, events, seat));
+          return hidden.filter((id) => frames.includes(`"${id}"`));
+        });
+
+      expect(leaksOf(dealt, dealt, [])).toEqual([]);
+      const { state } = playGame(seed, ['easy', 'easy'], ({ before, after, events }) => {
+        expect(leaksOf(stored(before), stored(after), events)).toEqual([]);
+      });
+      expect(state.result).not.toBeNull();
+    }
   });
 });

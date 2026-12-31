@@ -15,6 +15,7 @@ export type Room = {
 export type StoredGame = {
   state: GameState;
   deadline: number | null;
+  startedAt: number;
   movedAt: number;
 };
 

@@ -1,17 +1,21 @@
 import { DurableObject } from 'cloudflare:workers';
 
-import { newGame, viewFor } from '@fourfold/engine';
-import type { PlayerIndex } from '@fourfold/engine';
+import { applyAction, concede, newGame } from '@fourfold/engine';
+import type { GameEvent, PlayerIndex } from '@fourfold/engine';
 import { parseClientMessage } from '@fourfold/protocol';
-import type { ErrorCode, ServerMessage } from '@fourfold/protocol';
+import type { ClientMessage, ErrorCode, ServerMessage } from '@fourfold/protocol';
 
 import type { Env } from './env.js';
 import { createSeed } from './shuffle.js';
 import { type Room, type StoredGame, getGame, getRoom, putGame, putRoom } from './storage.js';
+import { messagesFor } from './views.js';
 
 export const JOIN_WAIT_MS = 10 * 60 * 1000;
+export const KEEP_FINISHED_MS = 24 * 60 * 60 * 1000;
 
 export type InitBody = { playerId: string; name: string };
+
+type Move = Extract<ClientMessage, { type: 'act' | 'resign' }>;
 
 type Attachment = {
   player: { id: string; name: string };
@@ -23,6 +27,17 @@ const ERROR_TEXT = {
   'not-joined': 'Join the game first',
   'room-full': 'This game already has two players',
   expired: 'This game is over',
+  'not-started': 'The game has not started',
+  'game-over': 'The game has ended',
+  'not-your-turn': 'It is not your turn',
+  'wrong-step': 'You cannot do this now',
+  'hand-full': 'Your hand is full',
+  'unknown-card': 'This card is not available',
+  'unknown-tree': 'This tree is not in your row',
+  'side-taken': 'This side of the tree is taken',
+  'wrong-payment': 'The payment does not match the price',
+  'wrong-card-type': 'This card cannot be played like this',
+  'cannot-swap': 'You cannot swap your hand',
 } satisfies Partial<Record<ErrorCode, string>>;
 
 const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as Attachment;
@@ -41,19 +56,6 @@ function playerFrom({ headers }: Request): Attachment['player'] {
   return {
     id: headers.get('X-Player-Id')!,
     name: decodeURIComponent(headers.get('X-Player-Name')!),
-  };
-}
-
-function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessage {
-  const [first, second] = room.seats;
-  return {
-    type: 'state',
-    view: viewFor(game.state, seat),
-    seats: [
-      { name: first.name, connected: first.connected },
-      { name: second.name, connected: second.connected },
-    ],
-    deadline: game.deadline,
   };
 }
 
@@ -88,13 +90,17 @@ export class GameRoom extends DurableObject<Env> {
     }
     const parsed = typeof message === 'string' ? parseClientMessage(message) : null;
     const { player, seat } = attachmentOf(ws);
-    const isJoin = parsed?.ok === true && parsed.value.type === 'join';
-    if (seat !== null) {
-      sendError(ws, 'bad-message');
-    } else if (!isJoin) {
-      sendError(ws, 'not-joined');
+    const intent = parsed?.ok === true ? parsed.value : null;
+    if (seat === null) {
+      if (intent?.type === 'join') {
+        await this.ctx.blockConcurrencyWhile(() => this.join(ws, player));
+      } else {
+        sendError(ws, 'not-joined');
+      }
+    } else if (intent?.type === 'act' || intent?.type === 'resign') {
+      await this.ctx.blockConcurrencyWhile(() => this.move(ws, seat, intent));
     } else {
-      await this.ctx.blockConcurrencyWhile(() => this.join(ws, player));
+      sendError(ws, 'bad-message');
     }
   }
 
@@ -108,7 +114,8 @@ export class GameRoom extends DurableObject<Env> {
 
   override async alarm(): Promise<void> {
     await this.ctx.blockConcurrencyWhile(async () => {
-      if (await getGame(this.ctx.storage)) {
+      const game = await getGame(this.ctx.storage);
+      if (game && (!game.state.result || Date.now() < game.movedAt + KEEP_FINISHED_MS)) {
         return;
       }
       await this.ctx.storage.deleteAll();
@@ -150,7 +157,9 @@ export class GameRoom extends DurableObject<Env> {
     });
     const game = await getGame(this.ctx.storage);
     if (game) {
-      send(ws, stateFor(room, game, seat));
+      for (const message of messagesFor(room, game, game, [], seat)) {
+        send(ws, message);
+      }
     } else if (new Set(this.joinedSockets().map((joined) => joined.seat)).size === 2) {
       await this.deal(room);
     }
@@ -158,14 +167,46 @@ export class GameRoom extends DurableObject<Env> {
 
   private async deal(room: Room): Promise<void> {
     const [coin] = crypto.getRandomValues(new Uint8Array(1));
+    const now = Date.now();
     const game: StoredGame = {
       state: newGame(createSeed(), coin! % 2 === 0 ? 0 : 1),
       deadline: null,
-      movedAt: Date.now(),
+      startedAt: now,
+      movedAt: now,
     };
     await Promise.all([putGame(this.ctx.storage, game), this.ctx.storage.deleteAlarm()]);
+    this.broadcast(room, game, game, []);
+  }
+
+  private async move(ws: WebSocket, seat: PlayerIndex, move: Move): Promise<void> {
+    const before = await getGame(this.ctx.storage);
+    if (!before) {
+      sendError(ws, 'not-started');
+      return;
+    }
+    const applied =
+      move.type === 'act'
+        ? applyAction(before.state, seat, move.action)
+        : concede(before.state, seat, 'resign');
+    if (!applied.ok) {
+      sendError(ws, applied.error);
+      return;
+    }
+    const { state, events } = applied.value;
+    const room = (await getRoom(this.ctx.storage))!;
+    const after: StoredGame = { ...before, state, movedAt: Date.now() };
+    await Promise.all([
+      putGame(this.ctx.storage, after),
+      ...(state.result ? [this.ctx.storage.setAlarm(after.movedAt + KEEP_FINISHED_MS)] : []),
+    ]);
+    this.broadcast(room, before, after, events);
+  }
+
+  private broadcast(room: Room, before: StoredGame, after: StoredGame, events: GameEvent[]): void {
     for (const { socket, seat } of this.joinedSockets()) {
-      send(socket, stateFor(room, game, seat));
+      for (const message of messagesFor(room, before, after, events, seat)) {
+        send(socket, message);
+      }
     }
   }
 
