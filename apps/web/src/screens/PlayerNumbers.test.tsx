@@ -32,7 +32,7 @@ describe('PlayerNumbers', () => {
       }),
     );
     expect(await numbers()).toEqual([
-      'Games: 1 game',
+      'Played: 1 game',
       'Won: 1',
       'Lost: 0',
       'Drawn: 0',
@@ -58,7 +58,7 @@ describe('PlayerNumbers', () => {
       }),
     );
     expect(await numbers()).toEqual([
-      'Games: 6 games',
+      'Played: 6 games',
       'Won: 2',
       'Lost: 3',
       'Drawn: 1',

@@ -15,7 +15,7 @@ const scoreText = (score: number | null) =>
 
 function rows(stats: PlayerStats): [string, string][] {
   return [
-    ['Games', stats.games === 1 ? '1 game' : `${stats.games} games`],
+    ['Played', stats.games === 1 ? '1 game' : `${stats.games} games`],
     ['Won', String(stats.won)],
     ['Lost', String(stats.lost)],
     ['Drawn', String(stats.drawn)],
