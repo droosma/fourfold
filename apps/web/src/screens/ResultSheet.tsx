@@ -12,7 +12,7 @@ import styles from './ResultSheet.module.css';
 type Props = {
   view: PlayerView;
   opponent: TableGame['opponent'];
-  onPlayAgain(): void;
+  onPlayAgain?(): void;
   onLook(): void;
   onHome(): void;
 };
@@ -101,10 +101,17 @@ export function ResultSheet({ view, opponent, onPlayAgain, onLook, onHome }: Pro
           </section>
         ))}
         <div className={styles.actions}>
-          <button ref={first} type="button" className={buttons.go} onClick={onPlayAgain}>
-            Play again
-          </button>
-          <button type="button" className={buttons.button} onClick={onLook}>
+          {onPlayAgain && (
+            <button ref={first} type="button" className={buttons.go} onClick={onPlayAgain}>
+              Play again
+            </button>
+          )}
+          <button
+            ref={onPlayAgain ? undefined : first}
+            type="button"
+            className={buttons.button}
+            onClick={onLook}
+          >
             Look at the forests
           </button>
           <button type="button" className={buttons.button} onClick={onHome}>

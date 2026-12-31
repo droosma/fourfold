@@ -6,22 +6,27 @@ import { useBotGame } from './game/useBotGame';
 import type { BotLevel } from './botLevel';
 import { HomeScreen } from './screens/HomeScreen';
 import { TableScreen } from './screens/TableScreen';
+import { GameScreen } from './screens/GameScreen';
 import { AppFrame } from './ui/AppFrame';
 import { RulesScreen } from './screens/RulesScreen';
 import { SignInScreen } from './screens/SignInScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 
-export type Route = 'home' | 'game' | 'rules' | 'profile' | 'signin';
+export type Route = 'home' | 'bot' | 'online' | 'rules' | 'profile' | 'signin';
 
-const HASHES: Record<Exclude<Route, 'signin'>, string> = {
+const HASHES: Record<Exclude<Route, 'online' | 'signin'>, string> = {
   home: '#/',
-  game: '#/game',
+  bot: '#/bot',
   rules: '#/rules',
   profile: '#/profile',
 };
 
+const gameIdOf = (hash: string) => /^#\/game\/([^/?]+)$/.exec(hash)?.[1];
+const lacksGameId = (hash: string) => hash === '#/game' || hash === '#/game/';
+
 function routeOf(hash: string): Route {
-  if (hash === HASHES.game) return 'game';
+  if (hash === HASHES.bot || lacksGameId(hash)) return 'bot';
+  if (gameIdOf(hash)) return 'online';
   if (hash === HASHES.rules) return 'rules';
   if (hash === HASHES.profile) return 'profile';
   if (isSignInHash(hash)) return 'signin';
@@ -55,9 +60,13 @@ const newStart = (level: BotLevel) => ({ level, seed: newSeed() });
 export function App() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   const route = routeOf(hash);
+  const gameId = gameIdOf(hash);
   const [start, setStart] = useState<GameProps['start']>('saved');
   const [round, setRound] = useState(0);
   const resume = useCallback(() => setStart('saved'), []);
+  useEffect(() => {
+    if (lacksGameId(hash)) window.location.replace(HASHES.bot);
+  }, [hash]);
   return (
     <AppFrame>
       {route === 'home' && (
@@ -65,14 +74,14 @@ export function App() {
           saved={loadGame() !== null}
           onStart={(level) => {
             setStart(newStart(level));
-            go('game');
+            go('bot');
           }}
-          onContinue={() => go('game')}
+          onContinue={() => go('bot')}
           onRules={() => go('rules')}
           onProfile={() => go('profile')}
         />
       )}
-      {route === 'game' && (
+      {route === 'bot' && (
         <Game
           key={round}
           start={start}
@@ -84,6 +93,7 @@ export function App() {
           }}
         />
       )}
+      {route === 'online' && <GameScreen key={gameId} gameId={gameId!} onHome={() => go('home')} />}
       {route === 'rules' && <RulesScreen onBack={() => go('home')} />}
       {route === 'profile' && <ProfileScreen onHome={() => go('home')} />}
       {route === 'signin' && <SignInScreen {...readSignInHash(hash)} onHome={() => go('home')} />}

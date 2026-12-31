@@ -24,6 +24,12 @@ function apiUrl(path: string): string {
   return url.href;
 }
 
+export function wsUrl(path: string): string {
+  const url = new URL(apiUrl(path));
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return url.href;
+}
+
 export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const limit = new AbortController();
   const reads = (init?.method ?? 'GET') === 'GET';

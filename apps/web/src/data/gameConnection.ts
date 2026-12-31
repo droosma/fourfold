@@ -1,6 +1,7 @@
 import type { GameEvent, GameResult, PlayerIndex, PlayerView } from '@fourfold/engine';
 import { parseServerMessage } from '@fourfold/protocol';
 import type { ClientMessage, ErrorCode, ServerMessage } from '@fourfold/protocol';
+import { wsUrl } from './api';
 import { createLiveSocket } from './liveSocket';
 
 export type ConnectionState = {
@@ -16,6 +17,10 @@ export type ConnectionState = {
   result: GameResult | null;
   /** False while there is no seat to send from. */
   online: boolean;
+  /** True from a move until the server answers it. */
+  pending: boolean;
+  /** What the server said about the last move that it refused. */
+  error?: string;
   refusal?: ErrorCode;
 };
 
@@ -23,27 +28,24 @@ const REPLACED_CLOSE_CODE = 4000;
 const FATAL_ERRORS: readonly ErrorCode[] = ['room-full', 'too-many-games', 'expired'];
 const MOVES: ReadonlySet<ClientMessage['type']> = new Set(['act', 'resign', 'claimTimeout']);
 
-function gameUrl(gameId: string): string {
-  const url = new URL(`/api/games/${encodeURIComponent(gameId)}`, window.location.href);
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-  return url.href;
-}
+export const UNCONNECTED: ConnectionState = {
+  phase: 'connecting',
+  seat: null,
+  opponentName: null,
+  opponentConnected: false,
+  view: null,
+  recent: [],
+  deadline: null,
+  result: null,
+  online: false,
+  pending: false,
+};
 
 export function createGameConnection(
   gameId: string,
   open: (url: string) => WebSocket = (url) => new WebSocket(url),
 ) {
-  let state: ConnectionState = {
-    phase: 'connecting',
-    seat: null,
-    opponentName: null,
-    opponentConnected: false,
-    view: null,
-    recent: [],
-    deadline: null,
-    result: null,
-    online: false,
-  };
+  let state = UNCONNECTED;
   let recent: GameEvent[] = [];
   let rejoining = false;
   let warned = false;
@@ -93,7 +95,10 @@ export function createGameConnection(
         const opponent = seats[view.seat === 0 ? 1 : 0];
         if (rejoining && JSON.stringify(view) !== JSON.stringify(state.view)) recent = [];
         rejoining = false;
+        /* The server also sends the state when the other player comes or goes. */
+        const moved = JSON.stringify(view) !== JSON.stringify(state.view);
         publish({
+          ...(moved && { pending: false, error: undefined }),
           phase: view.result ? 'over' : 'playing',
           seat: view.seat,
           opponentName: opponent.name ?? state.opponentName,
@@ -107,7 +112,13 @@ export function createGameConnection(
       }
       case 'gameOver':
         socket.answered();
-        publish({ phase: 'over', recent, deadline: null, result: message.result });
+        publish({
+          phase: 'over',
+          recent,
+          deadline: null,
+          result: message.result,
+          pending: false,
+        });
         break;
       case 'error':
         socket.answered();
@@ -115,13 +126,15 @@ export function createGameConnection(
           stop();
           if (state.phase === 'over') publish({ online: false });
           else publish({ phase: 'refused', online: false, refusal: message.code });
+        } else {
+          publish({ pending: false, error: message.message });
         }
         break;
     }
   }
 
   const socket = createLiveSocket({
-    url: gameUrl(gameId),
+    url: wsUrl(`/api/games/${encodeURIComponent(gameId)}`),
     open,
     opened: (opened) => opened.send(JSON.stringify({ type: 'join' } satisfies ClientMessage)),
     message: (data) => {
@@ -139,7 +152,7 @@ export function createGameConnection(
         stop();
         publish({ phase: 'refused', online: false });
       } else if (state.online) {
-        publish({ online: false });
+        publish({ online: false, pending: false });
       }
     },
   });
@@ -154,8 +167,13 @@ export function createGameConnection(
     },
     get: (): ConnectionState => state,
     send(message: ClientMessage): boolean {
-      if (!state.online || !socket.send(JSON.stringify(message))) return false;
-      if (MOVES.has(message.type)) socket.moved();
+      const move = MOVES.has(message.type);
+      if (!state.online || (move && state.pending)) return false;
+      if (!socket.send(JSON.stringify(message))) return false;
+      if (move) {
+        socket.moved();
+        publish({ pending: true, error: undefined });
+      }
       return true;
     },
     close(): void {

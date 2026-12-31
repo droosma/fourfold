@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { newGame } from '@fourfold/engine';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from './App';
 import { loadGame, saveGame } from './game/savedGame';
@@ -11,7 +12,7 @@ describe('App', () => {
   it.each([
     ['', 'Fourfold'],
     ['#/', 'Fourfold'],
-    ['#/game', 'Game'],
+    ['#/bot', 'Game'],
     ['#/rules', 'How to play'],
     ['#/profile', 'Profile'],
     ['#/nowhere', 'Fourfold'],
@@ -21,8 +22,25 @@ describe('App', () => {
     expect(await heading(title)).toBeDefined();
   });
 
+  it.each(['#/game', '#/game/'])('leads from %s to the bot game', async (hash) => {
+    window.location.hash = hash;
+    render(<App />);
+    expect(await heading('Game')).toBeDefined();
+    await waitFor(() => expect(window.location.hash).toBe('#/bot'));
+  });
+
+  it('opens an old saved bot game at #/bot', async () => {
+    const state = newGame('old', 0);
+    saveGame({ version: 1, level: 'hard', state });
+    render(<App />);
+    press('Continue');
+    expect(await heading('Game')).toBeDefined();
+    expect(window.location.hash).toBe('#/bot');
+    expect(loadGame()?.state).toEqual(state);
+  });
+
   it.each([
-    ['Start a game', 'Game', '#/game', 'Home'],
+    ['Start a game', 'Game', '#/bot', 'Home'],
     ['How to play', 'How to play', '#/rules', 'Back'],
     ['Profile', 'Profile', '#/profile', 'Home'],
   ])('goes from "%s" to the page %s and back', async (action, title, hash, back) => {
