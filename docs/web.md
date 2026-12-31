@@ -65,7 +65,7 @@ All folders are in `apps/web/src`.
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
 | `screens/` | the home, table, result and rules screens |
-| `table/` | the parts of the table, and `usePlay`, which holds the card that you are about to play |
+| `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |
 | `game/` | the game against the bot (`useBotGame`), the saved game and the seed |

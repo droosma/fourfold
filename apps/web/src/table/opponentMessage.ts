@@ -1,6 +1,7 @@
 import { createDeck, FROST_CARDS } from '@fourfold/engine';
 import type { CardId, GameEvent, PlayerIndex } from '@fourfold/engine';
 import { cardCount, GUEST_TEXT, SIDE_TEXT, TREE_TEXT } from '../cards/texts';
+import { THE_BOT } from './tableGame';
 
 const CARDS = new Map(createDeck().cards.map((card) => [card.id, card]));
 
@@ -25,18 +26,18 @@ function countOf({ cards }: Extract<GameEvent, { type: 'gained' }>): number {
   return Array.isArray(cards) ? cards.length : cards;
 }
 
-function sentenceOf(event: GameEvent): string | null {
+function sentenceOf(event: GameEvent, name: string): string | null {
   switch (event.type) {
     case 'handSwapped':
-      return 'The bot swapped its hand';
+      return `${name} swapped ${name === THE_BOT ? 'its' : 'their'} hand`;
     case 'drew':
-      return event.card ? `The bot took ${takenName(event.card.id)} from the forest floor` : null;
+      return event.card ? `${name} took ${takenName(event.card.id)} from the forest floor` : null;
     case 'played':
-      return `The bot played ${playedName(event)}`;
+      return `${name} played ${playedName(event)}`;
     case 'gained':
-      return `The bot got ${cardCount(countOf(event))}`;
+      return `${name} got ${cardCount(countOf(event))}`;
     case 'anotherTurn':
-      return 'The bot gets another turn';
+      return `${name} gets another turn`;
     case 'frost':
       return `Frost card ${event.count} of ${FROST_CARDS}`;
     case 'floorCleared':
@@ -46,20 +47,24 @@ function sentenceOf(event: GameEvent): string | null {
   }
 }
 
-/** What the player has to know of the events: all that the bot did, what the player got, and what happened to both. */
-export function botMessage(events: readonly GameEvent[], bot: PlayerIndex): string {
+/** What the player has to know of the events: all that the opponent did, what the player got, and what happened to both. */
+export function opponentMessage(
+  events: readonly GameEvent[],
+  seat: PlayerIndex,
+  name: string,
+): string {
   const sentences: string[] = [];
   let fromPile = 0;
   let got = events.reduce(
-    (sum, event) => (event.type === 'gained' && event.player !== bot ? sum + countOf(event) : sum),
+    (sum, event) => (event.type === 'gained' && event.player !== seat ? sum + countOf(event) : sum),
     0,
   );
   const flush = () => {
-    if (fromPile > 0) sentences.push(`The bot drew ${cardCount(fromPile)} from the pile`);
+    if (fromPile > 0) sentences.push(`${name} drew ${cardCount(fromPile)} from the pile`);
     fromPile = 0;
   };
   for (const event of events) {
-    if ('player' in event && event.player !== bot) {
+    if ('player' in event && event.player !== seat) {
       if (event.type === 'gained' && got > 0) {
         flush();
         sentences.push(`You got ${cardCount(got)}`);
@@ -75,7 +80,7 @@ export function botMessage(events: readonly GameEvent[], bot: PlayerIndex): stri
       fromPile += 1;
       continue;
     }
-    const sentence = sentenceOf(event);
+    const sentence = sentenceOf(event, name);
     if (!sentence) continue;
     flush();
     sentences.push(sentence);

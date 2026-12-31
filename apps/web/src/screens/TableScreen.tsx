@@ -3,23 +3,25 @@ import type { Card, CardId } from '@fourfold/engine';
 import { useEffect, useState } from 'react';
 import { ForestGrid } from '../forest/ForestGrid';
 import { TreeSheet } from '../forest/TreeSheet';
-import type { BotGame } from '../game/useBotGame';
 import type { SmallCardState } from '../cards/SmallCard';
-import { botMessage } from '../table/botMessage';
 import { Floor, FloorCard } from '../table/Floor';
 import { Hand } from '../table/Hand';
 import { freshTree, newCards } from '../table/marks';
+import { opponentMessage } from '../table/opponentMessage';
 import { PlayerTabs } from '../table/PlayerTabs';
 import { PlayPanel } from '../table/PlayPanel';
 import { StatusBar } from '../table/StatusBar';
+import { sentenceName } from '../table/tableGame';
+import type { TableGame } from '../table/tableGame';
 import { usePlay } from '../table/usePlay';
 import { ResultSheet } from './ResultSheet';
 import styles from './TableScreen.module.css';
 
-type TableProps = { game: BotGame; onHome(): void; onPlayAgain(): void };
+type TableProps = { game: TableGame; onHome(): void; onPlayAgain(): void };
 
 export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
-  const { view, thinking, recent, act } = game;
+  const { view, opponent, waiting, recent, act } = game;
+  const name = sentenceName(opponent);
   const [tab, setTab] = useState(0);
   const [peeked, setPeeked] = useState<CardId | null>(null);
   const [returnTo, setReturnTo] = useState<CardId | 'draw' | null>(null);
@@ -27,10 +29,10 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
   const [looking, setLooking] = useState(false);
   const play = usePlay(view);
   const { draft } = play;
-  const bot = view.others[0]!;
+  const other = view.others[0]!;
   const forests = [
     { name: 'You', forest: view.forest, score: view.score, cards: view.hand.length },
-    { name: 'Bot', forest: bot.forest, score: bot.score, cards: bot.handCount },
+    { name: opponent.name, forest: other.forest, score: other.score, cards: other.handCount },
   ];
   const shown = forests[tab]!;
   const got = newCards(recent, view.seat);
@@ -95,13 +97,13 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
       <ForestGrid
         forest={shown.forest}
         score={shown.score}
-        empty={tab === 0 ? undefined : 'The bot has no trees yet.'}
+        empty={tab === 0 ? undefined : `${name} has no trees yet.`}
         target={target}
-        fresh={freshTree(recent, tab === 0 ? view.seat : bot.seat, shown.forest)}
+        fresh={freshTree(recent, tab === 0 ? view.seat : other.seat, shown.forest)}
         onPress={target ? play.pressTree : setOpenedTree}
       />
       <p className={styles.message} role="status">
-        {botMessage(recent, bot.seat)}
+        {opponentMessage(recent, other.seat, name)}
       </p>
       <div className={styles.middle}>
         {drafted ? (
@@ -133,7 +135,8 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
           <>
             <StatusBar
               view={view}
-              thinking={thinking}
+              opponent={name}
+              waiting={waiting}
               focusDraw={returnTo === 'draw' && openedTree === null && !showResult}
               onDraw={() => act({ type: 'draw', source: 'pile' })}
               onSwap={() => act({ type: 'swapHand' })}
@@ -156,6 +159,7 @@ export function TableScreen({ game, onHome, onPlayAgain }: TableProps) {
       {showResult && (
         <ResultSheet
           view={view}
+          opponent={opponent}
           onPlayAgain={onPlayAgain}
           onLook={() => {
             closeFloorCard(null);

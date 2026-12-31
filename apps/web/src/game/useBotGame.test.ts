@@ -29,12 +29,12 @@ function playerAct(result: Rendered) {
 }
 
 function finishPlayerTurn(result: Rendered) {
-  while (!result.current.thinking && !result.current.view.result) playerAct(result);
+  while (!result.current.waiting && !result.current.view.result) playerAct(result);
 }
 
 function playToEnd(result: Rendered, check: () => void = () => {}) {
   for (let actions = 0; actions < ACTION_LIMIT && !result.current.view.result; actions++) {
-    if (result.current.thinking) wait();
+    if (result.current.waiting) wait();
     else playerAct(result);
     check();
   }
@@ -60,12 +60,16 @@ afterEach(() => {
 describe('useBotGame', () => {
   it('lets the seed decide who starts', () => {
     const player = render({ level: 'easy', seed: PLAYER_STARTS });
-    expect(player.result.current).toMatchObject({ thinking: false, level: 'easy' });
+    expect(player.result.current).toMatchObject({
+      waiting: false,
+      level: 'easy',
+      opponent: { name: 'Bot', bot: true },
+    });
     expect(player.result.current.view).toMatchObject({ seat: 0, current: 0 });
     player.unmount();
 
     const bot = render({ level: 'easy', seed: BOT_STARTS });
-    expect(bot.result.current.thinking).toBe(true);
+    expect(bot.result.current.waiting).toBe(true);
     expect(bot.result.current.view.current).toBe(1);
   });
 
@@ -81,10 +85,10 @@ describe('useBotGame', () => {
     expect(loadGame()).not.toEqual(before);
 
     while (result.current.view.current === 1) {
-      expect(result.current.thinking).toBe(true);
+      expect(result.current.waiting).toBe(true);
       wait();
     }
-    expect(result.current.thinking).toBe(false);
+    expect(result.current.waiting).toBe(false);
     expect(result.current.view.turn).toBeGreaterThan(turn);
     expect(result.current.recent).toContainEqual(
       expect.objectContaining({ type: 'turnEnded', player: 1, next: 0 }),
@@ -94,7 +98,7 @@ describe('useBotGame', () => {
   it('starts the messages again with the next action of the player', () => {
     const { result } = render({ level: 'normal', seed: PLAYER_STARTS });
     finishPlayerTurn(result);
-    while (result.current.thinking) wait();
+    while (result.current.waiting) wait();
     playerAct(result);
     expect(result.current.recent.every((event) => !('player' in event) || event.player === 0)).toBe(
       true,
@@ -111,7 +115,7 @@ describe('useBotGame', () => {
     expect(draws()).toHaveLength(1);
     draw();
     expect(draws()).toHaveLength(2);
-    while (result.current.thinking) wait();
+    while (result.current.waiting) wait();
     expect(draws()).toHaveLength(2);
     draw();
     expect(draws()).toHaveLength(1);
@@ -130,13 +134,13 @@ describe('useBotGame', () => {
 
     wait();
     expect(result.current.recent).toContainEqual({ type: 'anotherTurn', player: 1 });
-    expect(result.current.thinking).toBe(true);
+    expect(result.current.waiting).toBe(true);
     const { turn } = result.current.view;
 
     wait();
     wait();
     expect(result.current.view.turn).toBeGreaterThan(turn);
-    expect(result.current.thinking).toBe(false);
+    expect(result.current.waiting).toBe(false);
   });
 
   it('gives the error of an action that is not allowed and keeps the game', () => {
@@ -169,11 +173,11 @@ describe('useBotGame', () => {
     ['the bot', BOT_STARTS],
   ])('goes on with the same game after a reload on the turn of %s', (_, seed) => {
     const first = render({ level: 'hard', seed });
-    const { view, thinking } = first.result.current;
+    const { view, waiting } = first.result.current;
     first.unmount();
 
     const { result } = render('saved');
-    expect(result.current).toMatchObject({ view, thinking, level: 'hard', recent: [] });
+    expect(result.current).toMatchObject({ view, waiting, level: 'hard', recent: [] });
   });
 
   it('goes on after a reload in the middle of the turn of the bot', () => {
@@ -223,7 +227,7 @@ describe('useBotGame', () => {
       });
       expect(botEvents).toBeGreaterThan(0);
       expect(result.current.view.result).not.toBeNull();
-      expect(result.current.thinking).toBe(false);
+      expect(result.current.waiting).toBe(false);
       expect(loadGame()?.state.result).toEqual(result.current.view.result);
     },
     60_000,

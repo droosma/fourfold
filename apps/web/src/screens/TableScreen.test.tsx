@@ -1,10 +1,10 @@
 import { createDeck, newGame, viewFor } from '@fourfold/engine';
-import type { GameEvent, GameState, PlayerState } from '@fourfold/engine';
+import type { GameEvent, GameState, PlayerIndex, PlayerState } from '@fourfold/engine';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { cardById } from '../cards/testCards';
 import { cardLabel } from '../cards/texts';
-import type { BotGame } from '../game/useBotGame';
+import type { TableGame } from '../table/tableGame';
 import { TableScreen } from './TableScreen';
 
 const deck = createDeck().cards;
@@ -14,7 +14,11 @@ const open = [deck[40]!, deck[60]!];
 
 type Changes = Partial<GameState> & { player?: Partial<PlayerState>; bot?: Partial<PlayerState> };
 
-function gameOf({ player, bot, ...changes }: Changes, game: Partial<BotGame>) {
+function gameOf(
+  { player, bot, ...changes }: Changes,
+  game: Partial<TableGame>,
+  seat: PlayerIndex = 0,
+) {
   const base = newGame('table', 0);
   const state: GameState = {
     ...base,
@@ -26,19 +30,19 @@ function gameOf({ player, bot, ...changes }: Changes, game: Partial<BotGame>) {
     ...changes,
   };
   return {
-    view: viewFor(state, 0),
-    level: 'normal' as const,
-    thinking: false,
+    view: viewFor(state, seat),
+    opponent: { name: 'Bot', bot: true },
+    waiting: false,
     recent: [],
     act: vi.fn(() => null),
     ...game,
   };
 }
 
-function show(changes: Changes = {}, game: Partial<BotGame> = {}) {
-  const props = { game: gameOf(changes, game), onHome: vi.fn(), onPlayAgain: vi.fn() };
+function show(changes: Changes = {}, game: Partial<TableGame> = {}, seat?: PlayerIndex) {
+  const props = { game: gameOf(changes, game, seat), onHome: vi.fn(), onPlayAgain: vi.fn() };
   const view = render(<TableScreen {...props} />);
-  const update = (after: Changes, more: Partial<BotGame> = {}) =>
+  const update = (after: Changes, more: Partial<TableGame> = {}) =>
     view.rerender(<TableScreen {...props} game={gameOf(after, more)} />);
   return { ...props, act: props.game.act, update, ...view };
 }
@@ -100,9 +104,9 @@ describe('TableScreen', () => {
     expect(screen.getByText('Draw 1 more card')).toBeDefined();
   });
 
-  it.each<[string, Changes, Partial<BotGame>]>([
+  it.each<[string, Changes, Partial<TableGame>]>([
     ['with 10 cards', { player: { hand: deck.slice(0, 10) } }, {}],
-    ['during the turn of the bot', { current: 1 }, { thinking: true }],
+    ['during the turn of the bot', { current: 1 }, { waiting: true }],
     ['after the end', { result: { scores: [0, 0], winners: [0, 1], reason: 'completed' } }, {}],
   ])('does not let the player draw %s', (_, changes, game) => {
     show(changes, game);
@@ -155,6 +159,46 @@ describe('TableScreen', () => {
     expect(screen.getByRole('status').textContent).toBe('The bot played Elk on the left.');
   });
 
+  describe('against a person', () => {
+    const opponent = { name: 'Ben', bot: false };
+    const saysBot = () => /\bbot\b/i.test(document.body.innerHTML);
+
+    it('names them in the tab, the empty forest, the status and the message', () => {
+      const recent: GameEvent[] = [{ type: 'handSwapped', player: 1 }];
+      show({ current: 1 }, { opponent, waiting: true, recent });
+      press('Ben, 0 trees, 7 cards, 0 points');
+      expect(screen.getByText('Ben has no trees yet.')).toBeDefined();
+      expect(screen.getByText('Ben is playing…')).toBeDefined();
+      expect(screen.getByRole('status').textContent).toBe('Ben swapped their hand.');
+      expect(saysBot()).toBe(false);
+    });
+
+    it('names them in the result', () => {
+      show({ result: { scores: [0, 0], winners: [1], reason: 'completed' } }, { opponent });
+      expect(screen.getByRole('dialog', { name: 'Ben wins' })).toBeDefined();
+      expect(screen.getByRole('region', { name: 'Ben' })).toBeDefined();
+      expect(saysBot()).toBe(false);
+    });
+
+    it('shows the own side of seat 1 on the first tab', () => {
+      const forests: Changes = {
+        player: { forest: [{ cardId: 't', kind: 'yew', guests: {} }] },
+        bot: { forest: [{ cardId: 'u', kind: 'alder', guests: {} }] },
+      };
+      const recent: GameEvent[] = [
+        { type: 'played', player: 0, cardId: null, as: { type: 'bare' }, paid: [] },
+      ];
+      show({ ...forests, current: 1 }, { opponent, recent }, 1);
+      const forest = () => within(screen.getByRole('region', { name: 'Forest' }));
+      expect(button(/^You, 1 tree, 7 cards, /).getAttribute('aria-pressed')).toBe('true');
+      expect(forest().getByRole('button', { name: /^Alder/ })).toBeDefined();
+      expect(within(handRegion()).getAllByRole('button')).toHaveLength(7);
+      expect(screen.getByRole('status').textContent).toBe('Ben played a bare tree.');
+      press(/^Ben/);
+      expect(forest().getByRole('button', { name: /^Yew/ })).toBeDefined();
+    });
+  });
+
   it('goes home', () => {
     const { onHome } = show();
     press('Home');
@@ -190,14 +234,14 @@ describe('TableScreen', () => {
     it('gives the focus to the status line when the draw button is off', () => {
       const { update } = show();
       press(cardLabel(open[1]!));
-      update({ current: 1, floor: [open[0]!] }, { thinking: true });
+      update({ current: 1, floor: [open[0]!] }, { waiting: true });
       expect(document.activeElement?.textContent).toContain('The bot is playing');
     });
 
     it('closes when the bot takes the card and stays closed when the card comes back', () => {
-      const { update } = show({ current: 1 }, { thinking: true });
+      const { update } = show({ current: 1 }, { waiting: true });
       press(cardLabel(open[1]!));
-      update({ current: 1, floor: [open[0]!] }, { thinking: true });
+      update({ current: 1, floor: [open[0]!] }, { waiting: true });
       expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull();
       update({});
       expect(screen.queryByRole('button', { name: 'Take this card' })).toBeNull();
@@ -213,8 +257,8 @@ describe('TableScreen', () => {
       expect(document.activeElement).not.toBe(button(cardLabel(open[1]!)));
     });
 
-    it.each<[string, Changes, Partial<BotGame>]>([
-      ['the bot plays', { current: 1 }, { thinking: true }],
+    it.each<[string, Changes, Partial<TableGame>]>([
+      ['the bot plays', { current: 1 }, { waiting: true }],
       ['the first draw is done', { step: 'second-draw' }, {}],
     ])('keeps the card and the tab on a press on the hand while %s', (_, changes, game) => {
       show(changes, game);

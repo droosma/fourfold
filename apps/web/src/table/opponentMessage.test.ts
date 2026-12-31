@@ -2,7 +2,7 @@ import { createDeck } from '@fourfold/engine';
 import type { GameEvent } from '@fourfold/engine';
 import { describe, expect, it } from 'vitest';
 import { cardWith } from '../cards/testCards';
-import { botMessage } from './botMessage';
+import { opponentMessage } from './opponentMessage';
 
 const alder = cardWith('alder');
 const morel = createDeck().cards.find((c) => c.type === 'guests' && c.halves[1].kind === 'morel')!;
@@ -16,7 +16,7 @@ const played = (cardId: string | null, as: 'tree' | 'bare'): GameEvent => ({
   paid: [],
 });
 
-describe('botMessage', () => {
+describe('opponentMessage', () => {
   it.each<[string, GameEvent[], string]>([
     ['nothing', [], ''],
     ['two draws', [pileDraw, pileDraw], 'The bot drew 2 cards from the pile.'],
@@ -64,6 +64,21 @@ describe('botMessage', () => {
       'You got 1 card. The bot drew 1 card from the pile.',
     ],
   ])('tells of %s', (_, events, message) => {
-    expect(botMessage(events, 1).toLowerCase()).toBe(message.toLowerCase());
+    expect(opponentMessage(events, 1, 'The bot').toLowerCase()).toBe(message.toLowerCase());
+  });
+
+  it('calls a person by name, also when the own seat is 1', () => {
+    const events: GameEvent[] = [
+      { type: 'handSwapped', player: 0 },
+      { type: 'drew', player: 0, source: 'pile', card: null },
+      { type: 'drew', player: 0, source: 'floor', card: alder },
+      { type: 'played', player: 0, cardId: alder.id, as: { type: 'tree' }, paid: [] },
+      { type: 'gained', player: 0, reason: 'effect', cards: 2 },
+      { type: 'anotherTurn', player: 0 },
+      { type: 'gained', player: 1, reason: 'effect', cards: [morel] },
+    ];
+    expect(opponentMessage(events, 0, 'Ben')).toBe(
+      'Ben swapped their hand. Ben drew 1 card from the pile. Ben took Alder from the forest floor. Ben played Alder. Ben got 2 cards. Ben gets another turn. You got 1 card.',
+    );
   });
 });
