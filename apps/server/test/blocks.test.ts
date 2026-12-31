@@ -384,9 +384,7 @@ describe('a rematch vote from before a block', () => {
   it('is taken back by a block from another game of the two', async () => {
     const room = await votedRoom();
     const [ana, bo] = room.players;
-    const { gameId } = await (
-      await call('POST', '/api/games', ana)
-    ).json<{ gameId: string }>();
+    const { gameId } = await (await call('POST', '/api/games', ana)).json<{ gameId: string }>();
     const clients = [];
     for (const player of [ana, bo]) {
       const client = await connect(gameId, player);
