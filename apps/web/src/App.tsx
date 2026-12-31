@@ -5,6 +5,7 @@ import { newSeed } from './game/newSeed';
 import { useBotGame } from './game/useBotGame';
 import type { BotLevel } from './botLevel';
 import { HomeScreen } from './screens/HomeScreen';
+import { GamesScreen } from './screens/GamesScreen';
 import { TableScreen } from './screens/TableScreen';
 import { GameScreen } from './screens/GameScreen';
 import { AppFrame } from './ui/AppFrame';
@@ -14,12 +15,14 @@ import { InvitedScreen } from './screens/InvitedScreen';
 import { NewGameScreen } from './screens/NewGameScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 
-export type Route = 'home' | 'bot' | 'new' | 'online' | 'invited' | 'rules' | 'profile' | 'signin';
+export type Route =
+  'home' | 'bot' | 'new' | 'games' | 'online' | 'invited' | 'rules' | 'profile' | 'signin';
 
 const HASHES: Record<Exclude<Route, 'online' | 'invited' | 'signin'>, string> = {
   home: '#/',
   bot: '#/bot',
   new: '#/new',
+  games: '#/games',
   rules: '#/rules',
   profile: '#/profile',
 };
@@ -34,6 +37,7 @@ function routeOf(hash: string): Route {
   if (hash === HASHES.bot || lacksGameId(hash)) return 'bot';
   if (gameIdOf(hash)) return isInvite(hash) ? 'invited' : 'online';
   if (hash === HASHES.new) return 'new';
+  if (hash === HASHES.games) return 'games';
   if (hash === HASHES.rules) return 'rules';
   if (hash === HASHES.profile) return 'profile';
   if (isSignInHash(hash)) return 'signin';
@@ -71,6 +75,9 @@ export function App() {
   const [start, setStart] = useState<GameProps['start']>('saved');
   const [round, setRound] = useState(0);
   const resume = useCallback(() => setStart('saved'), []);
+  const openGame = (id: string) => {
+    window.location.hash = `#/game/${id}`;
+  };
   useEffect(() => {
     if (lacksGameId(hash)) window.location.replace(HASHES.bot);
   }, [hash]);
@@ -85,9 +92,8 @@ export function App() {
           }}
           onContinue={() => go('bot')}
           onPlayWithSomeone={() => go('new')}
-          onOpenGame={(id) => {
-            window.location.hash = `#/game/${id}`;
-          }}
+          onOpenGame={openGame}
+          onGames={() => go('games')}
           onRules={() => go('rules')}
           onProfile={() => go('profile')}
         />
@@ -114,6 +120,7 @@ export function App() {
         />
       )}
       {route === 'new' && <NewGameScreen onHome={() => go('home')} />}
+      {route === 'games' && <GamesScreen onHome={() => go('home')} onOpenGame={openGame} />}
       {route === 'rules' && <RulesScreen onBack={() => go('home')} />}
       {route === 'profile' && <ProfileScreen onHome={() => go('home')} />}
       {route === 'signin' && <SignInScreen {...readSignInHash(hash)} onHome={() => go('home')} />}

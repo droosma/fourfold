@@ -11,6 +11,7 @@ function show(saved = false) {
     onContinue: vi.fn(),
     onPlayWithSomeone: vi.fn(),
     onOpenGame: vi.fn(),
+    onGames: vi.fn(),
     onRules: vi.fn(),
     onProfile: vi.fn(),
   };
@@ -120,6 +121,31 @@ describe('HomeScreen', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Waiting for someone/ }));
     fireEvent.click(screen.getByRole('button', { name: /Game with Ben.*Your turn/ }));
     expect(onOpenGame.mock.calls).toEqual([['a'], ['b']]);
+  });
+
+  it.each([
+    [1, '1 game waits for you'],
+    [2, '2 games wait for you'],
+  ])('says that %i of the games wait and leads to them', async (count, text) => {
+    noteSignedIn(true);
+    const item = { pace: 'live', openedAt: 1, endsAt: 2, opponent: 'Ben' };
+    const open = Array.from({ length: count + 1 }, (_, index) => ({
+      ...item,
+      gameId: `${index}`,
+      yourTurn: index < count,
+    }));
+    fakeServer({ 'GET /api/me/games': () => Response.json({ finished: [], open }) });
+    onTestFinished(() => void vi.unstubAllGlobals());
+
+    const { onGames } = show();
+
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(text) }));
+    expect(onGames).toHaveBeenCalledOnce();
+  });
+
+  it('offers no list of games to who never signed in here', () => {
+    show();
+    expect(screen.queryByRole('button', { name: /My games/ })).toBeNull();
   });
 
   it('says so when the games do not load', async () => {

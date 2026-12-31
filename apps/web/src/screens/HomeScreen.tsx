@@ -14,6 +14,7 @@ type Props = {
   onContinue(): void;
   onPlayWithSomeone(): void;
   onOpenGame(gameId: string): void;
+  onGames(): void;
   onRules(): void;
   onProfile(): void;
 };
@@ -37,12 +38,15 @@ export function HomeScreen({
   onContinue,
   onPlayWithSomeone,
   onOpenGame,
+  onGames,
   onRules,
   onProfile,
 }: Props) {
   const [level, setLevel] = useState(loadLevel);
   const [signedInBefore] = useState(wasSignedIn);
-  const games = useMyGames(signedInBefore);
+  const { games, failed } = useMyGames(signedInBefore);
+  const open = games?.open ?? [];
+  const waiting = open.filter((game) => game.yourTurn).length;
 
   const choose = (next: BotLevel) => {
     setLevel(next);
@@ -56,10 +60,10 @@ export function HomeScreen({
         <h1>Fourfold</h1>
       </header>
       <div className={styles.menu}>
-        {games.status === 'failed' && <p role="status">Your games did not load.</p>}
-        {games.status === 'ready' && games.open.length > 0 && (
+        {failed && wasSignedIn() && <p role="status">Your games did not load.</p>}
+        {open.length > 0 && (
           <ul className={styles.games} aria-label="Open games">
-            {games.open.map((game) => (
+            {open.map((game) => (
               <li key={game.gameId}>
                 <button
                   type="button"
@@ -72,6 +76,16 @@ export function HomeScreen({
               </li>
             ))}
           </ul>
+        )}
+        {signedInBefore && (
+          <button type="button" className={buttons.button} onClick={onGames}>
+            My games
+            {waiting > 0 && (
+              <span className={styles.waiting}>
+                {waiting === 1 ? '1 game waits for you' : `${waiting} games wait for you`}
+              </span>
+            )}
+          </button>
         )}
         <div className={styles.levels} role="group" aria-label="Bot level">
           {BOT_LEVELS.map((option) => (

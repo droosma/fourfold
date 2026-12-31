@@ -54,11 +54,12 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile** and the open games |
+| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile**, the open games and, after a sign-in, **My games** with how many games wait for you |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
 | New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
 | Online game | `#/game/<id>` | the table of a game against a person. See [an online game](#an-online-game) |
+| My games | `#/games` | the open and the finished games. See [my games](#my-games) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
 | Profile | `#/profile` | the name of the player, **Change name**, **Sign out**, **Delete account** and the offer to [install the app](#install-on-the-home-screen). See [sign-in](web/sign-in.md#the-profile) |
 | Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
@@ -164,6 +165,21 @@ Home lists the open games, with **Your turn** or **Their turn**. A game before t
 deal shows **Share the link** while nobody else has a seat, and else
 **Not started**. Tap a game to open it. When the list cannot load, Home says so.
 
+### My games
+
+`#/games` shows the games of the signed-in player. A signed-out player signs in first
+and comes back.
+
+- **Open** has the games where it is your turn first. In each part the game with the
+  least time left comes first. A row has the other player, Live or Anytime and the time
+  left. Tap a row to open the game.
+- A game that waits for its link also has **Share the link** and **Cancel game**, which
+  asks once.
+- **Finished** has the result and both scores, your score first.
+
+The list loads again when the page comes back. When a load fails, the screen says so and
+has **Try again**.
+
 ### The invite link
 
 The link shows that it is a game of Fourfold and whether it is Live or Anytime, with
@@ -179,7 +195,7 @@ All folders are in `apps/web/src`.
 | Path | Content |
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
-| `screens/` | the home, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
+| `screens/` | the home, my games, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, and the sheets for the name and to delete the account |
 | `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |
