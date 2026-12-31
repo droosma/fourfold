@@ -40,14 +40,18 @@ curl http://localhost:5173/api/health
 | `POST /api/auth/signout` | 204: ends the session |
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt }` |
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
-| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends) and the [rematch](#rematches) requests of the player, takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
+| `DELETE /api/me` | 204: removes the player, the identities and the sessions, removes the [friendships and requests](#friends), the [blocks](#blocks) and the [rematch](#rematches) requests of the player, takes the player out of the [finished games](#finished-games), or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
 | `GET /api/me/games` | 200 `{ open, finished, rematches }`: the [open games](#open-games), the last [finished games](#finished-games) and the [rematch](#rematches) requests, with `Cache-Control: no-store` |
 | `GET /api/me/stats` | 200: the [statistics](#statistics) of the player, with `Cache-Control: no-store` |
 | `GET /api/me/friends` | 200 `{ friends, requests }`: the [friends](#friends) and the requests that wait for you, with `Cache-Control: no-store` |
 | `POST /api/me/friends/:id` | 204: accepts a [friend](#friends) request, 404 without one, 409 `{ error, player }` at a limit |
 | `DELETE /api/me/friends/:id` | 204: declines a request or ends a friendship, or 404 without either |
+| `POST /api/me/blocks` with `{ gameId }` | 204: [blocks](#blocks) the other player of the game, 400 for a bad body, 404 when you have no seat in a dealt game, 409 `{ error }`: `player-gone` or `too-many-blocks` |
+| `DELETE /api/me/blocks` with `{ gameId }` | 204: takes back the [block](#blocks) of the other player of the game, or 400, 404 or 409 as for `POST` |
+| `GET /api/me/blocks` | 200 `{ blocks }`: the [blocks](#blocks) of the player, with `Cache-Control: no-store` |
+| `DELETE /api/me/blocks/:id` | 204: takes back the [block](#blocks) with that id, or 404 |
 | `GET /api/games/:id/friend` | 200 `{ friend }`: `friend`, `asked` or `none` for the other player of the game, or 404 |
-| `POST /api/games/:id/friend` | 200 `{ friend }`: `asked` or `friend`, 404 when you have no seat in a dealt game, 409 `{ error: 'player-gone' }`, or 409 `{ error, player }` at a limit |
+| `POST /api/games/:id/friend` | 200 `{ friend }`: `asked` or `friend`, 404 when you have no seat in a dealt game, 409 `{ error }`: `player-gone` or `blocked`, or 409 `{ error, player }` at a limit |
 | `POST /api/games` with `{ pace? }` | 201 `{ gameId }`, 400 for a bad body, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
 | `POST /api/games/:id/rematch` | 200 `{ gameId }` of the [rematch](#rematches), 404 without a request to accept, 409 `{ error, player }` when a player cannot start, 503 `{ error: 'unavailable' }` when the database or the new room fails |
 | `DELETE /api/games/:id/rematch` | 204: declines a [rematch](#rematches) request, or 404 without one |
@@ -277,6 +281,25 @@ Each item of `friends` and `requests` has an `id` and a `name`. The id is that o
 the friendship: no reply has the id of a player. `friends` is by name, and
 `requests` has the newest first.
 
+## Blocks
+
+A player blocks the other player of a dealt game, during the game or after it. A
+running game goes on. A block ends the friendship, the open requests between the
+two and the [rematch](#rematches) request of the blocked player. No answer tells
+the blocked player about the block:
+
+- A friend request of the blocked player is stored as declined and reads as
+  `asked`. The [limits](#friends) apply as before.
+- A later rematch request of the blocked player waits until its time is over. The
+  blocker does not see it and cannot accept it with the rematch routes.
+
+The player who blocked cannot ask the blocked player to be friends: the answer is
+409 `{ error: 'blocked' }`. A rematch request from that player operates as usual.
+
+A player has at most 200 blocks. Each item of `blocks` has an `id`, the `name` of
+the blocked player and `blockedAt` in epoch milliseconds, newest first. The `id`
+is that of the block: no reply has the id of a player.
+
 ## Statistics
 
 `GET /api/me/stats` counts all saved games of the signed-in player. It takes no
@@ -339,6 +362,7 @@ are in `apps/server/migrations`.
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
 | `rematch_invites` | one row for each rematch request that waits: the finished game, who asks, who is asked, the pace and the times |
 | `friendships` | one row for each pair of players with a friend request or a friendship: who asked, who is asked, when, and `asked`, `friends` or `declined` |
+| `blocks` | one row for each block: its id, who blocked, who is blocked and when |
 | `open_games` | one row for each player of an open game: the pace, the turn and the end of the turn |
 | `games` | one row for each [finished game](#finished-games): the pace, the times of the deal and of the end, who started and how it ended |
 | `game_players` | one row for each seat of a finished game: the player or nothing, `won`, `lost` or `draw`, and the summary as JSON |

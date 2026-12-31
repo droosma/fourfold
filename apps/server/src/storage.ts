@@ -15,6 +15,7 @@ export type Rematch = {
   askedAt: number;
   gameId?: string;
   retryAt?: number;
+  hiddenFrom?: PlayerIndex;
 };
 
 export type Room = {

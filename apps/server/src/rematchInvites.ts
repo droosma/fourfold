@@ -1,5 +1,7 @@
 import type { Pace, RematchItem } from '@fourfold/protocol';
 
+import { hasBlockedSql } from './blocks.js';
+
 export type RematchInvite = {
   gameId: string;
   askerId: string;
@@ -19,7 +21,7 @@ export async function putRematchInvite(
       .prepare(
         `INSERT OR REPLACE INTO rematch_invites
            (game_id, asker_id, asked_id, pace, asked_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE NOT ${hasBlockedSql('?3', '?2')}`,
       )
       .bind(gameId, askerId, askedId, pace, askedAt, expiresAt),
   ]);

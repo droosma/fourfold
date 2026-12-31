@@ -8,7 +8,7 @@ import type { OpponentBody } from './room.js';
 
 const notFound = () => new Response('Not found', { status: 404 });
 
-async function opponentOf(
+export async function opponentOf(
   env: Env,
   gameId: string,
   playerId: string,
@@ -36,6 +36,7 @@ export async function postGameFriend(env: Env, gameId: string, player: Player): 
     return Response.json({ error: 'player-gone' }, { status: 409 });
   }
   const result = await askFriend(env.DB, player.id, opponentId, Date.now());
+  if (result === 'blocked') return Response.json({ error: 'blocked' }, { status: 409 });
   return typeof result === 'string'
     ? Response.json({ friend: result } satisfies FriendAsked)
     : Response.json(result, { status: 409 });
