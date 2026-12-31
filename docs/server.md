@@ -64,6 +64,7 @@ curl http://localhost:5173/api/health
 | `DELETE /api/me/blocks/:id` | 204: takes back the [block](#blocks) with that id, or 404 |
 | `POST /api/search` | 201 `{ state: 'matched', gameId }` or 202 `{ state: 'waiting', endsAt }` of a [search for an opponent](#search-for-an-opponent), 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails |
 | `DELETE /api/search` | 204: stops the waiting [search](#search-for-an-opponent), or 404 without one, also when it already found a game |
+| `GET /api/search/live` as a WebSocket | 101: a [live search](#live-search), 401 without a signed-in player, 403 from another origin |
 | `GET /api/games/:id/friend` | 200 `{ friend }`: `friend`, `asked` or `none` for the other player of the game, or 404 |
 | `POST /api/games/:id/friend` | 200 `{ friend }`: `asked` or `friend`, 404 when you have no seat in a dealt game, 409 `{ error }`: `player-gone` or `blocked`, or 409 `{ error, player }` at a limit |
 | `POST /api/games` with `{ pace?, friendshipId? }` | 201 `{ gameId }`, 400 for a bad body, 404 `{ error: 'not-a-friend' }`, 409 `{ error: 'too-many-games' }` at the limit, 409 `{ error: 'already-invited', gameId }` while the two have an [invite](#invites), 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
@@ -430,6 +431,48 @@ seconds. Its alarm also matches when 24 hours of a wait are over, and after a bl
 back.
 
 The player who waited gets a [notification](#what-a-player-is-told).
+
+## Live search
+
+`GET /api/search/live` is a WebSocket. It finds an opponent for a `live` game, for
+a player who has time now. The search lasts while the page keeps the connection.
+The server sends these messages, whose shapes are in
+`packages/protocol/src/search.ts`:
+
+| Message | Meaning |
+| --- | --- |
+| `{ type: 'searching', waitedMs }` | the search waits, for `waitedMs` already. Sent on connect, and again when a match did not start |
+| `{ type: 'nobody' }` | the search waited 60 seconds without a match. It stays open |
+| `{ type: 'matched', gameId }` | a game to [join](#online-games) within 15 seconds |
+| `{ type: 'refused', code }` | the search ended. The socket closes with the code 4000 |
+
+| `code` | Cause |
+| --- | --- |
+| `too-many-games` | the player is at the [limit of open games](#open-games) |
+| `replaced` | the player started a search on another page |
+| `not-joined` | the player did not join the matched game in time |
+| `unavailable` | the database fails or the account is gone |
+
+The order of the players, and the rules for [blocks](#blocks), for the last
+opponent and for [timeouts](#finished-games), are those of the
+[search for an opponent](#search-for-an-opponent), except that a player with 3
+timeouts is matched with everybody after 20 seconds.
+
+A live search does not count as an open game. The match adds the open game of
+both, and only when both are below the limit. Both must join within 15 seconds.
+Then the game starts and the server closes both sockets with the code 1000.
+Else the game goes without a result: who joined waits on with the time already
+waited, and the search of who did not ends.
+
+A page that closes the connection with the code 1000 or 1001 ends its search.
+After a lost connection, or one that a new version of the server closed, the
+search keeps its place for 60 seconds. A player has one live search: a newer
+connection replaces the older one and keeps the time waited. A live search can
+wait next to a [search for an opponent](#search-for-an-opponent). The server
+answers the text `ping` with `pong`.
+
+The instance `live` of the Durable Object `Matchmaker` holds the searches in its
+storage. When the room of a match cannot be made, it tries again after 5 seconds.
 
 ## Statistics
 

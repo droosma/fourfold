@@ -5,3 +5,4 @@ export * from './friends';
 export * from './games';
 export * from './push';
 export * from './server';
+export * from './search';
