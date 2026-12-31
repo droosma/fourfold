@@ -1,0 +1,85 @@
+import type { OpenGameItem } from '@fourfold/protocol';
+
+import { IDLE_GAME_MS } from './clock.js';
+
+export const MAX_OPEN_GAMES = 5;
+
+export const RENEW_AFTER_MS = 60 * 60 * 1000;
+
+const MAX_AGE_MS = IDLE_GAME_MS + RENEW_AFTER_MS;
+
+export async function claimOpenGame(
+  db: D1Database,
+  gameId: string,
+  playerId: string,
+  now: number,
+): Promise<boolean> {
+  const { meta } = await db
+    .prepare(
+      `INSERT OR IGNORE INTO open_games (game_id, player_id, opened_at)
+       SELECT ?1, ?2, ?3
+       WHERE (SELECT COUNT(*) FROM open_games
+              WHERE player_id = ?2 AND COALESCE(moved_at, opened_at) >= ?4) < ?5`,
+    )
+    .bind(gameId, playerId, now, now - MAX_AGE_MS, MAX_OPEN_GAMES)
+    .run();
+  if (meta.changes > 0) {
+    return true;
+  }
+  const there = await db
+    .prepare('SELECT 1 FROM open_games WHERE game_id = ? AND player_id = ?')
+    .bind(gameId, playerId)
+    .first();
+  return there !== null;
+}
+
+export async function followOpenGame(
+  db: D1Database,
+  gameId: string,
+  { movedAt, turnOf, endsAt }: { movedAt: number; turnOf: string; endsAt: number | null },
+): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE open_games SET moved_at = ?2, turn = (player_id = ?3), ends_at = ?4
+       WHERE game_id = ?1 AND (moved_at IS NULL OR moved_at <= ?2)`,
+    )
+    .bind(gameId, movedAt, turnOf, endsAt)
+    .run();
+}
+
+export async function removeOpenGame(db: D1Database, gameId: string): Promise<void> {
+  await db.prepare('DELETE FROM open_games WHERE game_id = ?').bind(gameId).run();
+}
+
+export async function listOpenGames(
+  db: D1Database,
+  playerId: string,
+  now: number,
+): Promise<OpenGameItem[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT mine.game_id AS gameId, mine.opened_at AS openedAt, players.name AS opponent,
+         mine.turn, mine.ends_at AS endsAt,
+         mine.moved_at IS NULL AND theirs.player_id IS NULL AS waits
+       FROM open_games mine
+       LEFT JOIN open_games theirs
+         ON theirs.game_id = mine.game_id AND theirs.player_id != mine.player_id
+       LEFT JOIN players ON players.id = theirs.player_id
+       WHERE mine.player_id = ?1 AND COALESCE(mine.moved_at, mine.opened_at) >= ?2
+       ORDER BY mine.opened_at DESC, mine.game_id`,
+    )
+    .bind(playerId, now - MAX_AGE_MS)
+    .all<{
+      gameId: string;
+      openedAt: number;
+      opponent: string | null;
+      turn: number | null;
+      endsAt: number | null;
+      waits: number;
+    }>();
+  return results.map(({ turn, waits, ...item }) => ({
+    ...item,
+    yourTurn: turn === 1,
+    ...(waits === 1 && { waits: 'link' as const }),
+  }));
+}

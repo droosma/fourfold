@@ -5,8 +5,16 @@ import type { GameEvent, PlayerIndex, Result } from '@fourfold/engine';
 import { parseClientMessage } from '@fourfold/protocol';
 import type { ClientMessage, ErrorCode, ServerMessage } from '@fourfold/protocol';
 
-import { IDLE_GAME_MS, LIVE_TURN_MS, deadlineAfter, nextAlarm } from './clock.js';
+import {
+  IDLE_GAME_MS,
+  LIVE_TURN_MS,
+  deadlineAfter,
+  nextAlarm,
+  roomEndsAt,
+  rowRetryDelay,
+} from './clock.js';
 import type { Env } from './env.js';
+import { RENEW_AFTER_MS, claimOpenGame, followOpenGame, removeOpenGame } from './openGames.js';
 import { answerPings } from './pings.js';
 import { createSeed } from './shuffle.js';
 import { type Room, type StoredGame, getGame, getRoom, putGame, putRoom } from './storage.js';
@@ -28,6 +36,8 @@ const ERROR_TEXT = {
   'bad-message': 'This message is not supported',
   'not-joined': 'Join the game first',
   'room-full': 'This game already has two players',
+  'too-many-games': 'You have too many open games',
+  unavailable: 'Try again in a moment',
   expired: 'This game is over',
   'not-started': 'The game has not started',
   'game-over': 'The game has ended',
@@ -51,7 +61,7 @@ const send = (ws: WebSocket, message: ServerMessage) => ws.send(JSON.stringify(m
 const sendError = (ws: WebSocket, code: keyof typeof ERROR_TEXT) =>
   send(ws, { type: 'error', code, message: ERROR_TEXT[code] });
 
-function refuse(ws: WebSocket, code: 'room-full' | 'expired'): void {
+function refuse(ws: WebSocket, code: 'room-full' | 'too-many-games' | 'expired'): void {
   sendError(ws, code);
   ws.close(1008, code);
 }
@@ -81,6 +91,8 @@ function claimTimeout(
 }
 
 export class GameRoom extends DurableObject<Env> {
+  private unlisted = false;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     answerPings(ctx);
@@ -121,6 +133,7 @@ export class GameRoom extends DurableObject<Env> {
     if (seat === null) {
       if (intent?.type === 'join') {
         await this.ctx.blockConcurrencyWhile(() => this.join(ws, player));
+        await this.followChange();
       } else {
         sendError(ws, 'not-joined');
       }
@@ -128,6 +141,7 @@ export class GameRoom extends DurableObject<Env> {
       ws.serializeAttachment({ player, seat, hidden: intent.hidden } satisfies Attachment);
     } else if (intent && intent.type !== 'join') {
       await this.ctx.blockConcurrencyWhile(() => this.move(ws, seat, intent));
+      await this.followChange();
     } else {
       sendError(ws, 'bad-message');
     }
@@ -146,17 +160,27 @@ export class GameRoom extends DurableObject<Env> {
       const room = await getRoom(this.ctx.storage);
       if (room) {
         const now = Date.now();
-        const due = nextAlarm(room, (await getGame(this.ctx.storage)) ?? null, now);
-        if (due > now) {
-          await this.ctx.storage.setAlarm(due);
+        const game = (await getGame(this.ctx.storage)) ?? null;
+        if (roomEndsAt(room, game) > now) {
+          if (game?.rowDue && game.rowDue.at <= now) {
+            this.unlisted = true;
+          } else {
+            await this.ctx.storage.setAlarm(nextAlarm(room, game, now));
+          }
           return;
         }
       }
       await this.expire();
     });
+    await this.followChange();
   }
 
   private async expire(): Promise<void> {
+    try {
+      await removeOpenGame(this.env.DB, this.ctx.id.toString());
+    } catch (error) {
+      console.error('could not remove the open game', error);
+    }
     await this.ctx.storage.deleteAll();
     for (const socket of this.ctx.getWebSockets()) {
       if (socket.readyState === WebSocket.READY_STATE_OPEN) {
@@ -200,6 +224,9 @@ export class GameRoom extends DurableObject<Env> {
     } else if (room.seats[1].playerId === player.id) {
       seat = 1;
     } else if (room.seats[1].playerId === null) {
+      if (!(await this.takePlace(ws, room.gameId, player.id))) {
+        return;
+      }
       seat = 1;
       room.seats[1] = { playerId: player.id, name: player.name, connected: true };
       const now = Date.now();
@@ -235,6 +262,75 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
+  private async takePlace(ws: WebSocket, gameId: string, playerId: string): Promise<boolean> {
+    try {
+      if (await claimOpenGame(this.env.DB, gameId, playerId, Date.now())) {
+        return true;
+      }
+      refuse(ws, 'too-many-games');
+    } catch (error) {
+      console.error('could not add the open game', error);
+      sendError(ws, 'unavailable');
+      ws.close(1011, 'unavailable');
+    }
+    return false;
+  }
+
+  private async followChange(): Promise<void> {
+    if (this.unlisted) {
+      this.unlisted = false;
+      await this.followRows();
+    }
+  }
+
+  // D1 is not awaited inside `blockConcurrencyWhile`, so that it cannot hold back the game.
+  private async followRows(): Promise<void> {
+    const room = await getRoom(this.ctx.storage);
+    const game = await getGame(this.ctx.storage);
+    if (!room || !game) {
+      return;
+    }
+    const { movedAt, deadline } = game;
+    let written = true;
+    try {
+      if (game.state.result) {
+        await removeOpenGame(this.env.DB, room.gameId);
+      } else {
+        await followOpenGame(this.env.DB, room.gameId, {
+          movedAt,
+          turnOf: room.seats[game.state.current].playerId!,
+          endsAt: deadline,
+        });
+      }
+    } catch (error) {
+      written = false;
+      console.error('could not update the open game', error);
+    }
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const current = await getGame(this.ctx.storage);
+      if (!current) {
+        return;
+      }
+      const next = { ...current };
+      if (!written) {
+        const attempts = (current.rowDue?.attempts ?? 0) + 1;
+        next.rowDue = { at: Date.now() + rowRetryDelay(attempts), attempts };
+      } else if (current.movedAt === movedAt && current.deadline === deadline) {
+        delete next.rowDue;
+        if (movedAt - (current.rowsRenewedAt ?? current.startedAt) >= RENEW_AFTER_MS) {
+          next.rowsRenewedAt = movedAt;
+        }
+      }
+      if (next.rowDue === current.rowDue && next.rowsRenewedAt === current.rowsRenewedAt) {
+        return;
+      }
+      await Promise.all([
+        putGame(this.ctx.storage, next),
+        this.ctx.storage.setAlarm(nextAlarm(room, next, Date.now())),
+      ]);
+    });
+  }
+
   private async deal(room: Room): Promise<void> {
     const [coin] = crypto.getRandomValues(new Uint8Array(1));
     const now = Date.now();
@@ -248,6 +344,7 @@ export class GameRoom extends DurableObject<Env> {
       putGame(this.ctx.storage, game),
       this.ctx.storage.setAlarm(nextAlarm(room, game, now)),
     ]);
+    this.unlisted = true;
     this.broadcast(room, game, []);
   }
 
@@ -281,6 +378,12 @@ export class GameRoom extends DurableObject<Env> {
       putGame(this.ctx.storage, after),
       this.ctx.storage.setAlarm(nextAlarm(room, after, now)),
     ]);
+    this.unlisted ||=
+      state.result !== null ||
+      after.rowDue !== undefined ||
+      after.deadline !== before.deadline ||
+      state.current !== before.state.current ||
+      now - (before.rowsRenewedAt ?? before.startedAt) >= RENEW_AFTER_MS;
     this.broadcast(room, after, events);
   }
 
@@ -313,6 +416,7 @@ export class GameRoom extends DurableObject<Env> {
         await this.disconnect(seat);
       }
     });
+    await this.followChange();
   }
 
   private async disconnect(seat: PlayerIndex): Promise<void> {
@@ -335,6 +439,7 @@ export class GameRoom extends DurableObject<Env> {
     const retimed =
       byDeploy && !game.state.result ? { ...game, deadline: Date.now() + LIVE_TURN_MS } : game;
     await Promise.all([putRoom(this.ctx.storage, room), putGame(this.ctx.storage, retimed)]);
+    this.unlisted ||= retimed !== game;
     this.showSeats(room, retimed, seat);
   }
 

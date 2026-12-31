@@ -39,7 +39,9 @@ curl http://localhost:5173/api/health
 | `POST /api/auth/signout` | 204: ends the session |
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt }` |
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
-| `DELETE /api/me` | 204: removes the player, the identities and the sessions |
+| `DELETE /api/me` | 204: removes the player, the identities and the sessions, or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
+| `GET /api/me/games` | 200 `{ open }`: the [open games](#open-games), with `Cache-Control: no-store` |
+| `POST /api/games` | 201 `{ gameId }`, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails |
 
 The sign-out route and the `/api/me` routes answer 401 without a signed-in player.
 A request that changes something needs the `Origin` header of the app, else the
@@ -48,8 +50,29 @@ answer is 403. The app is at `APP_ORIGIN`, or else at the origin of the request.
 
 A name is 1 to 20 characters after trimming.
 
-The server also has the routes `/api/games` for online play. This page does not
-describe them yet.
+The server also has the route `GET /api/games/:id`, a WebSocket for online play.
+This page does not describe its messages yet.
+
+## Open games
+
+A player has at most 5 open games. A game is open for its maker from the start,
+and for the other player from the join. It is not open after its end or after its
+room expires. A join of a sixth game gets the error `too-many-games`.
+
+Each item of `open` has these fields, newest first:
+
+| Field | Content |
+| --- | --- |
+| `gameId` | the id of the game |
+| `openedAt` | when the player got the seat, in epoch milliseconds |
+| `opponent` | the name of the other player, or `null` |
+| `yourTurn` | true when it is the turn of the player |
+| `endsAt` | when the time of the turn is over, or `null` before the deal |
+| `waits` | `link` while nobody else has a seat, else absent |
+
+The room writes these rows when the turn or its end changes. Another move writes
+them only after one hour. When the database fails, the game goes on and the room
+tries again later. A row without a move for 25 hours does not count.
 
 ## Sign in with Google
 
@@ -98,6 +121,7 @@ are in `apps/server/migrations`.
 | `players` | the id, the name, whether the player confirmed the name, and the time of creation |
 | `identities` | the Google or dev sign-in that belongs to a player |
 | `sessions` | the hash of the cookie, the player, and the times of creation and last renewal |
+| `open_games` | one row for each player of an open game: the pace, the turn and the end of the turn |
 
 `npm run dev` keeps the local database in `apps/server/.wrangler`. To start with
 an empty one, stop the server and run:

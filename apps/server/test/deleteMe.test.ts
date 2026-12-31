@@ -41,6 +41,9 @@ describe('DELETE /api/me', () => {
     const { identity, player, phone } = await accountWithTwoDevices();
     const other = await signIn();
     const secrets = [player.id, identity.subject];
+    await env.DB.prepare('INSERT INTO open_games (game_id, player_id, opened_at) VALUES (?, ?, ?)')
+      .bind('stale', player.id, Date.now() - 2 * DAY)
+      .run();
     const before = Object.values(await dump()).join();
     for (const secret of secrets) expect(before).toContain(secret);
 
@@ -49,7 +52,7 @@ describe('DELETE /api/me', () => {
     expect(response.status).toBe(204);
     expect(response.headers.get('Set-Cookie')).toMatch(/^__Host-fourfold=;.*Max-Age=0$/);
     const after = await dump();
-    expect(Object.keys(after).sort()).toEqual(['identities', 'players', 'sessions']);
+    expect(Object.keys(after).sort()).toEqual(['identities', 'open_games', 'players', 'sessions']);
     for (const [table, rows] of Object.entries(after)) {
       for (const secret of secrets) expect(rows, table).not.toContain(secret);
     }

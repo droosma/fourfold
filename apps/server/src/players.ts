@@ -99,6 +99,7 @@ export async function renamePlayer(
 export async function deletePlayer(db: D1Database, id: string): Promise<void> {
   await db.batch(
     [
+      'DELETE FROM open_games WHERE player_id = ?',
       'DELETE FROM sessions WHERE player_id = ?',
       'DELETE FROM identities WHERE player_id = ?',
       'DELETE FROM players WHERE id = ?',

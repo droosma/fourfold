@@ -1,12 +1,18 @@
-import { type Me, PatchMe } from '@fourfold/protocol';
+import { type Me, type MyGames, PatchMe } from '@fourfold/protocol';
 
 import type { Env } from './env.js';
+import { listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
 import { clearedSessionCookie, endSession } from './sessions.js';
 
 export function getMe({ id, name, nameChosen, createdAt }: Player): Response {
   const me: Me = { id, name, nameChosen, createdAt };
   return Response.json(me, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+export async function getMyGames(env: Env, player: Player): Promise<Response> {
+  const games: MyGames = { open: await listOpenGames(env.DB, player.id, Date.now()) };
+  return Response.json(games, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function patchMe(request: Request, env: Env, player: Player): Promise<Response> {
@@ -22,6 +28,9 @@ const signedOut = (setCookie: string) =>
   new Response(null, { status: 204, headers: { 'Set-Cookie': setCookie } });
 
 export async function deleteMe(env: Env, player: Player): Promise<Response> {
+  if ((await listOpenGames(env.DB, player.id, Date.now())).length > 0) {
+    return Response.json({ error: 'open-games' }, { status: 409 });
+  }
   await deletePlayer(env.DB, player.id);
   return signedOut(clearedSessionCookie());
 }
