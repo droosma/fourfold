@@ -1,0 +1,119 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakeServer, robin } from '../test/fakeServer';
+import { ProfileScreen } from './ProfileScreen';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const me = () => Response.json(robin);
+const done = () => new Response(null, { status: 204 });
+const broken = () => new Response(null, { status: 500 });
+const button = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name });
+const press = async (name: string) => fireEvent.click(await button(name));
+const alert = async () => (await screen.findByRole('alert')).textContent;
+const rename = async (name: string) => {
+  await press('Change name');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Display name' }), {
+    target: { value: name },
+  });
+  await press('Continue');
+};
+
+function show(routes: Parameters<typeof fakeServer>[0]) {
+  const calls = fakeServer({ 'GET /api/me': me, ...routes });
+  const onHome = vi.fn();
+  render(<ProfileScreen onHome={onHome} />);
+  return { calls, onHome };
+}
+
+const deletes = (calls: ReturnType<typeof fakeServer>) =>
+  calls.filter((call) => call.method === 'DELETE');
+
+describe('ProfileScreen', () => {
+  it('shows the new name after a rename', async () => {
+    show({ 'PATCH /api/me': () => Response.json({ ...robin, name: 'Sam' }) });
+    await rename('Sam');
+    expect(await screen.findByText('Sam')).toBeDefined();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the old name and says so when a rename fails', async () => {
+    show({ 'PATCH /api/me': broken });
+    await rename('Sam');
+    expect(await alert()).toContain('not saved');
+    await press('Cancel');
+    expect(screen.getByText('Robin')).toBeDefined();
+  });
+
+  it('signs out and leads Home', async () => {
+    const { onHome } = show({ 'POST /api/auth/signout': done });
+    await press('Sign out');
+    await waitFor(() => expect(onHome).toHaveBeenCalledOnce());
+    expect(screen.queryByText('Robin')).toBeNull();
+    expect(window.location.hash).toBe('');
+  });
+
+  it('stays and says so when the sign-out fails', async () => {
+    const { onHome } = show({ 'POST /api/auth/signout': broken });
+    await press('Sign out');
+    expect(await alert()).toContain('Sign-out did not work');
+    expect((await button('Sign out')).disabled).toBe(false);
+    expect(onHome).not.toHaveBeenCalled();
+  });
+
+  it('deletes only after a second press, then leads Home', async () => {
+    const { calls, onHome } = show({ 'DELETE /api/me': done });
+    await press('Delete account');
+    expect(screen.getByRole('dialog').textContent).toContain('name and your sign-in are deleted');
+    expect(deletes(calls)).toHaveLength(0);
+    await press('Delete my account');
+    await waitFor(() => expect(onHome).toHaveBeenCalledOnce());
+    expect(deletes(calls)).toHaveLength(1);
+    expect(window.location.hash).toBe('');
+  });
+
+  it.each([
+    ['Cancel', async () => press('Cancel')],
+    ['Escape', async () => void fireEvent.keyDown(document.body, { key: 'Escape' })],
+  ])('closes the delete sheet with %s', async (_, close) => {
+    const { calls } = show({});
+    await press('Delete account');
+    await close();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(deletes(calls)).toHaveLength(0);
+  });
+
+  it('cannot close the delete sheet while it deletes', async () => {
+    show({ 'DELETE /api/me': () => new Promise<Response>(() => {}) });
+    await press('Delete account');
+    await press('Delete my account');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeDefined();
+    expect((await button('Cancel')).disabled).toBe(true);
+    expect((await button('Delete my account')).disabled).toBe(true);
+  });
+
+  it('keeps the account and says so when the delete fails', async () => {
+    const { onHome } = show({ 'DELETE /api/me': broken });
+    await press('Delete account');
+    await press('Delete my account');
+    expect(await alert()).toContain('not deleted');
+    await press('Cancel');
+    expect(screen.getByText('Robin')).toBeDefined();
+    expect(onHome).not.toHaveBeenCalled();
+  });
+
+  it('goes to the sign-in and back when signed out', async () => {
+    show({ 'GET /api/me': () => new Response(null, { status: 401 }) });
+    await waitFor(() => expect(window.location.hash).toBe('#/signin?returnTo=%23%2Fprofile'));
+  });
+
+  it('offers to try again while the server is away', async () => {
+    let away = true;
+    show({ 'GET /api/me': () => (away ? broken() : me()) });
+    const retry = await button('Try again');
+    away = false;
+    fireEvent.click(retry);
+    expect(await screen.findByText('Robin')).toBeDefined();
+  });
+});

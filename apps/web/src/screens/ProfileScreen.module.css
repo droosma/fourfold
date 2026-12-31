@@ -1,0 +1,41 @@
+.screen {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px max(16px, env(safe-area-inset-bottom));
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.screen p {
+  margin: 0;
+}
+
+.screen .name {
+  margin: 8px 0;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.delete {
+  min-height: 44px;
+  margin-top: 24px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

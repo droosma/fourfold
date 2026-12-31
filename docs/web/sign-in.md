@@ -7,8 +7,8 @@ server. A player signs in only for something that needs an account.
 
 `#/signin?returnTo=<hash route>` opens the sign-in screen. When the player is signed
 in and has confirmed the name, the app replaces the address with `returnTo`. A
-`returnTo` that does not start with `#/` leads to Home. No screen links to the
-sign-in yet.
+`returnTo` that does not start with `#/` leads to Home. The profile sends a
+signed-out player to the sign-in.
 
 | Player state | What the screen shows |
 | --- | --- |
@@ -30,6 +30,17 @@ Other players see the display name of the account. After the first sign-in with 
 the name sheet shows with the suggested name. A name is 1 to 20 characters after
 trimming.
 
+## The profile
+
+**Profile** on Home opens `#/profile`. A signed-out player gets the sign-in screen
+and comes back after it.
+
+- **Change name** opens the name sheet. When the name is not saved, the old name
+  stays and the sheet says so.
+- **Sign out** ends the sign-in on this device and leads Home.
+- **Delete account** opens a sheet that names what goes. **Delete my account**
+  deletes the account and leads Home. **Cancel** and Escape close the sheet.
+
 ## Test players
 
 In a development build, when `GET /api/auth/config` says `dev: true`, as under
@@ -42,7 +53,7 @@ is for this tab only: each API call then has `dev=<name>`. Open the app at
 | Path in `apps/web/src` | Content |
 | --- | --- |
 | `data/api.ts` | `apiFetch`: `fetch` with a limit of 10 s to read and 15 s to change |
-| `data/player.ts` | `usePlayer()`: the state of the player, `rename`, `signOut` and `reload` |
+| `data/player.ts` | `usePlayer()`: the state of the player, `rename`, `signOut`, `deleteAccount` and `reload` |
 | `data/signInRoute.ts` | the sign-in address |
 
 The browser keeps the test player in `sessionStorage` under `fourfold.dev`. The sign-in

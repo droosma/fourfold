@@ -1,0 +1,9 @@
+.content {
+  display: grid;
+  gap: 8px;
+}
+
+.content h2,
+.content p {
+  margin: 0;
+}

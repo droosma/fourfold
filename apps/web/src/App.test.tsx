@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from './App';
 import { loadGame, saveGame } from './game/savedGame';
+import { fakeServer, robin } from './test/fakeServer';
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -12,6 +13,7 @@ describe('App', () => {
     ['#/', 'Fourfold'],
     ['#/game', 'Game'],
     ['#/rules', 'How to play'],
+    ['#/profile', 'Profile'],
     ['#/nowhere', 'Fourfold'],
   ])('shows for the hash "%s" the screen %s', async (hash, title) => {
     window.location.hash = hash;
@@ -22,6 +24,7 @@ describe('App', () => {
   it.each([
     ['Start a game', 'Game', '#/game', 'Home'],
     ['How to play', 'How to play', '#/rules', 'Back'],
+    ['Profile', 'Profile', '#/profile', 'Home'],
   ])('goes from "%s" to the page %s and back', async (action, title, hash, back) => {
     render(<App />);
     press(action);
@@ -52,6 +55,25 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeDefined();
     press('Home');
     expect(await heading('Fourfold')).toBeDefined();
+  });
+
+  it('shows the sign-in for a signed-out profile and comes back', async () => {
+    let signedIn = false;
+    fakeServer({
+      'GET /api/auth/config': () => Response.json({ dev: true }),
+      'GET /api/me': () => (signedIn ? Response.json(robin) : new Response(null, { status: 401 })),
+    });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+      sessionStorage.clear();
+    });
+    window.location.hash = '#/profile';
+    render(<App />);
+    expect(await heading('Sign in')).toBeDefined();
+    signedIn = true;
+    fireEvent.click(await screen.findByRole('button', { name: 'Play as Ana' }));
+    expect(await heading('Profile')).toBeDefined();
+    expect(window.location.hash).toBe('#/profile');
   });
 
   it('plays again at the same level with a new game', async () => {
