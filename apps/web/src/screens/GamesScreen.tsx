@@ -42,7 +42,7 @@ function LinkActions({ game, onChanged }: { game: OpenGameItem; onChanged(): voi
   const [failed, setFailed] = useState(false);
   const keep = useCallback(() => setAsking(false), []);
   const link = inviteLink(game.gameId, game.pace);
-  const invited = sentInvite(game.gameId);
+  const [invited] = useState(() => sentInvite(game.gameId));
   const mounted = useMounted();
 
   async function stop() {

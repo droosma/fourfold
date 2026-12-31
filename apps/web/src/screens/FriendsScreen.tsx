@@ -50,12 +50,13 @@ type FriendProps = { friend: FriendItem; busy: boolean; onEnd(): void };
 
 function Friend({ friend, busy, onEnd }: FriendProps) {
   const [asking, setAsking] = useState(false);
-  const [kept, setKept] = useState(false);
+  const [returnTo, setReturnTo] = useState<'play' | 'end' | null>(null);
   const [choosing, setChoosing] = useState(false);
   const {
     invite,
     busy: inviting,
     message,
+    clear,
   } = useInvite(RETURN_TO, (gameId) => {
     window.location.hash = `#/game/${gameId}`;
   });
@@ -69,6 +70,7 @@ function Friend({ friend, busy, onEnd }: FriendProps) {
             type="button"
             className={buttons.go}
             aria-label={`Play with ${friend.name}`}
+            autoFocus={returnTo === 'play'}
             disabled={busy}
             onClick={() => setChoosing(true)}
           >
@@ -78,7 +80,7 @@ function Friend({ friend, busy, onEnd }: FriendProps) {
             type="button"
             className={buttons.button}
             aria-label={`End friendship with ${friend.name}`}
-            autoFocus={kept}
+            autoFocus={returnTo === 'end'}
             disabled={busy}
             onClick={() => setAsking(true)}
           >
@@ -88,13 +90,21 @@ function Friend({ friend, busy, onEnd }: FriendProps) {
       )}
       {choosing && (
         <div className={styles.choice}>
-          <PaceChoice disabled={inviting} onChange={(pace) => void invite(friend, pace)} />
+          <PaceChoice
+            autoFocus
+            disabled={inviting}
+            onChange={(pace) => void invite(friend, pace)}
+          />
           <p role="alert">{message}</p>
           <button
             type="button"
             className={buttons.button}
             disabled={inviting}
-            onClick={() => setChoosing(false)}
+            onClick={() => {
+              clear();
+              setChoosing(false);
+              setReturnTo('play');
+            }}
           >
             Back
           </button>
@@ -121,7 +131,7 @@ function Friend({ friend, busy, onEnd }: FriendProps) {
               autoFocus
               onClick={() => {
                 setAsking(false);
-                setKept(true);
+                setReturnTo('end');
               }}
             >
               Keep

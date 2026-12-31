@@ -59,5 +59,7 @@ export function useInvite(returnTo: string, open: (gameId: string) => void) {
     );
   }
 
-  return { invite, busy, message };
+  const clear = () => setMessage(null);
+
+  return { invite, busy, message, clear };
 }

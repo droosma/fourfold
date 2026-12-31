@@ -83,14 +83,14 @@ export function InviteOver({ sent, refusal, onHome }: OverProps) {
   const { invite, busy, message } = useInvite(`#/game/${gameId}`, (next) =>
     window.location.replace(`#/game/${next}`),
   );
-  const [declined] = useState(
-    () => refusal === 'invite-declined' || (refusal === 'expired' && Date.now() < endsAt),
-  );
+  const [text] = useState(() => {
+    if (refusal === 'invite-declined') return `${name} cannot play now.`;
+    if (refusal === 'expired' && Date.now() < endsAt) return 'The invite is over.';
+    return `${name} did not answer.`;
+  });
   return (
     <Notice onHome={onHome}>
-      <p role="alert">
-        {name} {declined ? 'cannot play now.' : 'did not answer.'}
-      </p>
+      <p role="alert">{text}</p>
       <p role="status">{message}</p>
       <button
         type="button"

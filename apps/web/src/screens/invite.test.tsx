@@ -162,6 +162,65 @@ describe('invite a friend', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/game/def'));
   });
 
+  it.each([
+    ['before', 60_000, 'The invite is over.'],
+    ['after', -1, 'Ben did not answer.'],
+  ])('says why an invite that expired %s its end time is gone', async (_, left, text) => {
+    invited(Date.now() + left);
+    show('#/game/abc');
+    const socket = await join();
+    socket.receive({ type: 'error', code: 'expired', message: 'over' });
+    expect((await screen.findByRole('alert')).textContent).toBe(text);
+  });
+
+  it('keeps the invite when it cannot be taken back', async () => {
+    invited();
+    show('#/game/abc', {
+      'DELETE /api/games/abc/invite': () => new Response(null, { status: 500 }),
+    });
+    await join();
+    await press('Cancel invite');
+    expect(await screen.findByText('Could not cancel. Try again.')).toBeDefined();
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel invite' });
+    expect(button.disabled).toBe(false);
+    expect(sentInvite('abc')).not.toBeNull();
+  });
+
+  it('asks to sign in again when the session ends before the cancel', async () => {
+    invited();
+    show('#/game/abc', {
+      'DELETE /api/games/abc/invite': () => new Response(null, { status: 401 }),
+    });
+    await join();
+    await press('Cancel invite');
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/signin/));
+    expect(sentInvite('abc')).not.toBeNull();
+  });
+
+  it('asks to sign in again when the session ends before the invite', async () => {
+    show('#/new', { 'POST /api/games': () => new Response(null, { status: 401 }) });
+    await press('Invite Ben');
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/signin/));
+  });
+
+  it('says on Play with someone that the friends did not load', async () => {
+    show('#/new', { 'GET /api/me/friends': () => new Response(null, { status: 500 }) });
+    expect(await screen.findByText('Your friends did not load.')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Get a link' })).toBeDefined();
+  });
+
+  it('moves the focus with the choice and drops the old message', async () => {
+    show('#/friends', { 'POST /api/games': refused(500, 'broken') });
+    await press('Play with Ben');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Live' }));
+    await press('Live');
+    await screen.findByText('Could not send the invite. Try again.');
+    await press('Back');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Play with Ben' }));
+    await press('Play with Ben');
+    expect(screen.queryByText('Could not send the invite. Try again.')).toBeNull();
+  });
+
   it('forgets the invite when the game starts', async () => {
     invited();
     show('#/game/abc');
@@ -203,6 +262,7 @@ describe('invite a friend', () => {
     expect(screen.getByText('Ben can then no longer join.')).toBeDefined();
     await press('Stop game');
     await waitFor(() => expect(sentInvite('abc')).toBeNull());
+    expect(screen.queryByRole('button', { name: /the link|Cancel game/ })).toBeNull();
   });
 
   it('forgets the invites at sign-out', async () => {
