@@ -193,12 +193,41 @@ describe('a rematch on the result', () => {
     await waitFor(() => expect(line()).toBe('Could not send your answer. Try again.'));
     expect(button('No thanks')).not.toBeNull();
   });
+
+  it.each<[string, () => void, string]>([
+    [
+      'the server has declined it',
+      () => gameOver({ rematchRefused: { reason: 'declined', seat: 0 } }),
+      'You declined the rematch.',
+    ],
+    [
+      'the connection drops',
+      () => act(() => last().drop(4000)),
+      'Not connected. A rematch is not possible now.',
+    ],
+  ])('stops saying the answer was not sent when %s', async (_, change, text) => {
+    fakeServer({ 'GET /api/me': signedIn, 'DELETE /api/games/old/rematch': status(500) });
+    await openResult();
+    gameOver({ rematchVotes: [false, true] });
+    await press('No thanks');
+    await waitFor(() => expect(line()).toBe('Could not send your answer. Try again.'));
+    change();
+    expect(line()).toBe(text);
+  });
+
+  it('asks to sign in when No thanks finds no session', async () => {
+    fakeServer({ 'GET /api/me': signedIn, 'DELETE /api/games/old/rematch': status(401) });
+    await openResult();
+    gameOver({ rematchVotes: [false, true] });
+    await press('No thanks');
+    await waitFor(() => expect(window.location.hash).toBe('#/signin?returnTo=%23%2Fgame%2Fold'));
+  });
 });
 
 describe.each([
-  ['Home', '#/'],
-  ['My games', '#/games'],
-])('a request that waits on %s', (_, hash) => {
+  ['Home', '#/', '#/signin?returnTo=%23%2F'],
+  ['My games', '#/games', '#/signin?returnTo=%23%2Fgames'],
+])('a request that waits on %s', (_, hash, signInRoute) => {
   function show(routes: Parameters<typeof fakeServer>[0]) {
     noteSignedIn(true);
     const calls = fakeServer({ 'GET /api/me': signedIn, 'GET /api/me/games': games, ...routes });
@@ -232,6 +261,28 @@ describe.each([
     await press('Play');
     expect(await screen.findByText(text)).toBeDefined();
     expect(button('Play')).toBeNull();
+  });
+
+  it.each([
+    ['Play', 'POST /api/games/old/rematch'],
+    ['No thanks', 'DELETE /api/games/old/rematch'],
+  ])('asks to sign in when %s finds no session', async (name, route) => {
+    show({ [route]: status(401) });
+    await press(name);
+    await waitFor(() => expect(window.location.hash).toBe(signInRoute));
+  });
+
+  it.each([
+    ['Play', 'POST /api/games/old/rematch', status(404)],
+    ['No thanks', 'DELETE /api/games/old/rematch', status(204)],
+  ])('keeps the focus in place after %s', async (name, route, answer) => {
+    show({ [route]: answer });
+    const pressed = await screen.findByRole('button', { name });
+    const list = pressed.closest('[role="status"]');
+    pressed.focus();
+    fireEvent.click(pressed);
+    await waitFor(() => expect(button(name)).toBeNull());
+    expect(document.activeElement).toBe(list);
   });
 
   it('keeps the request when the answer was not sent', async () => {

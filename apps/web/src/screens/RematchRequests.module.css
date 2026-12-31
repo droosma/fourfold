@@ -3,7 +3,7 @@
   gap: 6px;
 }
 
-.requests:empty {
+.requests:empty:not(:focus) {
   display: none;
 }
 
