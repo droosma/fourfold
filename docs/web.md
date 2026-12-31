@@ -201,6 +201,11 @@ that you can leave. When the
 server gives no answer to the request for a game, the app does not ask again: Home
 lists the game if it was made.
 
+Home lists the open games, with **Your turn** or **Their turn**. A game with an invite
+shows **Waiting for** the name of the friend, with **Invite sent**. A game before the
+deal shows **Share the link** while nobody else has a seat, and else
+**Not started**. Tap a game to open it. When the list cannot load, Home says so.
+
 ### Invite a friend
 
 A player who has friends can invite one instead of sharing a link, in two places:
@@ -213,18 +218,14 @@ A player who has friends can invite one instead of sharing a link, in two places
 The waiting screen names the friend and shows the time that is left of the
 [invite](server.md#invites). **Cancel invite** takes it back. When the friend
 declines, the screen says that the friend cannot play now. When the time is over, it
-says that the friend did not answer. Both have a button that invites the friend again.
+says that the friend did not answer. When the invite ends before that time for another
+reason, it says that the invite is over. Each has a button that invites the friend again.
 
 When the two have an open invite already, the app opens that game and makes no second
 one. When the friend sent that invite, a line asks you to answer it first.
 
 The name of the friend is in this browser only. On another device, the waiting screen
 of the game shows the link, which only the invited friend can use.
-
-Home lists the open games, with **Your turn** or **Their turn**. A game with an invite shows **Waiting for** the name of the friend, with
-**Invite sent**. A game before the
-deal shows **Share the link** while nobody else has a seat, and else
-**Not started**. Tap a game to open it. When the list cannot load, Home says so.
 
 ### My games
 
