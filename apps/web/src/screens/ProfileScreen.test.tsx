@@ -45,6 +45,11 @@ describe('ProfileScreen', () => {
     expect(screen.getByText('Robin')).toBeDefined();
   });
 
+  it('links to the privacy page', () => {
+    show({});
+    expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy');
+  });
+
   it('signs out and leads Home', async () => {
     const { onHome } = show({ 'POST /api/auth/signout': done });
     await press('Sign out');

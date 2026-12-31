@@ -4,6 +4,7 @@ import { chooseTestPlayer, devSignInOffered } from '../data/api';
 import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
+import { PrivacyLink } from '../ui/PrivacyLink';
 import { NameSheet } from './NameSheet';
 import { ServerAway } from './ServerAway';
 import styles from './SignInScreen.module.css';
@@ -75,6 +76,7 @@ export function SignInScreen({ returnTo, failed, onHome }: Props) {
         <button type="button" className={buttons.button} onClick={onHome}>
           Home
         </button>
+        <PrivacyLink />
       </div>
       {state.status === 'signed-in' && !state.player.nameChosen && (
         <NameSheet initial={state.player.name} onSubmit={rename} onClose={onHome} />

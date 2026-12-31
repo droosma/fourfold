@@ -37,6 +37,13 @@ files of the new one. `public/recover.js` loads the page again after 2, 4 and 8
 seconds when the script or a style sheet does not load. Then it shows **Try
 again**. It never reloads a page that runs.
 
+`public/privacy.html` is the page at `/privacy`: what the site stores, for how long
+and how to delete it. It is a static page without scripts, with its own style in
+`public/privacy.css`, and it opens without an account. The sign-in screen and
+Profile link to it. `npm test` fails when a migration makes a table that the test of
+the page does not name. Change the page when the server or the browser starts to
+keep something else.
+
 `public/404.html` is the page for an address that does not exist. `npm run preview`
 does not use it for such an address.
 

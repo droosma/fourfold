@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
+import { PrivacyLink } from '../ui/PrivacyLink';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { NameSheet } from './NameSheet';
 import { ServerAway } from './ServerAway';
@@ -101,6 +102,7 @@ export function ProfileScreen({ onHome }: Props) {
           )}
         </>
       )}
+      <PrivacyLink />
       {deleting && (
         <DeleteAccountSheet
           onDelete={() => leave(deleteAccount)}
