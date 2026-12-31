@@ -4,7 +4,12 @@ import type { ServerMessage } from '@fourfold/protocol';
 
 import type { Room, StoredGame } from './storage.js';
 
-export function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): ServerMessage {
+export function stateFor(
+  room: Room,
+  game: StoredGame,
+  seat: PlayerIndex,
+  lastMoves: GameEvent[] = [],
+): ServerMessage {
   const [first, second] = room.seats;
   return {
     type: 'state',
@@ -15,6 +20,7 @@ export function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): Serve
     ],
     deadline: game.deadline,
     msLeft: game.deadline === null ? null : Math.max(0, game.deadline - Date.now()),
+    ...(lastMoves.length > 0 && { lastMoves: eventsFor(lastMoves, seat) }),
   };
 }
 
@@ -23,12 +29,13 @@ export function messagesFor(
   game: StoredGame,
   events: GameEvent[],
   seat: PlayerIndex,
+  lastMoves?: GameEvent[],
 ): ServerMessage[] {
   const messages: ServerMessage[] = [];
   if (events.length > 0) {
     messages.push({ type: 'events', events: eventsFor(events, seat) });
   }
-  messages.push(stateFor(room, game, seat));
+  messages.push(stateFor(room, game, seat, lastMoves));
   const { result } = game.state;
   if (result) {
     messages.push({

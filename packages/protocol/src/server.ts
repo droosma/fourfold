@@ -149,6 +149,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
     deadline: Time.nullable(),
     /** The time left until the deadline when the server sent this message. */
     msLeft: z.number().int().nonnegative().nullable(),
+    /** What the other player did since your last turn: only in a relaxed game, after `join`. */
+    lastMoves: z.array(GameEvent).optional(),
   }),
   z.object({ type: z.literal('events'), events: z.array(GameEvent) }),
   z.object({

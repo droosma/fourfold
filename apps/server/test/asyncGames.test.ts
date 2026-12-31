@@ -1,17 +1,21 @@
-import { chooseAction, viewFor } from '@fourfold/engine';
-import type { PlayerIndex } from '@fourfold/engine';
+import { chooseAction, eventsFor, viewFor } from '@fourfold/engine';
+import type { GameEvent, PlayerIndex } from '@fourfold/engine';
 import { MyGames } from '@fourfold/protocol';
-import { SELF, runDurableObjectAlarm } from 'cloudflare:test';
+import type { ClientMessage } from '@fourfold/protocol';
+import { SELF, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RELAXED_IDLE_GAME_MS, RELAXED_LINK_MS, RELAXED_TURN_MS } from '../src/clock.js';
 import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.js';
 import { deletePlayer } from '../src/players.js';
+import { movesSince } from '../src/room.js';
+import { appendEvent, listEvents } from '../src/storage.js';
 import {
   ORIGIN,
   type SignedIn,
   connect,
+  dealtRoom,
   nextOf,
   readStorage,
   roomOf,
@@ -80,18 +84,44 @@ async function dealt() {
 
 const stored = async (game: Game) => (await readStorage(game.stub)).game!;
 
+async function act(
+  client: Awaited<ReturnType<typeof sit>>,
+  action: Extract<ClientMessage, { type: 'act' }>['action'],
+) {
+  client.send(JSON.stringify({ type: 'act', action }));
+  const { events } = await nextOf(client, 'events');
+  await nextOf(client, 'state');
+  return events as GameEvent[];
+}
+
+async function drawTurn(game: Game) {
+  const { state } = await stored(game);
+  const client = await sit(game, game.players[state.current]);
+  await nextOf(client, 'state');
+  const events = [
+    ...(await act(client, { type: 'draw', source: 'pile' })),
+    ...(await act(client, { type: 'draw', source: 'pile' })),
+  ];
+  await leave(game, client);
+  return events;
+}
+
 async function takeTurn(game: Game) {
   const { state } = await stored(game);
   const seat = state.current;
   const client = await sit(game, game.players[seat]);
   await nextOf(client, 'state');
   for (let current = state; current.turn === state.turn; current = (await stored(game)).state) {
-    const action = chooseAction(viewFor(current, seat), 'normal', 'async');
-    client.send(JSON.stringify({ type: 'act', action }));
-    await nextOf(client, 'events');
-    await nextOf(client, 'state');
+    await act(client, chooseAction(viewFor(current, seat), 'normal', 'async'));
   }
   await leave(game, client);
+}
+
+async function comeBack(game: Game, seat: PlayerIndex) {
+  const client = await sit(game, game.players[seat]);
+  const state = await nextOf(client, 'state');
+  await leave(game, client);
+  return state.lastMoves;
 }
 
 async function expectListed(game: Game) {
@@ -169,6 +199,7 @@ describe('a relaxed game', () => {
     for (let turns = 0; turns < 10; turns++) {
       advance(2 * DAY);
       await takeTurn(game);
+      expect((await stored(game)).deadline).toBe(now + RELAXED_TURN_MS);
       await expectListed(game);
     }
 
@@ -234,5 +265,74 @@ describe('a relaxed game', () => {
     await leave(game, client);
 
     expect((await stored(game)).deadline).toBe(deadline);
+  });
+});
+
+describe('the moves since your last turn', () => {
+  const other = (seat: PlayerIndex): PlayerIndex => (seat === 0 ? 1 : 0);
+
+  it('are what the other one did, without the cards you may not see', async () => {
+    const game = await dealt();
+    const first = (await stored(game)).state.current;
+    const events = await drawTurn(game);
+    advance(2 * DAY);
+
+    const lastMoves = await comeBack(game, other(first));
+
+    expect(lastMoves).toEqual(eventsFor(events, other(first)));
+    const draws = lastMoves!.filter((event) => event.type === 'drew');
+    expect(draws.map(({ card }) => card)).toEqual([null, null]);
+  });
+
+  it('start again after your own turn', async () => {
+    const game = await dealt();
+    const first = (await stored(game)).state.current;
+    expect(await comeBack(game, first)).toBeUndefined();
+    await drawTurn(game);
+    expect(await comeBack(game, first)).toBeUndefined();
+
+    const events = await drawTurn(game);
+
+    expect(await comeBack(game, first)).toEqual(eventsFor(events, first));
+    expect(await comeBack(game, other(first))).toBeUndefined();
+  });
+
+  it('hold each turn of the other one in a row, and none of your own', async () => {
+    const { stub } = await linked();
+    const extra: GameEvent[] = [
+      { type: 'anotherTurn', player: 1 },
+      { type: 'turnEnded', player: 1, next: 1 },
+    ];
+    const last: GameEvent[] = [{ type: 'turnEnded', player: 1, next: 0 }];
+    const own: GameEvent = { type: 'drew', player: 0, source: 'pile', card: null };
+
+    const moves = await runInDurableObject(stub, (_room, { storage }) => {
+      appendEvent(storage, 1, { seat: 0, events: [{ type: 'turnEnded', player: 0, next: 1 }] });
+      appendEvent(storage, 2, { seat: 1, events: extra });
+      appendEvent(storage, 3, { seat: 1, events: last });
+      appendEvent(storage, 4, { seat: 0, events: [own] });
+      return movesSince(storage, 0);
+    });
+
+    expect(moves).toEqual([...extra, ...last]);
+  });
+
+  it('are not told in a live game', async () => {
+    const { gameId, players, clients, states, stub } = await dealtRoom();
+    const first = states[0].view.current;
+    for (let draw = 0; draw < 2; draw++) {
+      clients[first]!.send(
+        JSON.stringify({ type: 'act', action: { type: 'draw', source: 'pile' } }),
+      );
+      await nextOf(clients[first]!, 'events');
+      await nextOf(clients[first]!, 'state');
+    }
+
+    const again = await connect(gameId, players[other(first)]);
+    again.join();
+    await nextOf(again, 'joined');
+
+    expect(await nextOf(again, 'state')).not.toHaveProperty('lastMoves');
+    expect(await runInDurableObject(stub, (_room, { storage }) => listEvents(storage))).toEqual([]);
   });
 });

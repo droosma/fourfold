@@ -92,7 +92,7 @@ The server sends:
 | --- | --- |
 | `joined` | `seat` (0 or 1), `gameId`, `pace` and `opponentName`, or `null` while the second seat is free. Then also `linkMsLeft`, the time left of the invite link |
 | `events` | `events`: what the last move did, as [`eventsFor`](engine.md#events) gives it to this seat |
-| `state` | `view` of this seat, `seats` (`name` and `connected` of each), `deadline` and `msLeft` |
+| `state` | `view` of this seat, `seats` (`name` and `connected` of each), `deadline` and `msLeft`. After a `join`, also [`lastMoves`](#reconnects) |
 | `gameOver` | `result`, `startedAt` and `endedAt` |
 | `error` | `code` and `message` |
 
@@ -136,6 +136,11 @@ count it down without a correct clock of its own.
 A lost connection never ends a game. A player who connects again and sends `join`
 gets the same seat, `joined`, and the running game as `state`, with `gameOver`
 after the end. The missed `events` are not sent again.
+
+In a `relaxed` game, that first `state` also has `lastMoves`: the events of the
+moves of the other player since the end of your last turn, as
+[`eventsFor`](engine.md#events) gives them to this seat. Two turns in a row are
+both in it. The field is absent when the other player did nothing since then.
 
 A player has one connection to a game. A newer one takes over, and the server closes
 the older one with the code 4000.
@@ -237,6 +242,9 @@ A room keeps its game in the storage of its Durable Object, not in D1:
 | --- | --- |
 | `room` | the game id, the pace, the times of creation and of the second seat, and for each seat the player id, the name at the time of the join, and whether it is connected |
 | `game` | the full state with the seed, the deadline, and the times of the deal and of the last move |
+
+A `relaxed` game also has the SQL table `events`: one row for each move, with the
+seat and the events of the move. `lastMoves` comes from it.
 
 Both also hold what the room needs to try a database write again. The room stores
 each change before it sends it. WebSockets hibernate, and an alarm ends the room.
