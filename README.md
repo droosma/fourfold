@@ -67,11 +67,14 @@ CI runs the same commands.
 
 ## Browser test
 
-`npm run e2e` starts the dev server and plays a full game in Chromium on each
-level of the bot: Easy on a screen of 320 x 568 px, Normal and Hard on
-360 x 640 px. Install the browser one time with
+`npm run e2e` starts the web app and the server and plays in Chromium: a full
+game on each level of the bot (Easy on a screen of 320 x 568 px, Normal and Hard
+on 360 x 640 px), one on the built site and a full online game between two
+browsers. It takes free ports and a new local database, which it removes
+afterwards. `WEB_PORT` and `SERVER_PORT` set the ports, and `BUILT_PORT` the
+port of the built site. Install the browser one time with
 `npx playwright install chromium`. In development only, `?seed=<text>` in the
-address gives the same game each time.
+address gives the same game against the bot each time.
 
 ## Balance report
 

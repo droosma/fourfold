@@ -210,11 +210,18 @@ play, but the game is not saved.
 
 - `npm test` runs the unit and screen tests, `apps/web/src/**/*.test.{ts,tsx}`, in
   jsdom.
-- `npm run e2e` runs `apps/web/e2e` in Chromium: a full game on each level of the
-  bot (Easy at 320 px wide, the others at 360 px), and a check for accessibility.
-  It also checks that the table of an online game fits at 320 x 568 px, with a
-  server that the test fakes.
-  One game runs on the built site with its headers, and fails on a console error.
-  See [README.md](../README.md#browser-test) to install the browser.
+- `npm run e2e` runs `apps/web/e2e` in Chromium, against the web app and the
+  server that it starts:
+  - a full game on each level of the bot (Easy at 320 px wide, the others at
+    360 px) and a check for accessibility. These tests block `/api`.
+  - one game on the built site with its headers, which fails on a console error.
+  - a check that the table of an online game fits at 320 x 568 px, with a server
+    that the test fakes.
+  - a full online game between two browsers at 360 x 640 px, from the link to the
+    result. It reloads one page and cuts one connection, and checks after each
+    move that both pages show the same scores.
+
+  `e2e/table.ts` holds the steps that play a card. See
+  [README.md](../README.md#browser-test) to install the browser.
 
 CI runs both.
