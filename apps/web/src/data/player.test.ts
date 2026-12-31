@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakePush } from '../test/fakePush';
 import { fakeServer, robin } from '../test/fakeServer';
 import { saveLinkCode, savedLinkCodes } from './friendLink';
 import { usePlayer } from './player';
@@ -13,6 +14,18 @@ async function load() {
 }
 
 describe('usePlayer', () => {
+  it('ends the notifications of this browser at sign-out', async () => {
+    const { registration, unsubscribe } = fakePush();
+    await registration.pushManager.subscribe();
+    fakeServer({
+      'GET /api/me': () => Response.json(robin),
+      'POST /api/auth/signout': () => new Response(null, { status: 204 }),
+    });
+    const player = await load();
+    await act(() => player.current.signOut());
+    await waitFor(() => expect(unsubscribe).toHaveBeenCalledOnce());
+  });
+
   it.each([
     ['signed-in', () => Response.json(robin)],
     ['signed-out', () => new Response(null, { status: 401 })],

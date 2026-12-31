@@ -10,6 +10,7 @@ import { useMounted } from '../ui/useMounted';
 import styles from './FriendsScreen.module.css';
 import page from './GamesScreen.module.css';
 import { FriendLinks } from './FriendLinks';
+import { NotificationSetting } from './NotificationSetting';
 import { PaceChoice } from './PaceChoice';
 import { ServerAway } from './ServerAway';
 
@@ -263,6 +264,7 @@ export function FriendsScreen({ onHome }: { onHome(): void }) {
         <>
           <FriendLinks playerId={state.player.id} onSignedOut={signIn} />
           <Friends />
+          <NotificationSetting playerId={state.player.id} />
         </>
       )}
     </div>

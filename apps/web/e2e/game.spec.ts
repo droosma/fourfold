@@ -149,6 +149,7 @@ test('the built site leads to the privacy page from sign-in and profile', async 
   );
 
   await page.route('**/api/me/blocks', (route) => route.fulfill({ json: { blocks: [] } }));
+  await page.route('**/api/push', (route) => route.fulfill({ json: { publicKey: null } }));
   let signs = 0;
   await page.route('**/api/me/games', (route) => {
     signs += 1;

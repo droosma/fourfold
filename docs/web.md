@@ -332,7 +332,8 @@ Profile shows the offer that fits the browser:
 
 A production build registers `public/sw.js`. It has no `fetch` handler and no
 cache, so each page and each call goes to the network and a new version shows at
-once. It does not show notifications yet.
+once. It shows the [notifications](server.md#notifications), and a tap on one opens
+the game, My games or Friends. Friends and Profile turn them on and off.
 
 ## Lost connections
 

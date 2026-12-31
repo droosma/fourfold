@@ -22,11 +22,11 @@ window.addEventListener('appinstalled', () => {
   keep(null);
 });
 
-const standalone = (): boolean =>
+export const standalone = (): boolean =>
   (navigator as { standalone?: boolean }).standalone === true ||
   window.matchMedia?.('(display-mode: standalone)').matches === true;
 
-const iphoneBrowser = (): boolean =>
+export const iphoneBrowser = (): boolean =>
   /iPhone|iPod/.test(navigator.userAgent) && navigator.userAgent.includes('Safari/');
 
 function installKind(): InstallKind {
@@ -62,4 +62,9 @@ export function registerServiceWorker(production: boolean): void {
   navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
     console.warn('The service worker did not register', error);
   });
+  navigator.serviceWorker.addEventListener?.('message', (event) => {
+    const data = event.data as { type?: unknown; hash?: unknown } | null;
+    if (data?.type === 'open' && typeof data.hash === 'string') window.location.hash = data.hash;
+  });
+  navigator.serviceWorker.startMessages?.();
 }

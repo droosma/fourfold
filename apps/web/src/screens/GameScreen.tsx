@@ -2,6 +2,7 @@ import type { ErrorCode } from '@fourfold/protocol';
 import { useEffect, useState } from 'react';
 import { forgetInvite, sentInvite } from '../data/invite';
 import { usePlayer } from '../data/player';
+import { closeGameNotifications } from '../data/push';
 import { signInHash } from '../data/signInRoute';
 import { useOnlineGame } from '../game/useOnlineGame';
 import { InviteOver, InviteWaiting, isInviteEnd, useTakeBack } from './InviteWaiting';
@@ -55,6 +56,15 @@ function OnlineGame({ gameId, onHome }: Props) {
   useEffect(() => {
     if (dealt) forgetInvite(gameId);
   }, [dealt, gameId]);
+
+  useEffect(() => {
+    const close = () => {
+      if (document.visibilityState !== 'hidden') void closeGameNotifications(gameId);
+    };
+    close();
+    document.addEventListener('visibilitychange', close);
+    return () => document.removeEventListener('visibilitychange', close);
+  }, [gameId]);
 
   useEffect(() => {
     if (rematchId) window.location.replace(`#/game/${rematchId}`);
