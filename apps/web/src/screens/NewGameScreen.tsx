@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createGame } from '../data/games';
+import { usePace } from '../data/pace';
 import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
+import buttons from '../ui/Button.module.css';
 import { Notice } from './Notice';
+import { PaceChoice } from './PaceChoice';
 import { ServerAway } from './ServerAway';
 
 const RETURN_TO = '#/new';
@@ -18,7 +21,8 @@ export function NewGameScreen({ onHome }: { onHome(): void }) {
   const mustSignIn =
     state.status === 'signed-out' || (state.status === 'signed-in' && !state.player.nameChosen);
   const ready = state.status === 'signed-in' && !mustSignIn;
-  const asked = useRef(false);
+  const [pace, setPace] = usePace();
+  const [asked, setAsked] = useState(false);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -32,25 +36,33 @@ export function NewGameScreen({ onHome }: { onHome(): void }) {
     if (mustSignIn) window.location.replace(signInHash(RETURN_TO));
   }, [mustSignIn]);
 
-  useEffect(() => {
-    if (!ready || asked.current) return;
-    asked.current = true;
-    void createGame().then((result) => {
+  function make() {
+    setAsked(true);
+    void createGame(pace).then((result) => {
       if (!mounted.current) return;
       if (result.ok) window.location.replace(`#/game/${result.gameId}`);
       else if (result.reason === 'signed-out') window.location.replace(signInHash(RETURN_TO));
       else setFailure(result.reason);
     });
-  }, [ready]);
+  }
 
   return (
-    <Notice onHome={onHome}>
+    <Notice title="Play with someone" onHome={onHome}>
       {state.status === 'unreachable' ? (
         <ServerAway onRetry={reload} />
       ) : failure ? (
         <p role="alert">{FAILURES[failure]}</p>
-      ) : (
+      ) : asked ? (
         <p role="status">Making your game…</p>
+      ) : ready ? (
+        <>
+          <PaceChoice pace={pace} onChange={setPace} />
+          <button type="button" className={buttons.go} onClick={make}>
+            Get a link
+          </button>
+        </>
+      ) : (
+        <p role="status">Loading…</p>
       )}
     </Notice>
   );

@@ -1,5 +1,5 @@
 import { MyGames } from '@fourfold/protocol';
-import type { OpenGameItem } from '@fourfold/protocol';
+import type { OpenGameItem, Pace } from '@fourfold/protocol';
 import { useEffect, useState } from 'react';
 import { apiFetch } from './api';
 import { noteSignedIn } from './signedIn';
@@ -43,12 +43,16 @@ export function forgetMadeGames(): void {
   }
 }
 
-export const inviteLink = (gameId: string) =>
-  `${location.origin}${location.pathname}#/game/${gameId}?invite=1`;
+export const inviteLink = (gameId: string, pace: Pace) =>
+  `${location.origin}${location.pathname}#/game/${gameId}?invite=1${pace === 'relaxed' ? '&pace=relaxed' : ''}`;
 
-export async function createGame(): Promise<CreateResult> {
+export async function createGame(pace: Pace): Promise<CreateResult> {
   try {
-    const response = await apiFetch('/api/games', { method: 'POST' });
+    const response = await apiFetch('/api/games', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ pace }),
+    });
     if (response.status === 401) return { ok: false, reason: 'signed-out' };
     if (response.status === 409) return { ok: false, reason: 'too-many-games' };
     if (!response.ok) return { ok: false, reason: 'failed' };

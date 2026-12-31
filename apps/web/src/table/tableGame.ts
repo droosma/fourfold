@@ -1,4 +1,5 @@
 import type { Action, ActionError, GameEvent, PlayerView } from '@fourfold/engine';
+import type { Pace } from '@fourfold/protocol';
 
 export type TableGame = {
   view: PlayerView;
@@ -11,6 +12,7 @@ export type TableGame = {
 };
 
 export type OnlineTable = {
+  pace: Pace;
   turnEndsAt: number | null;
   connected: boolean;
   opponentConnected: boolean;

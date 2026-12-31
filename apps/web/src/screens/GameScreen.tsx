@@ -52,7 +52,14 @@ function OnlineGame({ gameId, onHome }: Props) {
     );
   }
   if (!game && state.phase === 'waiting' && state.seat === 0 && state.opponentName === null) {
-    return <WaitingScreen gameId={gameId} linkEndsAt={state.linkEndsAt} onHome={onHome} />;
+    return (
+      <WaitingScreen
+        gameId={gameId}
+        pace={state.pace}
+        linkEndsAt={state.linkEndsAt}
+        onHome={onHome}
+      />
+    );
   }
   if (!game) {
     return (

@@ -164,6 +164,7 @@ test('two players play a full game from the link to the result', async ({ browse
   await ana.goto('/');
   await ana.getByRole('button', { name: 'Play with someone' }).click();
   await first.signIn('Ana');
+  await ana.getByRole('button', { name: 'Get a link' }).click();
   const link = await ana.getByText(/#\/game\/.+\?invite=1$/).innerText();
 
   await ben.goto(link);

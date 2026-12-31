@@ -1,0 +1,21 @@
+.choice {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.option {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.option[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.title {
+  font-weight: 800;
+}

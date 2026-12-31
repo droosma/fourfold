@@ -4,8 +4,8 @@ import { WaitingScreen } from './WaitingScreen';
 
 const MINUTE = 60_000;
 
-const show = (linkEndsAt: number | null) =>
-  render(<WaitingScreen gameId="abc" linkEndsAt={linkEndsAt} onHome={vi.fn()} />);
+const show = (linkEndsAt: number | null, pace: 'live' | 'relaxed' = 'live') =>
+  render(<WaitingScreen gameId="abc" pace={pace} linkEndsAt={linkEndsAt} onHome={vi.fn()} />);
 const text = () => screen.getByText(/^Send this link/).textContent;
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
@@ -32,6 +32,14 @@ describe('WaitingScreen', () => {
     expect(text()).toContain('The link has stopped working.');
     wait(MINUTE);
     expect(text()).toContain('The link has stopped working.');
+  });
+
+  it('counts the days of the link of an Anytime game', () => {
+    show(Date.now() + 7 * 24 * 60 * MINUTE, 'relaxed');
+    expect(text()).toContain('The link stops working in 7 days.');
+
+    wait(MINUTE);
+    expect(text()).toContain('The link stops working in 6 days.');
   });
 
   it('says nothing about the time when it does not know the end', () => {

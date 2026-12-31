@@ -11,6 +11,7 @@ const onHome = vi.fn();
 
 function show(changes: Partial<OnlineTable> = {}, waiting = false, seconds: number | null = 60) {
   const online: OnlineTable = {
+    pace: 'live',
     turnEndsAt: seconds === null ? null : Date.now() + seconds * 1000,
     connected: true,
     opponentConnected: true,
@@ -109,6 +110,19 @@ describe('the time of the turn', () => {
   it('cannot end the game without a connection', () => {
     show({ connected: false }, true, 0);
     expect(button('End the game').disabled).toBe(true);
+  });
+
+  it('shows days and hours in an Anytime game', () => {
+    show({ pace: 'relaxed' }, false, 3 * 24 * 60 * 60);
+    expect(screen.getByRole('timer').textContent).toBe('3 days left');
+    pass(1000);
+    expect(screen.getByRole('timer', { name: '2 days left in your turn' })).toBeDefined();
+  });
+
+  it('does not warn about the last seconds of an Anytime game', () => {
+    show({ pace: 'relaxed' }, false, 5);
+    expect(screen.getByRole('timer').textContent).toBe('less than 1 minute left');
+    expect(spoken()).not.toContain('Less than 10 seconds left in your turn.');
   });
 
   it('shows no time before the server sends one', () => {

@@ -15,7 +15,8 @@ function tableGameOf(
   act: TableGame['act'],
   ways: Pick<OnlineTable, 'claim' | 'resign'>,
 ): TableGame | null {
-  const { view, recent, opponentName, turnEndsAt, online, opponentConnected, pending } = state;
+  const { view, pace, recent, opponentName, turnEndsAt, online, opponentConnected, pending } =
+    state;
   if (!view) return null;
   return {
     view,
@@ -23,7 +24,7 @@ function tableGameOf(
     opponent: { name: opponentName ?? 'Opponent', bot: false },
     waiting: !view.result && view.current !== view.seat,
     act,
-    online: { turnEndsAt, connected: online, opponentConnected, pending, ...ways },
+    online: { pace, turnEndsAt, connected: online, opponentConnected, pending, ...ways },
   };
 }
 

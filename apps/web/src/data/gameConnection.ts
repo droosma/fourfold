@@ -1,6 +1,6 @@
 import type { GameEvent, GameResult, PlayerIndex, PlayerView } from '@fourfold/engine';
 import { parseServerMessage } from '@fourfold/protocol';
-import type { ClientMessage, ErrorCode, ServerMessage } from '@fourfold/protocol';
+import type { ClientMessage, ErrorCode, Pace, ServerMessage } from '@fourfold/protocol';
 import { wsUrl } from './api';
 import { createLiveSocket } from './liveSocket';
 
@@ -8,6 +8,7 @@ export type ConnectionState = {
   /** `refused` without a `refusal`: another page took over the seat. */
   phase: 'connecting' | 'waiting' | 'playing' | 'over' | 'refused';
   seat: PlayerIndex | null;
+  pace: Pace;
   opponentName: string | null;
   opponentConnected: boolean;
   view: PlayerView | null;
@@ -40,6 +41,7 @@ const MOVES: ReadonlySet<ClientMessage['type']> = new Set(['act', 'resign', 'cla
 export const UNCONNECTED: ConnectionState = {
   phase: 'connecting',
   seat: null,
+  pace: 'live',
   opponentName: null,
   opponentConnected: false,
   view: null,
@@ -89,6 +91,7 @@ export function createGameConnection(
         publish({
           phase: state.phase === 'connecting' ? 'waiting' : state.phase,
           seat: message.seat,
+          pace: message.pace,
           opponentName: message.opponentName,
           linkEndsAt: message.linkMsLeft === undefined ? null : Date.now() + message.linkMsLeft,
           online: true,

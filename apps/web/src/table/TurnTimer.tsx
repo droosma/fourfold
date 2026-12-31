@@ -1,10 +1,13 @@
+import type { Pace } from '@fourfold/protocol';
 import { useState, useSyncExternalStore } from 'react';
+import { formatTimeLeft } from '../data/relaxed';
 import buttons from '../ui/Button.module.css';
 import styles from './TurnTimer.module.css';
 
 export const URGENT_SECONDS = 10;
 
 type Props = {
+  pace: Pace;
   /** On the clock of this device. */
   endsAt: number;
   mine: boolean;
@@ -25,11 +28,12 @@ function useSecondsLeft(endsAt: number): number {
   );
 }
 
-export function TurnTimer({ endsAt, mine, opponent, blocked, onClaim }: Props) {
+export function TurnTimer({ pace, endsAt, mine, opponent, blocked, onClaim }: Props) {
   const seconds = useSecondsLeft(endsAt);
   const over = seconds === 0;
-  const urgent = !over && seconds < URGENT_SECONDS;
+  const urgent = pace === 'live' && !over && seconds < URGENT_SECONDS;
   const whose = mine ? 'your turn' : `the turn of ${opponent}`;
+  const long = pace === 'relaxed' ? `${formatTimeLeft(endsAt, Date.now())} left` : null;
 
   return (
     <div className={styles.turn}>
@@ -38,10 +42,14 @@ export function TurnTimer({ endsAt, mine, opponent, blocked, onClaim }: Props) {
       ) : (
         <span
           role="timer"
-          aria-label={`${seconds} ${seconds === 1 ? 'second' : 'seconds'} left in ${whose}`}
+          aria-label={
+            long
+              ? `${long} in ${whose}`
+              : `${seconds} ${seconds === 1 ? 'second' : 'seconds'} left in ${whose}`
+          }
           className={urgent ? styles.urgent : styles.time}
         >
-          {seconds} s
+          {long ?? `${seconds} s`}
         </span>
       )}
       {/* Its text changes only at a limit, so it is read out once. */}

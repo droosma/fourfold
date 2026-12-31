@@ -14,10 +14,10 @@ const signedIn = () => Response.json(robin);
 const signedOut = () => new Response(null, { status: 401 });
 const noGames = () => Response.json({ open: [] });
 
-async function joinAsMaker() {
+async function joinAsMaker(pace: 'live' | 'relaxed' = 'live') {
   await waitFor(() => expect(sockets).toHaveLength(1));
   sockets[0]!.open();
-  sockets[0]!.receive({ type: 'joined', seat: 0, gameId: 'abc', pace: 'live', opponentName: null });
+  sockets[0]!.receive({ type: 'joined', seat: 0, gameId: 'abc', pace, opponentName: null });
 }
 
 beforeEach(() => {
@@ -29,20 +29,58 @@ afterEach(() => {
   writeText.mockClear();
   vi.unstubAllGlobals();
   sessionStorage.clear();
+  localStorage.removeItem('fourfold.pace');
 });
 
 describe('play with someone', () => {
-  it('gets from Home to the link in one tap and copies it', async () => {
-    fakeServer({ 'GET /api/me': signedIn, 'POST /api/games': made });
+  it('gets from Home to the link in two taps and copies it', async () => {
+    const calls = fakeServer({ 'GET /api/me': signedIn, 'POST /api/games': made });
     render(<App />);
     await press('Play with someone');
+    await press('Get a link');
     await joinAsMaker();
+    expect(calls.find((call) => call.method === 'POST')!.body).toEqual({ pace: 'live' });
 
     const link = `${location.origin}/#/game/abc?invite=1`;
     expect(await screen.findByText(link)).toBeDefined();
     await press('Copy the link');
     expect(await screen.findByText('Link copied')).toBeDefined();
     expect(writeText).toHaveBeenCalledWith(link);
+  });
+
+  it('remembers the choice, which is Live the first time', async () => {
+    fakeServer({ 'GET /api/me': signedIn });
+    window.location.hash = '#/new';
+    const first = render(<App />);
+    const pressed = async (name: string) =>
+      (await screen.findByRole('button', { name })).getAttribute('aria-pressed');
+    expect(await pressed('Live')).toBe('true');
+    await press('Anytime');
+    first.unmount();
+
+    render(<App />);
+    expect(await pressed('Anytime')).toBe('true');
+    expect(await pressed('Live')).toBe('false');
+  });
+
+  it('makes an Anytime game, which the player can leave', async () => {
+    const calls = fakeServer({
+      'GET /api/me': signedIn,
+      'POST /api/games': made,
+      'GET /api/me/games': noGames,
+    });
+    window.location.hash = '#/new';
+    render(<App />);
+    await press('Anytime');
+    await press('Get a link');
+    await joinAsMaker('relaxed');
+
+    expect(calls.find((call) => call.method === 'POST')!.body).toEqual({ pace: 'relaxed' });
+    expect(await screen.findByText(`${location.origin}/#/game/abc?invite=1&pace=relaxed`));
+    expect(screen.getByText('You can leave, your game waits here.')).toBeDefined();
+    await press('Home');
+    expect(await heading('Fourfold')).toBeDefined();
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
   });
 
   it('shows the time that is left of the link', async () => {
@@ -91,6 +129,7 @@ describe('play with someone', () => {
     expect(await heading('Sign in')).toBeDefined();
     ana = true;
     await press('Play as Ana');
+    await press('Get a link');
     await waitFor(() => expect(window.location.hash).toBe('#/game/abc'));
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
   });
@@ -116,6 +155,7 @@ describe('play with someone', () => {
     });
     window.location.hash = '#/new';
     render(<App />);
+    await press('Get a link');
     expect(await screen.findByRole('alert')).toBeDefined();
     await press('Home');
     expect(await screen.findByRole('button', { name: /Waiting for someone/ })).toBeDefined();
@@ -129,6 +169,7 @@ describe('play with someone', () => {
     });
     window.location.hash = '#/new';
     render(<App />);
+    await press('Get a link');
     expect((await screen.findByRole('alert')).textContent).toMatch(/too many open games/);
   });
 
@@ -160,6 +201,17 @@ describe('play with someone', () => {
 describe('an invite link', () => {
   beforeEach(() => {
     window.location.hash = '#/game/abc?invite=1';
+  });
+
+  it.each([
+    ['', 'Live.', 'You are both here. 60 seconds per turn.'],
+    ['&pace=relaxed', 'Anytime.', 'Play when it suits you. Up to 3 days per turn.'],
+  ])('names the kind of game of a link with "%s"', async (words, kind, line) => {
+    window.location.hash = `#/game/abc?invite=1${words}`;
+    fakeServer({ 'GET /api/me/games': noGames });
+    render(<App />);
+    expect(await screen.findByText(kind)).toBeDefined();
+    expect(screen.getByText(kind).parentElement!.textContent).toBe(`${kind} ${line}`);
   });
 
   it('asks a signed-out visitor, and Play signs in and comes back to the game', async () => {
