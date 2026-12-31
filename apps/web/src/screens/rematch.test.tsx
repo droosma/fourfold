@@ -295,7 +295,7 @@ describe.each([
     let waits = true;
     show({
       'GET /api/me/games': () =>
-        Response.json({ open: [], finished: [], rematches: waits ? [request] : [] }),
+        Response.json({ open: [], finished: [], rematches: waits ? [request] : [], invites: [] }),
       'POST /api/games/old/rematch': status(503),
     });
     await press('Play');
