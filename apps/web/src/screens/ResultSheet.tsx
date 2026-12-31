@@ -14,6 +14,7 @@ import { sentenceName } from '../table/tableGame';
 import type { TableGame } from '../table/tableGame';
 import buttons from '../ui/Button.module.css';
 import { keepFocusInside } from '../ui/keepFocusInside';
+import { ResultRematch } from './ResultRematch';
 import styles from './ResultSheet.module.css';
 
 type Props = {
@@ -70,7 +71,7 @@ function reasonOf(
 }
 
 export function ResultSheet({ game, result, onPlayAgain, onLook, onHome }: Props) {
-  const { view, opponent } = game;
+  const { view, opponent, online } = game;
   const reason = reasonOf(result, view.seat, sentenceName(opponent));
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
@@ -129,6 +130,7 @@ export function ResultSheet({ game, result, onPlayAgain, onLook, onHome }: Props
           </section>
         ))}
         <div className={styles.actions}>
+          {online && <ResultRematch seat={view.seat} opponent={opponent.name} online={online} />}
           {onPlayAgain && (
             <button ref={first} type="button" className={buttons.go} onClick={onPlayAgain}>
               Play again

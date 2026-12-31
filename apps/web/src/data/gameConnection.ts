@@ -4,6 +4,14 @@ import type { ClientMessage, ErrorCode, Pace, ServerMessage } from '@fourfold/pr
 import { wsUrl } from './api';
 import { createLiveSocket } from './liveSocket';
 
+type GameOver = Extract<ServerMessage, { type: 'gameOver' }>;
+
+export type RematchState = {
+  votes: GameOver['rematchVotes'];
+  gameId: string | null;
+  refused?: GameOver['rematchRefused'];
+};
+
 export type ConnectionState = {
   /** `refused` without a `refusal`: another page took over the seat. */
   phase: 'connecting' | 'waiting' | 'playing' | 'over' | 'refused';
@@ -18,6 +26,7 @@ export type ConnectionState = {
   /** The end of the turn on the clock of this device, from the arrival of the state. */
   turnEndsAt: number | null;
   result: GameResult | null;
+  rematch: RematchState | null;
   /** The end of the invite link on the clock of this device, while nobody else has a seat. */
   linkEndsAt: number | null;
   /** False while there is no seat to send from. */
@@ -49,6 +58,7 @@ export const UNCONNECTED: ConnectionState = {
   deadline: null,
   turnEndsAt: null,
   result: null,
+  rematch: null,
   linkEndsAt: null,
   online: false,
   pending: false,
@@ -127,9 +137,14 @@ export function createGameConnection(
         });
         break;
       }
-      case 'gameOver':
+      case 'gameOver': {
         socket.answered();
+        const { rematchVotes: votes, rematchGameId, rematchRefused } = message;
+        /* Only the message of the refusal names it. A new request replaces it. */
+        const refused =
+          rematchRefused ?? (votes.some(Boolean) ? undefined : state.rematch?.refused);
         publish({
+          rematch: { votes, gameId: rematchGameId, refused },
           phase: 'over',
           recent,
           deadline: null,
@@ -138,6 +153,7 @@ export function createGameConnection(
           pending: false,
         });
         break;
+      }
       case 'error':
         socket.answered();
         if (FATAL_ERRORS.includes(message.code)) {

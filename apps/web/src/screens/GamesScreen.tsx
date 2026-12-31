@@ -8,6 +8,7 @@ import type { ShareOutcome } from '../data/shareLink';
 import { signInHash } from '../data/signInRoute';
 import buttons from '../ui/Button.module.css';
 import styles from './GamesScreen.module.css';
+import { RematchRequests } from './RematchRequests';
 import { REASONS } from './ResultSheet';
 import { ServerAway } from './ServerAway';
 import { StopGameSheet } from './StopGameSheet';
@@ -167,7 +168,7 @@ function Games({ onHome, onOpenGame, onSignedOut }: ListProps) {
         </>
       )}
       {!games && !failed && <p role="status">Loading your games…</p>}
-      {games && games.open.length === 0 && games.finished.length === 0 && (
+      {games && [games.open, games.finished, games.rematches].every(({ length }) => !length) && (
         <>
           <p>No games yet.</p>
           <button type="button" className={buttons.go} onClick={onHome}>
@@ -175,6 +176,12 @@ function Games({ onHome, onOpenGame, onSignedOut }: ListProps) {
           </button>
         </>
       )}
+      <RematchRequests
+        requests={games?.rematches ?? []}
+        returnTo={RETURN_TO}
+        onOpenGame={onOpenGame}
+        onChanged={reload}
+      />
       {games && games.open.length > 0 && (
         <OpenGames games={games.open} onOpenGame={onOpenGame} onChanged={reload} />
       )}

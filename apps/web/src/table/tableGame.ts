@@ -1,5 +1,7 @@
 import type { Action, ActionError, GameEvent, PlayerView } from '@fourfold/engine';
 import type { Pace } from '@fourfold/protocol';
+import type { RematchState } from '../data/gameConnection';
+import type { DeclineResult } from '../data/rematch';
 
 export type TableGame = {
   view: PlayerView;
@@ -20,6 +22,9 @@ export type OnlineTable = {
   pending: boolean;
   claim(): void;
   resign(): void;
+  rematch: RematchState | null;
+  askRematch(): void;
+  declineRematch(): Promise<DeclineResult>;
 };
 
 export const THE_BOT = 'The bot';
