@@ -102,6 +102,7 @@ export async function deletePlayer(db: D1Database, id: string, now: number): Pro
   const results = await db.batch(
     [
       'DELETE FROM open_games WHERE player_id = ?1',
+      'UPDATE game_players SET player_id = NULL WHERE player_id = ?1',
       'DELETE FROM sessions WHERE player_id = ?1',
       'DELETE FROM identities WHERE player_id = ?1',
       'DELETE FROM players WHERE id = ?1',

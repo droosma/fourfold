@@ -4,7 +4,15 @@ import { runDurableObjectAlarm } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 
 import { KEEP_FINISHED_MS } from '../src/clock.js';
-import { connect, createRoom, dealtRoom, nextOf, readStorage, setClock } from './helpers.js';
+import {
+  connect,
+  createRoom,
+  dealtRoom,
+  nextOf,
+  readStorage,
+  setClock,
+  untilSaved,
+} from './helpers.js';
 
 const START = 1_900_000_000_000;
 const SEATS = [0, 1] as const;
@@ -30,6 +38,7 @@ async function resigned(room: Dealt, loser: PlayerIndex) {
     await changeSeenBy(client);
     results.push(await nextOf(client, 'gameOver'));
   }
+  await untilSaved(room.stub);
   return results;
 }
 
@@ -54,6 +63,7 @@ describe('a game over two sockets', () => {
       await nextOf(room.clients[1]!, 'gameOver'),
     ];
 
+    await untilSaved(room.stub);
     const { game, alarm } = await readStorage(room.stub);
     expect(results[0]).toEqual({
       type: 'gameOver',

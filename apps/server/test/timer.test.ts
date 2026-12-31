@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { CLAIM_QUIET_MS, IDLE_GAME_MS, KEEP_FINISHED_MS, LIVE_TURN_MS } from '../src/clock.js';
-import { connect, createRoom, dealtRoom, nextOf, readStorage, setClock } from './helpers.js';
+import {
+  connect,
+  createRoom,
+  dealtRoom,
+  nextOf,
+  readStorage,
+  setClock,
+  untilSaved,
+} from './helpers.js';
 
 const START = 1_900_000_000_000;
 
@@ -51,6 +59,7 @@ async function expectTimeout(room: Started, endedAt: number) {
       endedAt,
     });
   }
+  await untilSaved(room.stub);
   expect((await readStorage(room.stub)).alarm).toBe(endedAt + KEEP_FINISHED_MS);
 }
 

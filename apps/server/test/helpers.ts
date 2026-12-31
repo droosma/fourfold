@@ -129,3 +129,6 @@ export async function dealtRoom() {
   const states = [await nextOf(creator, 'state'), await nextOf(guest, 'state')] as const;
   return { gameId, stub, players: [host, other] as const, clients: [creator, guest], states };
 }
+
+export const untilSaved = (stub: ReturnType<typeof roomOf>) =>
+  vi.waitFor(async () => expect((await readStorage(stub)).game!.unsaved).toBeUndefined());

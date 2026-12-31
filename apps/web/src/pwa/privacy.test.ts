@@ -13,6 +13,8 @@ const SENTENCE_OF_TABLE: Record<string, string> = {
   identities: 'The id that Google gives for your account.',
   sessions: 'Your sessions, one for each sign-in',
   open_games: 'A list of your open games',
+  games: 'The result of each finished game',
+  game_players: 'For each of its two players',
 };
 
 const tablesOf = (sql: string) =>

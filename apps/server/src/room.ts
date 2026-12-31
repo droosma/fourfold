@@ -17,6 +17,7 @@ import {
   turnMs,
 } from './clock.js';
 import type { Env } from './env.js';
+import { finishedGame, saveGame } from './games.js';
 import { RENEW_AFTER_MS, claimOpenGame, followOpenGame, removeOpenGame } from './openGames.js';
 import { answerPings } from './pings.js';
 import { getPlayer } from './players.js';
@@ -31,6 +32,7 @@ import {
   putGame,
   putRoom,
 } from './storage.js';
+import { turnsAfter } from './summary.js';
 import { messagesFor, stateFor } from './views.js';
 
 export type InitBody = { playerId: string; name: string; pace: Pace };
@@ -390,8 +392,10 @@ export class GameRoom extends DurableObject<Env> {
     const { movedAt, deadline } = game;
     let written = true;
     try {
-      if (game.state.result) {
+      const finished = finishedGame(room, game);
+      if (finished) {
         await removeOpenGame(this.env.DB, room.gameId);
+        await saveGame(this.env.DB, finished);
       } else {
         await followOpenGame(this.env.DB, room.gameId, {
           movedAt,
@@ -401,7 +405,7 @@ export class GameRoom extends DurableObject<Env> {
       }
     } catch (error) {
       written = false;
-      console.error('could not update the open game', error);
+      console.error('could not follow the game', room.gameId, error);
     }
     await this.ctx.blockConcurrencyWhile(async () => {
       const current = await getGame(this.ctx.storage);
@@ -414,6 +418,7 @@ export class GameRoom extends DurableObject<Env> {
         next.rowDue = { at: Date.now() + rowRetryDelay(attempts), attempts };
       } else if (current.movedAt === movedAt && current.deadline === deadline) {
         delete next.rowDue;
+        delete next.unsaved;
         if (movedAt - (current.rowsRenewedAt ?? current.startedAt) >= RENEW_AFTER_MS) {
           next.rowsRenewedAt = movedAt;
         }
@@ -436,6 +441,7 @@ export class GameRoom extends DurableObject<Env> {
       deadline: now + turnMs(room.pace),
       startedAt: now,
       movedAt: now,
+      turns: [0, 0],
     };
     await Promise.all([
       putGame(this.ctx.storage, game),
@@ -473,8 +479,14 @@ export class GameRoom extends DurableObject<Env> {
     }
     const { state, events } = applied.value;
     const room = (await getRoom(this.ctx.storage))!;
-    const moved: StoredGame = { ...before, state, movedAt: now };
+    const turns = turnsAfter(before.turns, state, events);
+    const moved: StoredGame = { ...before, state, movedAt: now, turns };
     const after: StoredGame = { ...moved, deadline: deadlineAfter(events, moved, now, room.pace) };
+    if (state.result) {
+      // The alarm saves the game when the room restarts before it is saved.
+      after.unsaved = true;
+      after.rowDue = { at: now + rowRetryDelay(1), attempts: 0 };
+    }
     if (room.pace === 'relaxed') {
       appendEvent(this.ctx.storage, now, { seat, events });
     }
