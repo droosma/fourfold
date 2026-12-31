@@ -96,3 +96,13 @@ export async function renamePlayer(
     .first<PlayerRow>();
   return row && toPlayer(row);
 }
+
+export async function deletePlayer(db: D1Database, id: string): Promise<void> {
+  await db.batch(
+    [
+      'DELETE FROM sessions WHERE player_id = ?',
+      'DELETE FROM identities WHERE player_id = ?',
+      'DELETE FROM players WHERE id = ?',
+    ].map((statement) => db.prepare(statement).bind(id)),
+  );
+}

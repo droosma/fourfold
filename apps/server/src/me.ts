@@ -1,0 +1,29 @@
+import { type Me, PatchMe } from '@fourfold/protocol';
+
+import type { Env } from './env.js';
+import { type Player, deletePlayer, renamePlayer } from './players.js';
+import { endSession } from './sessions.js';
+
+export function getMe({ id, name, nameChosen, createdAt }: Player): Response {
+  const me: Me = { id, name, nameChosen, createdAt };
+  return Response.json(me, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+export async function patchMe(request: Request, env: Env, player: Player): Promise<Response> {
+  const body = PatchMe.safeParse(await request.json().catch(() => undefined));
+  if (!body.success) {
+    return new Response('Bad request', { status: 400 });
+  }
+  const renamed = await renamePlayer(env.DB, player.id, body.data.name);
+  return renamed ? getMe(renamed) : new Response('Unauthorized', { status: 401 });
+}
+
+export async function deleteMe(request: Request, env: Env, player: Player): Promise<Response> {
+  await deletePlayer(env.DB, player.id);
+  return signOut(request, env);
+}
+
+export async function signOut(request: Request, env: Env): Promise<Response> {
+  const { setCookie } = await endSession(env.DB, request);
+  return new Response(null, { status: 204, headers: { 'Set-Cookie': setCookie } });
+}
