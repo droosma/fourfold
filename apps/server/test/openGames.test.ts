@@ -87,7 +87,15 @@ describe('GET /api/me/games', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({
       open: [
-        { gameId, openedAt: START, opponent: null, yourTurn: false, endsAt: null, waits: 'link' },
+        {
+          gameId,
+          pace: 'live',
+          openedAt: START,
+          opponent: null,
+          yourTurn: false,
+          endsAt: null,
+          waits: 'link',
+        },
       ],
     });
     expect(await openOf(await signIn())).toEqual([]);
@@ -103,6 +111,7 @@ describe('GET /api/me/games', () => {
         expect(await openOf(player)).toEqual([
           {
             gameId: room.gameId,
+            pace: 'live',
             openedAt: START,
             opponent: seat === 0 ? 'Bo' : 'Ana',
             yourTurn: seat === current,
@@ -217,7 +226,8 @@ describe('the limit of open games', () => {
   it('does not count a row of 25 hours ago', async () => {
     const ana = await signIn();
     await createMany(ana, MAX_OPEN_GAMES - 1);
-    await claimOpenGame(env.DB, 'old', ana.player.id, Date.now() - 25 * RENEW_AFTER_MS - 1);
+    const old = Date.now() - 25 * RENEW_AFTER_MS - 1;
+    await claimOpenGame(env.DB, 'old', ana.player.id, old, 'live');
 
     await createMany(ana, 1);
 

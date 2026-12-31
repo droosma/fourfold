@@ -17,7 +17,7 @@ describe('useOnlineGame', () => {
     const socket = sockets[0]!;
     act(() => {
       socket.open();
-      socket.receive({ type: 'joined', seat: 0, gameId: 'abc', opponentName: null });
+      socket.receive({ type: 'joined', seat: 0, gameId: 'abc', pace: 'live', opponentName: null });
     });
     act(() => result.current[name]());
     expect(socket.sent).toEqual([{ type: 'join' }, { type }]);

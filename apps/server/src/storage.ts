@@ -1,4 +1,5 @@
 import type { GameState } from '@fourfold/engine';
+import type { Pace } from '@fourfold/protocol';
 
 export type Seat = {
   playerId: string | null;
@@ -9,6 +10,7 @@ export type Seat = {
 
 export type Room = {
   gameId: string;
+  pace: Pace;
   createdAt: number;
   waitingSince?: number;
   removalFailures?: number;

@@ -29,13 +29,20 @@ describe('join', () => {
       type: 'joined',
       seat: 0,
       gameId,
+      pace: 'live',
       opponentName: null,
       linkMsLeft: JOIN_WAIT_MS,
     });
 
     const guest = await connect(gameId, await signIn(Date.now(), 'Bo'));
     guest.join();
-    expect(await guest.next()).toEqual({ type: 'joined', seat: 1, gameId, opponentName: 'Zoë 山' });
+    expect(await guest.next()).toEqual({
+      type: 'joined',
+      seat: 1,
+      gameId,
+      pace: 'live',
+      opponentName: 'Zoë 山',
+    });
 
     const states = [await nextOf(creator, 'state'), await nextOf(guest, 'state')] as const;
     const { game, alarm } = await readStorage(stub);

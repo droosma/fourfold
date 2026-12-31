@@ -42,7 +42,7 @@ curl http://localhost:5173/api/health
 | `PATCH /api/me` with `{ name }` | 200 with the new account, or 400 for a bad name |
 | `DELETE /api/me` | 204: removes the player, the identities and the sessions, or 409 `{ error: 'open-games' }` while the player has an [open game](#open-games) |
 | `GET /api/me/games` | 200 `{ open }`: the [open games](#open-games), with `Cache-Control: no-store` |
-| `POST /api/games` | 201 `{ gameId }`, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
+| `POST /api/games` with `{ pace? }` | 201 `{ gameId }`, 400 for a bad body, 409 `{ error: 'too-many-games' }` at the limit, 503 `{ error: 'unavailable' }` when the database fails, 500 when the room cannot be made |
 | `DELETE /api/games/:id/invite` | 204: ends a game that waits for its second player, 404 when the player has no seat in such a game, 409 when the second seat is taken |
 | `GET /api/games/:id` as a WebSocket | 101: the connection to an [online game](#online-games), or 404 for a text that is not a game id |
 
@@ -59,8 +59,17 @@ A name is 1 to 20 characters after trimming.
 Each game has its own room, the Durable Object `GameRoom`. The server decides each
 move with [the engine](engine.md). The maker gets the first seat from
 `POST /api/games`. Both players then connect to `GET /api/games/:id` and send
-`join`. The first other player who joins gets the second seat. The cards are dealt
-when both are connected, and a coin toss picks who starts.
+`join`. The first other player who joins gets the second seat. A coin toss picks
+who starts.
+
+A game has a pace, which the maker gives as `pace` in `POST /api/games`:
+
+| Pace | The cards are dealt | Use |
+| --- | --- | --- |
+| `live` (the default) | when both are connected | both play at the same time |
+| `relaxed` | when the second player joins, also when the maker is away | each plays when they have time |
+
+The app makes only `live` games.
 
 ## Messages
 
@@ -81,7 +90,7 @@ The server sends:
 
 | Message | Content |
 | --- | --- |
-| `joined` | `seat` (0 or 1), `gameId` and `opponentName`, or `null` while the second seat is free. Then also `linkMsLeft`, the time left of the invite link |
+| `joined` | `seat` (0 or 1), `gameId`, `pace` and `opponentName`, or `null` while the second seat is free. Then also `linkMsLeft`, the time left of the invite link |
 | `events` | `events`: what the last move did, as [`eventsFor`](engine.md#events) gives it to this seat |
 | `state` | `view` of this seat, `seats` (`name` and `connected` of each), `deadline` and `msLeft` |
 | `gameOver` | `result`, `startedAt` and `endedAt` |
@@ -110,10 +119,11 @@ An error goes to the sender only, and the game does not change. `code` is one of
 
 ## The clock
 
-A turn has 60 seconds. A new turn, also an extra turn, gives 60 new seconds. A
+A turn has 60 seconds in a `live` game and 3 days in a `relaxed` game. A new turn,
+also an extra turn, gives the full time again. A
 move that does not end the turn, as the first of two draws, keeps the deadline,
-but leaves at least 10 seconds. A move after the deadline is allowed and gives 60
-new seconds.
+but leaves at least 10 seconds. A move after the deadline is allowed and gives the
+full time again.
 
 When the time is over, nothing happens by itself. The other player can send
 `claimTimeout` and then wins with the reason `timeout`.
@@ -132,15 +142,17 @@ the older one with the code 4000.
 
 The server answers the text `ping` with `pong`, also while the room sleeps.
 
-When a new version of the server closes a connection, the current turn gets 60 new
-seconds.
+When a new version of the server closes a connection to a `live` game, the current
+turn gets 60 new seconds.
 
 ## The life of a room
 
 | Game | The room ends |
 | --- | --- |
-| not dealt | 10 minutes after the game was made, or after the second player got the seat |
-| running | 24 hours after the last move, without a result |
+| not dealt, `live` | 10 minutes after the game was made, or after the second player got the seat |
+| not dealt, `relaxed` | 7 days after the game was made |
+| running, `live` | 24 hours after the last move, without a result |
+| running, `relaxed` | 14 days after the last move, without a result |
 | finished | 24 hours after the end |
 
 `DELETE /api/games/:id/invite` ends a room that waits for its second player.
@@ -156,17 +168,19 @@ Each item of `open` has these fields, newest first:
 | Field | Content |
 | --- | --- |
 | `gameId` | the id of the game |
+| `pace` | `live` or `relaxed` |
 | `openedAt` | when the player got the seat, in epoch milliseconds |
 | `opponent` | the name of the other player, or `null` |
 | `yourTurn` | true when it is the turn of the player |
-| `endsAt` | when the time of the turn is over, or `null` before the deal |
+| `endsAt` | when the time of the turn is over. Before the deal it is `null`, or the end of the link of a `relaxed` game |
 | `waits` | `link` while nobody else has a seat, else absent |
 
 The room writes these rows when the turn or its end changes. Another move writes
 them only after one hour. When the database fails, the game goes on and the room
 tries again later. This also applies to a room that expires: it seats nobody and
 keeps only what it needs to remove its rows. It stops after 35 tries. A row
-without a move for 25 hours does not count.
+without a move for 25 hours does not count, or for 14 days and one hour in a
+`relaxed` game.
 
 ## Sign in with Google
 
@@ -221,7 +235,7 @@ A room keeps its game in the storage of its Durable Object, not in D1:
 
 | Key | Content |
 | --- | --- |
-| `room` | the game id, the times of creation and of the second seat, and for each seat the player id, the name at the time of the join, and whether it is connected |
+| `room` | the game id, the pace, the times of creation and of the second seat, and for each seat the player id, the name at the time of the join, and whether it is connected |
 | `game` | the full state with the seed, the deadline, and the times of the deal and of the last move |
 
 Both also hold what the room needs to try a database write again. The room stores

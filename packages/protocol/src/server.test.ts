@@ -72,7 +72,7 @@ function playAndCheck(seed: string, levels: [BotLevel, BotLevel], seen: Set<stri
 
 const view = viewFor(newGame('seed', 0), 0);
 const state = { type: 'state', view, seats, deadline: 1_800_000_000_000, msLeft: 60_000 };
-const joined = { type: 'joined', seat: 1, gameId: 'game-1', opponentName: 'Ada' };
+const joined = { type: 'joined', seat: 1, gameId: 'game-1', pace: 'live', opponentName: 'Ada' };
 const result = { scores: [3, 4], winners: [1], reason: 'completed' };
 const gameOver = { type: 'gameOver', result, startedAt: 1, endedAt: 2 };
 
@@ -110,6 +110,7 @@ describe('parseServerMessage', () => {
   it.each([
     joined,
     { ...joined, opponentName: null },
+    { ...joined, pace: 'relaxed' },
     { type: 'error', code: 'not-your-turn', message: 'Refused.' },
     { type: 'error', code: 'room-full', message: 'Refused.' },
   ])('passes %j', (message) => {
@@ -119,6 +120,7 @@ describe('parseServerMessage', () => {
   it.each<[string, unknown]>([
     ['an unknown type', { type: 'fly' }],
     ['a third seat', { ...joined, seat: 2 }],
+    ['an unknown pace', { ...joined, pace: 'slow' }],
     ['a joined without a game', { ...joined, gameId: undefined }],
     ['a view without a hand', { ...state, view: { ...view, hand: undefined } }],
     ['an unknown card', { ...state, view: { ...view, floor: [{ id: 'a', type: 'frost' }] } }],

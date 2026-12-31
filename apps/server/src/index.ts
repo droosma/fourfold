@@ -1,4 +1,6 @@
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
+import { NewGame } from '@fourfold/protocol';
+
 import type { Env } from './env.js';
 import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
@@ -28,18 +30,32 @@ async function forPlayer(
   return response;
 }
 
-async function createGame(env: Env, player: Player): Promise<Response> {
+async function newGameOf(request: Request) {
+  const text = await request.text();
+  try {
+    return NewGame.safeParse(text === '' ? {} : JSON.parse(text));
+  } catch {
+    return NewGame.safeParse(undefined);
+  }
+}
+
+async function createGame(request: Request, env: Env, player: Player): Promise<Response> {
+  const body = await newGameOf(request);
+  if (!body.success) {
+    return new Response('Bad request', { status: 400 });
+  }
+  const { pace } = body.data;
   const id = env.GAME_ROOM.newUniqueId();
   const gameId = id.toString();
   try {
-    if (!(await claimOpenGame(env.DB, gameId, player.id, Date.now()))) {
+    if (!(await claimOpenGame(env.DB, gameId, player.id, Date.now(), pace))) {
       return Response.json({ error: 'too-many-games' }, { status: 409 });
     }
   } catch (error) {
     console.error('could not add the open game', error);
     return Response.json({ error: 'unavailable' }, { status: 503 });
   }
-  const init: InitBody = { playerId: player.id, name: player.name };
+  const init: InitBody = { playerId: player.id, name: player.name, pace };
   try {
     const response = await env.GAME_ROOM.get(id).fetch('https://room/init', {
       method: 'POST',
@@ -128,7 +144,7 @@ export default {
       return forPlayer(request, env, (player) => getMyGames(env, player));
     }
     if (request.method === 'POST' && pathname === '/api/games') {
-      return forPlayer(request, env, (player) => createGame(env, player));
+      return forPlayer(request, env, (player) => createGame(request, env, player));
     }
     const inviteOf = /^\/api\/games\/([^/]+)\/invite$/.exec(pathname)?.[1];
     if (request.method === 'DELETE' && inviteOf !== undefined) {
