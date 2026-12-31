@@ -25,8 +25,8 @@ function join(socket = last()) {
   socket.receive({ type: 'joined', seat: 0, gameId: 'abc', pace: 'live', opponentName: null });
 }
 
-function deal(shown: PlayerView = view, socket = last()) {
-  socket.receive({
+function deal(shown: PlayerView = view, lastMoves?: GameEvent[]) {
+  last().receive({
     type: 'state',
     view: shown,
     seats: [
@@ -35,6 +35,7 @@ function deal(shown: PlayerView = view, socket = last()) {
     ],
     deadline: 5000,
     msLeft: 4000,
+    lastMoves,
   });
 }
 
@@ -105,6 +106,20 @@ describe('a connection to a game', () => {
 
     last().receive({ type: 'events', events: [frost] });
     deal({ ...view, current: 1, turn: 3 });
+    expect(connection.get().recent).toEqual([frost]);
+  });
+
+  it('starts the recent events with the last moves of the other', () => {
+    const connection = connect();
+    join();
+    deal(view, [turnEnded]);
+    deal();
+    expect(connection.get().recent).toEqual([turnEnded]);
+
+    last().drop();
+    vi.advanceTimersByTime(500);
+    join();
+    deal({ ...view, turn: view.turn + 2 }, [frost]);
     expect(connection.get().recent).toEqual([frost]);
   });
 

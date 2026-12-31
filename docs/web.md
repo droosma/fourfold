@@ -114,15 +114,21 @@ The table of an online game also shows:
 
 - The time that is left of the turn. In a live game these are seconds; under 10
   seconds they stand out and are read out once. In an Anytime game these are whole
-  days, hours or minutes. The count starts when the state of the server arrives, so a wrong
+  days and hours, and under a day whole hours or minutes. The count starts when the state of the server arrives, so a wrong
   clock of the device has no effect.
 - When the time is over: on your own turn, that you can still play. On the turn of
   the other player, **End the game**, which asks once.
-- A banner when your connection or that of the other player is lost for 1 second.
+- A banner when your connection is lost for 1 second. A live game also has one for
+  the connection of the other player.
 - The menu **⋯** in the place of the house button, with **Home** and **Resign**.
   **Resign** asks once.
 
 The game against the bot shows none of these.
+
+When an Anytime game opens, the line under the forest tells what the other player
+did since your last turn, and the marks of [the table](#the-table) follow those
+moves. A reload shows the same line. See
+[`lastMoves`](server.md#reconnects).
 
 Before the table, the screen says that it opens the game or waits for the other
 player. The maker of the game sees [the link](#start-a-game) instead. When you

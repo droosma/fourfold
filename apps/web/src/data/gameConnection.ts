@@ -12,7 +12,7 @@ export type ConnectionState = {
   opponentName: string | null;
   opponentConnected: boolean;
   view: PlayerView | null;
-  /** The events since the start of your last turn. */
+  /** The events since the start of your last turn. When an Anytime game opens, what the other did. */
   recent: GameEvent[];
   deadline: number | null;
   /** The end of the turn on the clock of this device, from the arrival of the state. */
@@ -108,7 +108,8 @@ export function createGameConnection(
         socket.answered();
         const { view, seats, deadline, msLeft } = message;
         const opponent = seats[view.seat === 0 ? 1 : 0];
-        if (rejoining && JSON.stringify(view) !== JSON.stringify(state.view)) recent = [];
+        const missed = rejoining && JSON.stringify(view) !== JSON.stringify(state.view);
+        if (state.view === null || missed) recent = message.lastMoves ?? [];
         rejoining = false;
         /* The server also sends the state when the other player comes or goes. */
         const moved = JSON.stringify(view) !== JSON.stringify(state.view);

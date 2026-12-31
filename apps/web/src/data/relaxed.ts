@@ -8,18 +8,23 @@ export const PACE_LINE: Record<Pace, string> = {
 };
 
 const MINUTE_MS = 60_000;
-const UNITS = [
-  [24 * 60 * MINUTE_MS, 'day'],
-  [60 * MINUTE_MS, 'hour'],
-  [MINUTE_MS, 'minute'],
-] as const;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
 
-/** Whole units, rounded down, so it never reads longer than it is. */
+function counted(ms: number, size: number, name: string): string {
+  const count = Math.floor(ms / size);
+  return `${count} ${name}${count === 1 ? '' : 's'}`;
+}
+
+/** Whole units, rounded down, so it never reads longer than it is. From a day up, also the hours. */
 export function formatTimeLeft(endsAt: number, now: number): string {
   const left = endsAt - now;
-  const unit = UNITS.find(([size]) => left >= size);
-  if (!unit) return 'less than 1 minute';
-  const [size, name] = unit;
-  const count = Math.floor(left / size);
-  return `${count} ${name}${count === 1 ? '' : 's'}`;
+  if (left >= DAY_MS) {
+    const rest = left % DAY_MS;
+    const days = counted(left, DAY_MS, 'day');
+    return rest < HOUR_MS ? days : `${days} ${counted(rest, HOUR_MS, 'hour')}`;
+  }
+  if (left >= HOUR_MS) return counted(left, HOUR_MS, 'hour');
+  if (left >= MINUTE_MS) return counted(left, MINUTE_MS, 'minute');
+  return 'less than 1 minute';
 }

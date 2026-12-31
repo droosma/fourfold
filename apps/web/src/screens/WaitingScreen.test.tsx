@@ -39,7 +39,7 @@ describe('WaitingScreen', () => {
     expect(text()).toContain('The link stops working in 7 days.');
 
     wait(MINUTE);
-    expect(text()).toContain('The link stops working in 6 days.');
+    expect(text()).toContain('The link stops working in 6 days 23 hours.');
   });
 
   it('says nothing about the time when it does not know the end', () => {

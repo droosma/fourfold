@@ -1,3 +1,5 @@
+import { newGame, viewFor } from '@fourfold/engine';
+import type { GameEvent } from '@fourfold/engine';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -81,6 +83,57 @@ describe('play with someone', () => {
     await press('Home');
     expect(await heading('Fourfold')).toBeDefined();
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+  });
+
+  async function openOnYourTurn(lastMoves?: GameEvent[]) {
+    fakeServer({ 'GET /api/me': signedIn });
+    window.location.hash = '#/game/abc';
+    const rendered = render(<App />);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets.pop()!;
+    socket.open();
+    socket.receive({
+      type: 'joined',
+      seat: 0,
+      gameId: 'abc',
+      pace: 'relaxed',
+      opponentName: 'Ben',
+    });
+    socket.receive({
+      type: 'state',
+      view: viewFor(newGame('away', 0), 0),
+      seats: [
+        { name: 'Robin', connected: true },
+        { name: 'Ben', connected: false },
+      ],
+      deadline: 0,
+      msLeft: 60_000,
+      lastMoves,
+    });
+    await screen.findByRole('heading', { name: 'Game' });
+    return rendered;
+  }
+
+  const told = () => screen.queryByText(/^Ben |^Frost /)?.textContent;
+
+  it('tells the last moves of the other when the game opens, also after a reload', async () => {
+    const lastMoves: GameEvent[] = [
+      { type: 'handSwapped', player: 1 },
+      { type: 'anotherTurn', player: 1 },
+      { type: 'frost', count: 1 },
+    ];
+    const line = 'Ben swapped their hand. Ben gets another turn. Frost card 1 of 3.';
+    const first = await openOnYourTurn(lastMoves);
+    expect(told()).toBe(line);
+    first.unmount();
+
+    await openOnYourTurn(lastMoves);
+    expect(told()).toBe(line);
+  });
+
+  it('tells nothing when the other did nothing', async () => {
+    await openOnYourTurn();
+    expect(told()).toBeUndefined();
   });
 
   it('shows the time that is left of the link', async () => {

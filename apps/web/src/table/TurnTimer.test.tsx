@@ -116,7 +116,7 @@ describe('the time of the turn', () => {
     show({ pace: 'relaxed' }, false, 3 * 24 * 60 * 60);
     expect(screen.getByRole('timer').textContent).toBe('3 days left');
     pass(1000);
-    expect(screen.getByRole('timer', { name: '2 days left in your turn' })).toBeDefined();
+    expect(screen.getByRole('timer', { name: '2 days 23 hours left in your turn' })).toBeDefined();
   });
 
   it('does not warn about the last seconds of an Anytime game', () => {
@@ -144,6 +144,15 @@ describe('the connection banner', () => {
     expect(screen.getByText(text)).toBeDefined();
     update({ connected: true, opponentConnected: true });
     expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('says nothing about an absent player in an Anytime game', () => {
+    const { update } = show({ pace: 'relaxed', opponentConnected: false });
+    pass(1000);
+    expect(screen.queryByText('Ben lost the connection.')).toBeNull();
+    update({ connected: false });
+    pass(1000);
+    expect(screen.getByText('Connection lost. Reconnecting…')).toBeDefined();
   });
 
   it('does not show for a loss under 1 second', () => {
