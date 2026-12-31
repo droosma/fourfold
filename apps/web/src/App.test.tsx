@@ -31,6 +31,29 @@ describe('App', () => {
     expect(await heading('Fourfold')).toBeDefined();
   });
 
+  it('plays Home and a bot game without a call to the server', async () => {
+    const fetch = vi.fn(() => Promise.reject(new TypeError('offline')));
+    vi.stubGlobal('fetch', fetch);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    render(<App />);
+    press('Start a game');
+    expect(await heading('Game')).toBeDefined();
+    press('Home');
+    expect(await heading('Fourfold')).toBeDefined();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('opens the sign-in with a route to come back to, and leads Home', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    window.location.hash = '#/signin?returnTo=%23%2Fgame';
+    render(<App />);
+    expect(await heading('Sign in')).toBeDefined();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeDefined();
+    press('Home');
+    expect(await heading('Fourfold')).toBeDefined();
+  });
+
   it('plays again at the same level with a new game', async () => {
     render(<App />);
     press('Hard');

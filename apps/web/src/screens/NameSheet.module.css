@@ -1,0 +1,29 @@
+.form {
+  display: grid;
+  gap: 8px;
+}
+
+.form h2,
+.form p {
+  margin: 0;
+}
+
+.form label {
+  display: grid;
+  gap: 4px;
+}
+
+.form input {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 2px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.form input:focus-visible {
+  outline: 3px solid var(--go);
+  outline-offset: 1px;
+}

@@ -1,0 +1,62 @@
+import { Me } from '@fourfold/protocol';
+import { useCallback, useEffect, useState } from 'react';
+import { apiFetch, forgetTestPlayer } from './api';
+
+export type PlayerState =
+  { status: 'loading' | 'signed-out' | 'unreachable' } | { status: 'signed-in'; player: Me };
+
+async function stateFrom(response: Response): Promise<PlayerState> {
+  if (response.status === 401) return { status: 'signed-out' };
+  if (!response.ok) throw new Error(`/api/me answered HTTP ${response.status}`);
+  return { status: 'signed-in', player: Me.parse(await response.json()) };
+}
+
+export function usePlayer() {
+  const [state, setState] = useState<PlayerState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    void apiFetch('/api/me')
+      .then(stateFrom)
+      .catch((): PlayerState => ({ status: 'unreachable' }))
+      .then((loaded) => {
+        if (current) setState(loaded);
+      });
+    return () => {
+      current = false;
+    };
+  }, [attempt]);
+
+  const rename = useCallback(async (name: string): Promise<boolean> => {
+    try {
+      const next = await stateFrom(
+        await apiFetch('/api/me', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name }),
+        }),
+      );
+      setState(next);
+      return next.status === 'signed-in';
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const signOut = useCallback(async (): Promise<void> => {
+    const response = await apiFetch('/api/auth/signout', { method: 'POST' });
+    if (!response.ok && response.status !== 401) {
+      throw new Error(`/api/auth/signout answered HTTP ${response.status}`);
+    }
+    forgetTestPlayer();
+    setState({ status: 'signed-out' });
+  }, []);
+
+  const reload = useCallback(() => {
+    setState({ status: 'loading' });
+    setAttempt((count) => count + 1);
+  }, []);
+
+  return { state, rename, signOut, reload };
+}

@@ -2,7 +2,8 @@
 
 `apps/web` (`@fourfold/web`) is the game in the browser: one player against the bot,
 made for a phone. It uses React and Vite, and gets all rules and the bot from
-[the engine](engine.md). It has no server and needs no account.
+[the engine](engine.md). The home screen and the game against the bot need no server
+and no account. Only [sign-in](web/sign-in.md) calls the server.
 
 ## Run it
 
@@ -25,6 +26,7 @@ The part of the address after `#` selects the screen.
 | Home | `#/` | the level of the bot (Easy, Normal or Hard), **Start a game**, **Continue** when there is a saved game, and **How to play** |
 | Game | `#/game` | the table |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
+| Sign in | `#/signin` | see [sign-in](web/sign-in.md) |
 
 **Start a game** replaces the saved game. When you open `#/game` without a saved
 game, a new game starts.
@@ -64,13 +66,13 @@ All folders are in `apps/web/src`.
 | Path | Content |
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
-| `screens/` | the home, table, result and rules screens |
+| `screens/` | the home, table, result, rules and sign-in screens, and the name sheet |
 | `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |
 | `game/` | the game against the bot (`useBotGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
-| `data/` | the connection to an online game (`gameConnection.ts`); no screen uses it yet |
+| `data/` | the calls to the server, the signed-in player, the sign-in address and the connection to an online game (`gameConnection.ts`); no screen uses that connection yet |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 

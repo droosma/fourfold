@@ -1,0 +1,64 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakeServer, robin } from '../test/fakeServer';
+import { usePlayer } from './player';
+
+afterEach(() => vi.unstubAllGlobals());
+
+async function load() {
+  const hook = renderHook(() => usePlayer());
+  await waitFor(() => expect(hook.result.current.state.status).not.toBe('loading'));
+  return hook.result;
+}
+
+describe('usePlayer', () => {
+  it.each([
+    ['signed-in', () => Response.json(robin)],
+    ['signed-out', () => new Response(null, { status: 401 })],
+    ['unreachable', () => new Response(null, { status: 502 })],
+    ['unreachable', () => new Response('<!doctype html>')],
+    ['unreachable', () => Promise.reject(new TypeError('offline'))],
+  ])('is %s for that answer', async (status, answer) => {
+    fakeServer({ 'GET /api/me': answer });
+    const player = await load();
+    expect(player.current.state.status).toBe(status);
+  });
+
+  it('takes the new name of a rename', async () => {
+    const calls = fakeServer({
+      'GET /api/me': () => Response.json(robin),
+      'PATCH /api/me': () => Response.json({ ...robin, name: 'Sam' }),
+    });
+    const player = await load();
+    await act(async () => expect(await player.current.rename('Sam')).toBe(true));
+    expect(player.current.state).toMatchObject({ player: { name: 'Sam' } });
+    expect(calls.at(-1)).toMatchObject({ method: 'PATCH', body: { name: 'Sam' } });
+  });
+
+  it('keeps the player when a rename fails', async () => {
+    fakeServer({
+      'GET /api/me': () => Response.json(robin),
+      'PATCH /api/me': () => new Response(null, { status: 500 }),
+    });
+    const player = await load();
+    await act(async () => expect(await player.current.rename('Sam')).toBe(false));
+    expect(player.current.state).toEqual({ status: 'signed-in', player: robin });
+  });
+
+  it('signs out', async () => {
+    fakeServer({
+      'GET /api/me': () => Response.json(robin),
+      'POST /api/auth/signout': () => new Response(null, { status: 204 }),
+    });
+    const player = await load();
+    await act(() => player.current.signOut());
+    expect(player.current.state).toEqual({ status: 'signed-out' });
+  });
+
+  it('keeps the player when a sign-out fails', async () => {
+    fakeServer({ 'GET /api/me': () => Response.json(robin) });
+    const player = await load();
+    await expect(player.current.signOut()).rejects.toThrow('404');
+    expect(player.current.state.status).toBe('signed-in');
+  });
+});
