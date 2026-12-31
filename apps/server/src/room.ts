@@ -134,8 +134,7 @@ export class GameRoom extends DurableObject<Env> {
     } else if (room.seats[1].playerId === null) {
       seat = 1;
       room.seats[1] = { playerId: player.id, name: player.name, connected: true };
-      room.waitingSince = Date.now();
-      await this.ctx.storage.setAlarm(room.waitingSince + JOIN_WAIT_MS);
+      await this.ctx.storage.setAlarm(Date.now() + JOIN_WAIT_MS);
     } else {
       refuse(ws, 'room-full');
       return;

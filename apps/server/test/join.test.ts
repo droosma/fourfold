@@ -5,7 +5,15 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { viewFor } from '@fourfold/engine';
 
 import { JOIN_WAIT_MS } from '../src/room.js';
-import { connect, createRoom, dealtRoom, nextOf, readStorage, signIn } from './helpers.js';
+import {
+  connect,
+  createRoom,
+  dealtRoom,
+  nextOf,
+  openSockets,
+  readStorage,
+  signIn,
+} from './helpers.js';
 
 const START = 1_900_000_000_000;
 
@@ -59,6 +67,25 @@ describe('join', () => {
 
     expect(room!.seats[1].playerId).toBeNull();
     expect(game).toBeUndefined();
+  });
+
+  it('keeps a seat connected until the last socket of its player closes', async () => {
+    const { gameId, host, stub } = await createRoom();
+    const first = await connect(gameId, host);
+    first.join();
+    await nextOf(first, 'joined');
+    const second = await connect(gameId, host);
+    second.join();
+    await nextOf(second, 'joined');
+
+    first.close();
+    await vi.waitFor(async () => expect(await openSockets(stub)).toBe(1));
+
+    expect((await readStorage(stub)).room!.seats[0].connected).toBe(true);
+    second.close();
+    await vi.waitFor(async () =>
+      expect((await readStorage(stub)).room!.seats[0].connected).toBe(false),
+    );
   });
 
   it('sends the same game to a player who joins again after the deal', async () => {
