@@ -25,6 +25,40 @@ export const openGameCountSql = ({
        AND COALESCE(moved_at, opened_at) >= IIF(pace = 'relaxed', ${relaxed}, ${live}))
     + (SELECT COUNT(*) FROM searches WHERE player_id = ${player} AND asked_at > ${search}))`;
 
+export async function countOpenGames(
+  db: D1Database,
+  playerId: string,
+  now: number,
+): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT ${openGameCountSql({ player: '?1', live: '?2', relaxed: '?3', search: '?4' })} AS games`,
+    )
+    .bind(playerId, ...openGameCutoffs(now), now - SEARCH_TTL_MS)
+    .first<{ games: number }>();
+  return row!.games;
+}
+
+export async function claimMatch(
+  db: D1Database,
+  gameId: string,
+  [first, second]: readonly [string, string],
+  now: number,
+): Promise<boolean> {
+  const free = (player: string) =>
+    `${openGameCountSql({ player, live: '?5', relaxed: '?6', search: '?7' })} < ?8`;
+  const { meta } = await db
+    .prepare(
+      `INSERT INTO open_games (game_id, player_id, opened_at, pace)
+       SELECT ?1, seat.player_id, ?4, 'live'
+       FROM (SELECT ?2 AS player_id UNION ALL SELECT ?3) AS seat
+       WHERE ${free('?2')} AND ${free('?3')}`,
+    )
+    .bind(gameId, first, second, now, ...openGameCutoffs(now), now - SEARCH_TTL_MS, MAX_OPEN_GAMES)
+    .run();
+  return meta.changes > 0;
+}
+
 export async function claimOpenGame(
   db: D1Database,
   gameId: string,

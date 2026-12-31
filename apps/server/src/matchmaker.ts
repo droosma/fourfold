@@ -1,6 +1,7 @@
 import { DurableObject, waitUntil } from 'cloudflare:workers';
 
 import type { Env } from './env.js';
+import { LiveQueue } from './liveQueue.js';
 import { getPlayer } from './players.js';
 import { notify } from './push.js';
 import type { InitBody } from './room.js';
@@ -16,6 +17,8 @@ import {
 export const MATCH_RETRY_MS = 60_000;
 
 export const matchmakerOf = (env: Env) => env.MATCHMAKER.get(env.MATCHMAKER.idFromName('anytime'));
+
+export const liveMatchmakerOf = (env: Env) => env.MATCHMAKER.get(env.MATCHMAKER.idFromName('live'));
 
 export async function wakeMatchmaker(env: Env, at: number): Promise<void> {
   try {
@@ -111,7 +114,12 @@ export async function openMatch(
 }
 
 export class Matchmaker extends DurableObject<Env> {
+  private readonly live = new LiveQueue(this.ctx, this.env);
+
   override async fetch(request: Request): Promise<Response> {
+    if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+      return this.live.connect(request);
+    }
     if (new URL(request.url).pathname === '/take-back') {
       const pending = await request.json<TakeBack>();
       await this.ctx.storage.put(`${TAKE_BACK}${pending.gameId}`, pending);
@@ -123,7 +131,18 @@ export class Matchmaker extends DurableObject<Env> {
     return new Response(null, { status: 204 });
   }
 
+  override async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+    await this.live.close(ws, code);
+  }
+
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    await this.live.close(ws);
+  }
+
   override async alarm(): Promise<void> {
+    if (this.ctx.id.equals(this.env.MATCHMAKER.idFromName('live'))) {
+      return this.live.round();
+    }
     const now = Date.now();
     await this.retryTakeBacks(now);
     for (const playerId of await waitingPlayers(this.env.DB, now)) {

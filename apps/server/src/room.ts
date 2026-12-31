@@ -63,6 +63,8 @@ export type PlayingBody = { playerId: string };
 
 export type TakeBackVoteBody = { playerId: string };
 
+export type JoinCheck = { started: boolean; joined: string[] };
+
 export type AnswerRematchBody = { playerId: string; accept: boolean };
 
 type Move = Extract<ClientMessage, { type: 'act' | 'resign' | 'claimTimeout' }>;
@@ -198,6 +200,9 @@ export class GameRoom extends DurableObject<Env> {
       await this.ctx.blockConcurrencyWhile(() => this.abandon());
       return new Response(null, { status: 204 });
     }
+    if (pathname === '/join-check') {
+      return this.ctx.blockConcurrencyWhile(() => this.joinCheck());
+    }
     if (pathname === '/end-invite') {
       const { playerId } = await request.json<EndInviteBody>();
       const status = await this.ctx.blockConcurrencyWhile(() => this.endInvite(playerId));
@@ -326,6 +331,18 @@ export class GameRoom extends DurableObject<Env> {
   private async abandon(): Promise<void> {
     await this.ctx.storage.deleteAll();
     this.turnAway('expired');
+  }
+
+  private async joinCheck(): Promise<Response> {
+    const room = await getRoom(this.ctx.storage);
+    const started = (await getGame(this.ctx.storage)) !== undefined;
+    const joined = (room?.seats ?? []).flatMap(({ playerId, version }) =>
+      playerId !== null && version !== undefined ? [playerId] : [],
+    );
+    if (room && !started) {
+      await this.expire();
+    }
+    return Response.json({ started, joined } satisfies JoinCheck);
   }
 
   private async endInvite(playerId: string): Promise<204 | 404 | 409> {

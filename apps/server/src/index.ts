@@ -23,6 +23,7 @@ import { finishGoogle, startGoogle } from './google.js';
 import { getHealth } from './health.js';
 import { acceptInvite, endInvite } from './inviteRoutes.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
+import { liveMatchmakerOf } from './matchmaker.js';
 import { claimOpenGame, removeOpenGame } from './openGames.js';
 import type { Player } from './players.js';
 import { notify } from './push.js';
@@ -182,6 +183,15 @@ async function openSocket(
   return new Response(null, { status, webSocket });
 }
 
+async function openSearch(request: Request, env: Env, player: Player): Promise<Response> {
+  const headers = new Headers(request.headers);
+  headers.set('X-Player-Id', player.id);
+  const { status, webSocket } = await liveMatchmakerOf(env).fetch(
+    new Request(request, { headers }),
+  );
+  return new Response(null, { status, webSocket });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -281,6 +291,17 @@ export default {
     }
     if (request.method === 'POST' && friendOf !== undefined) {
       return forPlayer(request, env, (player) => postGameFriend(env, friendOf, player));
+    }
+    if (
+      request.method === 'GET' &&
+      pathname === '/api/search/live' &&
+      request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
+    ) {
+      return forPlayer(request, env, (player) =>
+        sameOrigin(request, env)
+          ? openSearch(request, env, player)
+          : new Response('Forbidden', { status: 403 }),
+      );
     }
     if (request.method === 'POST' && pathname === '/api/search') {
       return forPlayer(request, env, (player) => postSearch(env, player, { waitUntil }));
