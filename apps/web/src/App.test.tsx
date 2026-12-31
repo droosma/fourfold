@@ -37,7 +37,11 @@ describe('App', () => {
     press('Start a game');
     await heading('Game');
     const { state, level } = loadGame()!;
-    saveGame({ version: 1, level, state: { ...state, result: { scores: [0, 0], winners: [0] } } });
+    saveGame({
+      version: 1,
+      level,
+      state: { ...state, result: { scores: [0, 0], winners: [0], reason: 'completed' } },
+    });
     press('Home');
     await heading('Fourfold');
     press('Continue');

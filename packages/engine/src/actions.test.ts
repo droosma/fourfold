@@ -114,7 +114,7 @@ describe('draw', () => {
     (step) => {
       const start = gameWith({ step, frost: 2, pile: [frost, guests[0]!] });
       const { state, events } = apply(start, fromPile);
-      expect(state.result).toEqual({ scores: [0, 0], winners: [0, 1] });
+      expect(state.result).toEqual({ scores: [0, 0], winners: [0, 1], reason: 'completed' });
       expect(state.current).toBe(0);
       expect(state.players).toEqual(start.players);
       expect(events.map((event) => event.type)).toEqual(['frost', 'gameEnded']);
@@ -181,12 +181,18 @@ describe('applyAction', () => {
     ['the other seat', {}, fromPile, 1, 'not-your-turn'],
     [
       'a draw after the end',
-      { result: { scores: [0, 0], winners: [0, 1] } },
+      { result: { scores: [0, 0], winners: [0, 1], reason: 'completed' } },
       fromPile,
       0,
       'game-over',
     ],
-    ['a swap after the end', { result: { scores: [0, 0], winners: [0, 1] } }, swap, 1, 'game-over'],
+    [
+      'a swap after the end',
+      { result: { scores: [0, 0], winners: [0, 1], reason: 'completed' } },
+      swap,
+      1,
+      'game-over',
+    ],
   ])('refuses %s', (_name, changes, action, player, error) => {
     expect(errorOf(gameWith(changes, { 0: { canSwap: true } }), action, player)).toBe(error);
   });

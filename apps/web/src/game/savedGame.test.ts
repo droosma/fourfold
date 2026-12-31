@@ -16,6 +16,13 @@ describe('saved game', () => {
     expect(loadGame()).toEqual(game);
   });
 
+  it('reads a saved result without a reason as completed', () => {
+    const result = { scores: [7, 0], winners: [0] };
+    const old = { ...game, state: { ...game.state, result } };
+    window.localStorage.setItem(KEY, JSON.stringify(old));
+    expect(loadGame()?.state.result).toEqual({ ...result, reason: 'completed' });
+  });
+
   it('gives null when nothing is saved', () => {
     expect(loadGame()).toBeNull();
   });

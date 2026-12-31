@@ -6,7 +6,8 @@ import type { Rng } from './rng';
 
 export type PlayerIndex = 0 | 1;
 export type PlayerState = { hand: Card[]; forest: PlacedTree[]; canSwap: boolean };
-export type GameResult = { scores: number[]; winners: PlayerIndex[] };
+export type EndReason = 'completed' | 'resign' | 'timeout';
+export type GameResult = { scores: number[]; winners: PlayerIndex[]; reason: EndReason };
 export type GameState = {
   seed: string;
   starter: PlayerIndex;
