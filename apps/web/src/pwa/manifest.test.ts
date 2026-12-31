@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,6 +54,23 @@ describe('the web app manifest', () => {
       '512x512 any',
       '512x512 maskable',
     ]);
+  });
+
+  it('has a small icon for the tab of the browser', () => {
+    expect(attribute('link[rel="icon"]', 'href')).toBe('/icon.png');
+    expect(attribute('link[rel="icon"]', 'type')).toBe('image/png');
+    expect(pngSize('/icon.png')).toBe('48x48');
+  });
+
+  it('keeps each icon at 150 kB or less', () => {
+    const sources = [
+      ...manifest.icons.map((icon) => icon.src),
+      '/icon.png',
+      '/icons/apple-touch-icon.png',
+    ];
+    for (const src of sources) {
+      expect(statSync(join(web, 'public', src)).size, src).toBeLessThanOrEqual(150_000);
+    }
   });
 
   it('has the icon for an iPhone', () => {
