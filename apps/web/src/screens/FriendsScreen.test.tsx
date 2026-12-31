@@ -1,6 +1,6 @@
 import type { MyFriends } from '@fourfold/protocol';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { fakeServer, robin } from '../test/fakeServer';
 import { FriendsScreen } from './FriendsScreen';
 
@@ -48,6 +48,33 @@ describe('FriendsScreen', () => {
     show({ friends: [ben] });
     await screen.findByRole('region', { name: 'Your friends' });
     expect(names('Your friends')).toEqual(['Ben']);
+  });
+
+  it('marks each friend with words, in the order of the server', async () => {
+    show({
+      friends: [{ ...ben, presence: 'online' }, { ...cleo, presence: 'in-game' }, dan],
+    });
+    const list = await screen.findByRole('region', { name: 'Your friends' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('strong')!.nextSibling!.textContent)).toEqual([
+      'Online',
+      'In a game',
+      'Away',
+    ]);
+    expect(names('Your friends')).toEqual(['Ben', 'Cleo', 'Dan']);
+  });
+
+  it('shows within a minute that a friend came online', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const { server } = show({ friends: [ben] });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText('Away')).toBeDefined();
+
+    server.lists = { friends: [{ ...ben, presence: 'online' }], requests: [] };
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(screen.getByText('Online')).toBeDefined();
   });
 
   it('shows the requests and many friends', async () => {

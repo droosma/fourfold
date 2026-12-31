@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeServer, noStats, robin } from '../test/fakeServer';
 import { ProfileScreen } from './ProfileScreen';
@@ -55,6 +55,35 @@ describe('ProfileScreen', () => {
   it('shows the numbers of the signed-in player', async () => {
     show({ 'GET /api/me/stats': () => Response.json({ ...noStats, games: 2 }) });
     expect(await screen.findByText('2 games')).toBeDefined();
+  });
+
+  it('keeps the switch for online friends after a reload', async () => {
+    let player = robin;
+    const routes: Parameters<typeof fakeServer>[0] = {
+      'GET /api/me': () => Response.json(player),
+      'PATCH /api/me': ({ body }) => {
+        player = { ...player, ...(body as { showOnline: boolean }) };
+        return Response.json(player);
+      },
+    };
+    const toggle = () =>
+      screen.findByRole<HTMLInputElement>('switch', { name: 'Show friends when I am online' });
+    const { calls } = show(routes);
+    expect((await toggle()).checked).toBe(true);
+    fireEvent.click(await toggle());
+    await waitFor(async () => expect((await toggle()).checked).toBe(false));
+    expect(calls.at(-1)).toMatchObject({ method: 'PATCH', body: { showOnline: false } });
+
+    cleanup();
+    show(routes);
+    expect((await toggle()).checked).toBe(false);
+  });
+
+  it('says so when the switch is not saved', async () => {
+    show({ 'PATCH /api/me': broken });
+    fireEvent.click(await screen.findByRole('switch'));
+    expect(await alert()).toContain('not saved');
+    expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(true);
   });
 
   it('links to the privacy page', () => {

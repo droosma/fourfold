@@ -1,0 +1,28 @@
+.mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.online,
+.inGame,
+.away {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.online {
+  background: #6fbf73;
+}
+
+.inGame {
+  border-radius: 2px;
+  background: var(--go);
+}
+
+.away {
+  border: 2px solid var(--soft);
+}

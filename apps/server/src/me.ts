@@ -1,4 +1,4 @@
-import { type Me, type MyGames, PatchMe } from '@fourfold/protocol';
+import { type Me, type MyGames, PatchMe, VISIBLE_HEADER } from '@fourfold/protocol';
 
 import type { Env } from './env.js';
 import { listInviteItems, listInvitedGameIds } from './gameInvites.js';
@@ -6,7 +6,7 @@ import { listFinishedGames, readStatsCounts } from './games.js';
 import { endInvite } from './inviteRoutes.js';
 import { listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
-import { VISIBLE_HEADER, setShowOnline, signOfLife } from './presence.js';
+import { setShowOnline, signOfLife } from './presence.js';
 import { listRematchItems } from './rematchInvites.js';
 import { clearedSessionCookie, endSession } from './sessions.js';
 import { statsOf } from './stats.js';

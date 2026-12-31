@@ -33,6 +33,11 @@ const parsed = new DOMParser().parseFromString(page, 'text/html');
 const text = parsed.body.textContent!.replace(/\s+/g, ' ');
 
 describe('privacy.html', () => {
+  it('says what is kept of who is online', () => {
+    expect(text).toContain('While you show it, also the time of the last sign');
+    expect(text).toContain('never the time');
+  });
+
   it('has a sentence for every table of the migrations', () => {
     const tables = Object.values(migrations).flatMap(tablesOf);
 

@@ -5,6 +5,7 @@ import { usePlayer } from '../data/player';
 import { signInHash } from '../data/signInRoute';
 import { useInvite } from '../data/useInvite';
 import buttons from '../ui/Button.module.css';
+import { PresenceMark } from '../ui/PresenceMark';
 import { useMounted } from '../ui/useMounted';
 import styles from './FriendsScreen.module.css';
 import page from './GamesScreen.module.css';
@@ -13,6 +14,7 @@ import { PaceChoice } from './PaceChoice';
 import { ServerAway } from './ServerAway';
 
 const RETURN_TO = '#/friends';
+const REFRESH_MS = 30_000;
 
 const signIn = () => window.location.replace(signInHash(RETURN_TO));
 
@@ -64,6 +66,7 @@ function Friend({ friend, busy, onEnd }: FriendProps) {
   return (
     <li className={styles.friend}>
       <strong>{friend.name}</strong>
+      <PresenceMark presence={friend.presence} />
       {!asking && !choosing && (
         <div className={styles.actions}>
           <button
@@ -144,7 +147,10 @@ function Friend({ friend, busy, onEnd }: FriendProps) {
 }
 
 function Friends() {
-  const { friends, requests, failed, signedOut, accept, remove, reload } = useFriends();
+  const { friends, requests, failed, signedOut, accept, remove, reload } = useFriends(
+    true,
+    REFRESH_MS,
+  );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const mounted = useMounted();
