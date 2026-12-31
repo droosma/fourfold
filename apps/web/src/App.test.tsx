@@ -2,6 +2,7 @@ import { newGame } from '@fourfold/engine';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from './App';
+import { stubWebSocket } from './data/test-socket';
 import { loadGame, saveGame } from './game/savedGame';
 import { fakeServer, robin } from './test/fakeServer';
 
@@ -27,6 +28,17 @@ describe('App', () => {
     render(<App />);
     expect(await heading('Game')).toBeDefined();
     await waitFor(() => expect(window.location.hash).toBe('#/bot'));
+  });
+
+  it('opens the online game at #/game/<id>', async () => {
+    fakeServer({ 'GET /api/me': () => Response.json(robin) });
+    const sockets = stubWebSocket();
+    onTestFinished(() => void vi.unstubAllGlobals());
+    window.location.hash = '#/game/abc';
+    render(<App />);
+    expect(await screen.findByText('Opening your game…')).toBeDefined();
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    expect(sockets[0]!.url).toMatch(/\/api\/games\/abc$/);
   });
 
   it('opens an old saved bot game at #/bot', async () => {

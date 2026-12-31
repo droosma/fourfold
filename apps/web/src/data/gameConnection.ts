@@ -19,7 +19,7 @@ export type ConnectionState = {
   online: boolean;
   /** True from a move until the server answers it. */
   pending: boolean;
-  /** What the server said about the last move that it refused. */
+  /** Why the last move did not happen. */
   error?: string;
   refusal?: ErrorCode;
 };

@@ -8,6 +8,7 @@ type Connection = ReturnType<typeof createGameConnection>;
 
 const subscribeToNothing = () => () => {};
 const unconnected = () => UNCONNECTED;
+const NOT_SENT = 'Not connected. Your move was not sent.';
 
 function tableGameOf(state: ConnectionState, act: TableGame['act']): TableGame | null {
   const { view, recent, opponentName } = state;
@@ -40,9 +41,13 @@ export function useOnlineGame(gameId: string): {
     connection?.get ?? unconnected,
   );
 
+  const [unsentIn, setUnsentIn] = useState<ConnectionState | null>(null);
+
   const act = useCallback(
     (action: Action) => {
-      connection?.send({ type: 'act', action });
+      if (connection && !connection.send({ type: 'act', action }) && !connection.get().online) {
+        setUnsentIn(connection.get());
+      }
       return null;
     },
     [connection],
@@ -50,5 +55,10 @@ export function useOnlineGame(gameId: string): {
   const resign = useCallback(() => void connection?.send({ type: 'resign' }), [connection]);
   const claim = useCallback(() => void connection?.send({ type: 'claimTimeout' }), [connection]);
 
-  return { state, game: tableGameOf(state, act), resign, claim };
+  return {
+    state: unsentIn === state ? { ...state, error: NOT_SENT } : state,
+    game: tableGameOf(state, act),
+    resign,
+    claim,
+  };
 }

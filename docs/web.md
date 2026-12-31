@@ -74,7 +74,8 @@ signs in first and comes back. Nothing in the app makes a game yet.
 The table is the same as against the bot, with the name of the other player. The
 server decides each move: the table shows it when the new state arrives, and sends
 no second move before that. When the server refuses a move, its reason takes the
-line under the forest. The result has no **Play again**.
+line under the forest. A move that you make while the connection is lost is not
+sent, and the same line says so. The result has no **Play again**.
 
 Before the table, the screen says that it opens the game or waits for the other
 player. When you cannot join, it says why, and **Home** leads back: the game has two

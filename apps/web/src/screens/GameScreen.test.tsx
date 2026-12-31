@@ -3,11 +3,12 @@ import type { GameState, PlayerIndex } from '@fourfold/engine';
 import type { ErrorCode } from '@fourfold/protocol';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeSocket } from '../data/test-socket';
+import { stubWebSocket } from '../data/test-socket';
+import type { FakeSocket } from '../data/test-socket';
 import { fakeServer, robin } from '../test/fakeServer';
 import { GameScreen } from './GameScreen';
 
-const sockets: FakeSocket[] = [];
+let sockets: FakeSocket[];
 const last = () => sockets.at(-1)!;
 const onHome = vi.fn();
 
@@ -47,19 +48,10 @@ const drawButton = () => screen.getByRole('button', { name: /^Draw, / });
 
 beforeEach(() => {
   fakeServer({ 'GET /api/me': () => Response.json(robin) });
-  vi.stubGlobal(
-    'WebSocket',
-    class extends FakeSocket {
-      constructor(url: string) {
-        super(url);
-        sockets.push(this);
-      }
-    },
-  );
+  sockets = stubWebSocket();
 });
 
 afterEach(() => {
-  sockets.length = 0;
   onHome.mockClear();
   vi.unstubAllGlobals();
 });
@@ -121,6 +113,16 @@ describe('GameScreen', () => {
     fireEvent.click(drawButton());
     expect(screen.queryByText('It is not your turn')).toBeNull();
     expect(last().sent).toHaveLength(3);
+  });
+
+  it('says that a move during a connection loss was not sent', async () => {
+    await open();
+    join();
+    show(newGame('seed', 0));
+    act(() => last().drop());
+    fireEvent.click(drawButton());
+    expect(screen.getByText('Not connected. Your move was not sent.')).toBeDefined();
+    expect(last().sent).toEqual([{ type: 'join' }]);
   });
 
   it('offers no new game against a person at the end', async () => {
