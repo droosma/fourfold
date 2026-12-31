@@ -4,6 +4,17 @@ import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import { changeBlock, deleteBlock, getMyBlocks } from './blockRoutes.js';
 import { inviteEndsAt } from './clock.js';
 import type { Env } from './env.js';
+import {
+  acceptFriendLink,
+  deleteFriendLink,
+  deleteFriendLinks,
+  getFriendLinks,
+  openFriendLink,
+  patchFriendLink,
+  postFriendLink,
+  postFriendLinkExtend,
+  postOwnFriendLink,
+} from './friendLinkRoutes.js';
 import { answerFriend, getGameFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
 import { friendById } from './friends.js';
 import { addGameInvite, removeGameInvite } from './gameInvites.js';
@@ -202,6 +213,37 @@ export default {
     if ((request.method === 'POST' || request.method === 'DELETE') && friendshipId !== undefined) {
       const accept = request.method === 'POST';
       return forPlayer(request, env, (player) => answerFriend(env, friendshipId, player, accept));
+    }
+    if (pathname === '/api/me/friend-links') {
+      if (request.method === 'GET') {
+        return forPlayer(request, env, (player) => getFriendLinks(env, player));
+      }
+      if (request.method === 'POST') {
+        return forPlayer(request, env, (player) => postFriendLink(env, player));
+      }
+      if (request.method === 'DELETE') {
+        return forPlayer(request, env, (player) => deleteFriendLinks(env, player));
+      }
+    }
+    if (request.method === 'POST' && pathname === '/api/me/friend-links/own') {
+      return forPlayer(request, env, (player) => postOwnFriendLink(request, env, player));
+    }
+    const linkId = /^\/api\/me\/friend-links\/([^/]+)$/.exec(pathname)?.[1];
+    if (request.method === 'PATCH' && linkId !== undefined) {
+      return forPlayer(request, env, (player) => patchFriendLink(request, env, player, linkId));
+    }
+    if (request.method === 'DELETE' && linkId !== undefined) {
+      return forPlayer(request, env, (player) => deleteFriendLink(env, player, linkId));
+    }
+    const extendOf = /^\/api\/me\/friend-links\/([^/]+)\/extend$/.exec(pathname)?.[1];
+    if (request.method === 'POST' && extendOf !== undefined) {
+      return forPlayer(request, env, (player) => postFriendLinkExtend(env, player, extendOf));
+    }
+    if (request.method === 'POST' && pathname === '/api/friend-link/open') {
+      return forPlayer(request, env, (player) => openFriendLink(request, env, player));
+    }
+    if (request.method === 'POST' && pathname === '/api/friend-link/accept') {
+      return forPlayer(request, env, (player) => acceptFriendLink(request, env, player));
     }
     if (
       (request.method === 'POST' || request.method === 'DELETE') &&

@@ -1,6 +1,6 @@
 import type { FriendItem, FriendLimit, FriendStatus, MyFriends } from '@fourfold/protocol';
 
-import { hasBlocked, hasBlockedSql } from './blocks.js';
+import { blockedPairSql, hasBlocked, hasBlockedSql } from './blocks.js';
 
 export const MAX_FRIENDS = 100;
 export const MAX_REQUESTS = 100;
@@ -131,6 +131,37 @@ export async function friendStatus(
   const row = await pairRow(db, playerId, otherId);
   if (row?.state === 'friends') return 'friend';
   return row?.askerId === playerId ? 'asked' : 'none';
+}
+
+export async function areFriends(db: D1Database, a: string, b: string): Promise<boolean> {
+  return (await pairRow(db, a, b))?.state === 'friends';
+}
+
+export async function befriendByLink(
+  db: D1Database,
+  ownerId: string,
+  playerId: string,
+  codeHash: string,
+  now: number,
+): Promise<FriendLimit | 'already-friends' | 'gone' | null> {
+  const [written] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO friendships (id, asker_id, asked_id, asked_at, state)
+         SELECT ?1, ?2, ?3, ?4, 'friends'
+         WHERE ${friendsOf('?2')} < ?5 AND ${friendsOf('?3')} < ?5
+           AND EXISTS (SELECT 1 FROM friend_links WHERE code_hash = ?6 AND ends_at > ?4)
+           AND NOT ${blockedPairSql('?2', '?3')}
+         ON CONFLICT DO UPDATE SET state = 'friends' WHERE state != 'friends'`,
+      )
+      .bind(crypto.randomUUID(), ownerId, playerId, now, MAX_FRIENDS, codeHash),
+    db
+      .prepare('UPDATE friend_links SET joins = joins + 1 WHERE code_hash = ? AND changes() > 0')
+      .bind(codeHash),
+  ]);
+  if (written!.meta.changes > 0) return null;
+  if (await areFriends(db, ownerId, playerId)) return 'already-friends';
+  return (await friendLimit(db, playerId, ownerId)) ?? 'gone';
 }
 
 export async function acceptFriend(

@@ -5,6 +5,17 @@ export const MAX_BLOCKS = 200;
 export const hasBlockedSql = (blocker: string, blocked: string) =>
   `EXISTS (SELECT 1 FROM blocks WHERE blocker_id = ${blocker} AND blocked_id = ${blocked})`;
 
+export const blockedPairSql = (a: string, b: string) =>
+  `(${hasBlockedSql(a, b)} OR ${hasBlockedSql(b, a)})`;
+
+export async function isBlockedPair(db: D1Database, a: string, b: string) {
+  const row = await db
+    .prepare(`SELECT 1 WHERE ${blockedPairSql('?1', '?2')}`)
+    .bind(a, b)
+    .first();
+  return row !== null;
+}
+
 export async function hasBlocked(db: D1Database, blocker: string, blocked: string) {
   const row = await db
     .prepare(`SELECT 1 WHERE ${hasBlockedSql('?1', '?2')}`)

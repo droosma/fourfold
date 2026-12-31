@@ -23,3 +23,36 @@ export const FriendLimit = z.object({
   player: z.enum(['you', 'opponent']),
 });
 export type FriendLimit = z.infer<typeof FriendLimit>;
+
+export const FriendLinkCode = z.object({ code: z.string().min(1).max(100) });
+export type FriendLinkCode = z.infer<typeof FriendLinkCode>;
+
+export const FriendLinkId = z.object({ id: z.string() });
+export type FriendLinkId = z.infer<typeof FriendLinkId>;
+
+export const FriendLink = FriendLinkId.extend(FriendLinkCode.shape).extend({ endsAt: z.number() });
+export type FriendLink = z.infer<typeof FriendLink>;
+
+export const MAX_LINK_NAME = 30;
+
+export const FriendLinkName = z.object({ name: z.string().trim().max(MAX_LINK_NAME) });
+export type FriendLinkName = z.infer<typeof FriendLinkName>;
+
+export const FriendLinkItem = FriendLinkId.extend({
+  name: z.string().nullable(),
+  madeAt: z.number(),
+  endsAt: z.number(),
+  joins: z.number().int().nonnegative(),
+});
+export type FriendLinkItem = z.infer<typeof FriendLinkItem>;
+
+export const MyFriendLinks = z.object({ links: z.array(FriendLinkItem) });
+export type MyFriendLinks = z.infer<typeof MyFriendLinks>;
+
+export const FriendLinkView = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('ask'), name: z.string() }),
+  z.object({ state: z.literal('own') }),
+  z.object({ state: z.literal('friends'), name: z.string() }),
+  z.object({ state: z.literal('full'), name: z.string(), player: FriendLimit.shape.player }),
+]);
+export type FriendLinkView = z.infer<typeof FriendLinkView>;
