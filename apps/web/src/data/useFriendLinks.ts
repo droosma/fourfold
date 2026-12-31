@@ -8,20 +8,23 @@ import { useOnReturn } from './useOnReturn';
 
 const TICK_MS = 60_000;
 
-async function loadLinks(): Promise<FriendLinkItem[] | null> {
+async function loadLinks(): Promise<FriendLinkItem[] | 'signed-out' | 'failed'> {
   try {
     const response = await apiFetch('/api/me/friend-links');
-    if (response.status === 401) noteSignedIn(false);
-    if (!response.ok) return null;
+    if (response.status === 401) {
+      noteSignedIn(false);
+      return 'signed-out';
+    }
+    if (!response.ok) return 'failed';
     return MyFriendLinks.parse(await response.json()).links;
   } catch {
-    return null;
+    return 'failed';
   }
 }
 
 export function useFriendLinks(playerId: string) {
   const [loaded, setLoaded] = useState<FriendLinkItem[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<'signed-out' | 'failed' | null>(null);
   const [now, setNow] = useState(Date.now);
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => setAttempt((count) => count + 1), []);
@@ -31,8 +34,8 @@ export function useFriendLinks(playerId: string) {
     const saved = Object.keys(savedLinkCodes(playerId));
     void loadLinks().then((links) => {
       if (!current) return;
-      setFailed(!links);
-      if (!links) return;
+      if (typeof links === 'string') return setFailure(links);
+      setFailure(null);
       forgetEndedCodes(playerId, saved, links);
       setNow(Date.now());
       setLoaded(links);
@@ -54,5 +57,5 @@ export function useFriendLinks(playerId: string) {
     return () => clearTimeout(timer);
   }, [now, next]);
 
-  return { links, failed, now, reload };
+  return { links, failure, now, reload };
 }

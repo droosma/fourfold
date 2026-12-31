@@ -15,6 +15,7 @@ function show(start: Partial<MyFriends> = {}, extra: Parameters<typeof fakeServe
   const calls = fakeServer({
     'GET /api/me': () => Response.json(robin),
     'GET /api/me/friends': () => Response.json(server.lists),
+    'GET /api/me/friend-links': () => Response.json({ links: [] }),
     ...extra,
   });
   const onHome = vi.fn();

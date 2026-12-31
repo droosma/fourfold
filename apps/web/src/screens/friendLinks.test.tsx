@@ -39,8 +39,10 @@ function showFriends(extra: Routes = {}, links: FriendLinkItem[] = []) {
     'GET /api/me': () => Response.json(robin),
     'GET /api/me/friends': () => Response.json({ friends: [], requests: [] }),
     'GET /api/me/friend-links': () => Response.json({ links: server.links }),
-    'POST /api/me/friend-links': () =>
-      Response.json({ id: 'a', code: 'sample', endsAt: Date.now() + 7 * DAY }),
+    'POST /api/me/friend-links': () => {
+      server.links = [item('a')];
+      return Response.json({ id: 'a', code: 'sample', endsAt: Date.now() + 7 * DAY });
+    },
     ...extra,
   });
   render(<FriendsScreen onHome={vi.fn()} />);
@@ -221,6 +223,12 @@ describe('Your links', () => {
 
     expect(await says('Team')).toBeDefined();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('leads to the sign-in when the session ended at a load of the links', async () => {
+    showFriends({ 'GET /api/me/friend-links': answers(401) });
+    await press('Try again');
+    await waitFor(() => expect(window.location.hash).toBe(signInRoute));
   });
 
   it('forgets the code of a link that the list no longer has', async () => {

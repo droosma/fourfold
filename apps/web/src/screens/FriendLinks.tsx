@@ -145,7 +145,7 @@ function LinkRow({ item, now, busy, onShare, onRename, onExtend, onStop }: RowPr
 type Props = { playerId: string; onSignedOut(): void };
 
 export function FriendLinks({ playerId, onSignedOut }: Props) {
-  const { links, failed, now, reload } = useFriendLinks(playerId);
+  const { links, failure, now, reload } = useFriendLinks(playerId);
   const codes = savedLinkCodes(playerId);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -211,10 +211,14 @@ export function FriendLinks({ playerId, onSignedOut }: Props) {
       </button>
       <p role="status">{message}</p>
       {shown && <p className={styles.url}>{shown}</p>}
-      {failed && (
+      {failure && (
         <>
           <p role="alert">Your links did not load.</p>
-          <button type="button" className={buttons.go} onClick={reload}>
+          <button
+            type="button"
+            className={buttons.go}
+            onClick={failure === 'signed-out' ? onSignedOut : reload}
+          >
             Try again
           </button>
         </>
