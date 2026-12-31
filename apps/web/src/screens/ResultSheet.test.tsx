@@ -1,7 +1,10 @@
 import { newGame, scoreForest, viewFor } from '@fourfold/engine';
 import type { EndReason, PlacedTree, PlayerIndex, PlayerView } from '@fourfold/engine';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { TableGame } from '../table/tableGame';
+import { fakeServer, robin } from '../test/fakeServer';
+import { fakePush, PUSH_KEY } from '../test/fakePush';
 import { ResultSheet } from './ResultSheet';
 
 const bot = { name: 'Bot', bot: true };
@@ -98,5 +101,30 @@ describe('ResultSheet', () => {
     const { onLook } = show([0]);
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(onLook).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ResultSheet after an online game', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('offers notifications after an Anytime game', async () => {
+    fakePush();
+    fakeServer({
+      'GET /api/me': () => Response.json(robin),
+      'GET /api/push': () => Response.json({ publicKey: PUSH_KEY }),
+    });
+    const view = viewFor(newGame('result', 0), 0);
+    const result = { scores: [0, 0], winners: [0 as const], reason: 'completed' as const };
+    const online = { gameId: 'abc', pace: 'relaxed' as const, rematch: null };
+    const game = {
+      view: { ...view, result },
+      recent: [],
+      opponent: ben,
+      waiting: false,
+      act: () => null,
+      online: online as unknown as NonNullable<TableGame['online']>,
+    };
+    render(<ResultSheet game={game} result={result} onLook={vi.fn()} onHome={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Turn on notifications' })).toBeDefined();
   });
 });

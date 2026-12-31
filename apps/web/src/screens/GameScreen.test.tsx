@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { stubWebSocket } from '../data/test-socket';
+import { fakePush } from '../test/fakePush';
 import type { FakeSocket } from '../data/test-socket';
 import { fakeServer, robin } from '../test/fakeServer';
 import { GameScreen } from './GameScreen';
@@ -62,6 +63,13 @@ afterEach(() => {
 });
 
 describe('GameScreen', () => {
+  it('closes the notifications of the game that it opens', async () => {
+    const { notifications } = fakePush({ shown: ['turn:abc', 'turn:other'] });
+    await open();
+    await vi.waitFor(() => expect(notifications[0]!.close).toHaveBeenCalled());
+    expect(notifications[1]!.close).not.toHaveBeenCalled();
+  });
+
   it('tells the invited player to wait for the maker', async () => {
     await open();
     act(() =>

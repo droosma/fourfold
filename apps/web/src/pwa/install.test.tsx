@@ -126,6 +126,19 @@ describe('registerServiceWorker', () => {
     expect(register).toHaveBeenCalledExactlyOnceWith('/sw.js');
   });
 
+  it('goes where a tapped notification leads', () => {
+    let tell: (event: { data: unknown }) => void = () => {};
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        register,
+        addEventListener: (_type: string, listener: typeof tell) => (tell = listener),
+      },
+    });
+    registerServiceWorker(true);
+    tell({ data: { type: 'open', hash: '#/game/abc' } });
+    expect(window.location.hash).toBe('#/game/abc');
+  });
+
   it('registers no worker in development', () => {
     registerServiceWorker(false);
     expect(register).not.toHaveBeenCalled();

@@ -17,6 +17,7 @@ import buttons from '../ui/Button.module.css';
 import { keepFocusInside } from '../ui/keepFocusInside';
 import { AddFriend } from './AddFriend';
 import { BlockButton } from './Block';
+import { NotificationOffer } from './NotificationSetting';
 import { ResultRematch } from './ResultRematch';
 import styles from './ResultSheet.module.css';
 
@@ -133,6 +134,7 @@ export function ResultSheet({ game, result, onPlayAgain, onLook, onHome }: Props
             </ul>
           </section>
         ))}
+        {online?.pace === 'relaxed' && <NotificationOffer />}
         <div className={styles.actions}>
           {online && !blocked && (
             <ResultRematch seat={view.seat} opponent={opponent.name} online={online} />

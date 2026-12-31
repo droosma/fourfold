@@ -1,0 +1,151 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dropSubscription, syncSubscription } from '../data/push';
+import { fakeServer, robin } from '../test/fakeServer';
+import { fakePush, PUSH_KEY } from '../test/fakePush';
+import { NotificationOffer, NotificationSetting } from './NotificationSetting';
+
+const done = () => new Response(null, { status: 204 });
+
+function server(publicKey: string | null = PUSH_KEY) {
+  return fakeServer({
+    'GET /api/me': () => Response.json(robin),
+    'GET /api/push': () => Response.json({ publicKey }),
+    'PUT /api/me/push': done,
+    'DELETE /api/me/push': done,
+  });
+}
+
+const show = () => render(<NotificationSetting playerId="p1" />);
+const button = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name });
+const yourTurn = () => screen.findByRole<HTMLInputElement>('switch', { name: 'Your turn' });
+const changes = (calls: ReturnType<typeof server>) =>
+  calls.filter(({ path }) => path === '/api/me/push');
+
+async function turnOn() {
+  fireEvent.click(await button('Turn on notifications'));
+  await button('Turn off notifications');
+}
+
+afterEach(async () => {
+  cleanup();
+  await dropSubscription();
+  vi.unstubAllGlobals();
+});
+
+describe('NotificationSetting', () => {
+  it('offers nothing when the server has no keys', async () => {
+    fakePush();
+    const calls = server(null);
+    const { container } = show();
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(container.textContent).toBe('');
+  });
+
+  it('turns notifications on and off', async () => {
+    const { unsubscribe } = fakePush();
+    const calls = server();
+    show();
+    await turnOn();
+    expect(changes(calls).at(-1)).toMatchObject({ method: 'PUT', body: { turns: true } });
+
+    fireEvent.click(await button('Turn off notifications'));
+    await button('Turn on notifications');
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(changes(calls).at(-1)).toMatchObject({
+      method: 'DELETE',
+      body: { endpoint: 'https://fcm.googleapis.com/device' },
+    });
+  });
+
+  it('keeps the own switch for your turn', async () => {
+    fakePush();
+    const calls = server();
+    show();
+    await turnOn();
+    fireEvent.click(await yourTurn());
+    await waitFor(async () => expect((await yourTurn()).checked).toBe(false));
+    expect(changes(calls).at(-1)).toMatchObject({ method: 'PUT', body: { turns: false } });
+
+    cleanup();
+    show();
+    expect((await yourTurn()).checked).toBe(false);
+  });
+
+  it('says how to allow blocked notifications', async () => {
+    fakePush({ permission: 'denied' });
+    server();
+    show();
+    expect(await screen.findByText(/blocked.*allow them for this site/)).toBeDefined();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('shows the blocked text when the player refuses', async () => {
+    fakePush({ answer: 'denied' });
+    server();
+    show();
+    fireEvent.click(await button('Turn on notifications'));
+    expect(await screen.findByText(/Notifications are blocked/)).toBeDefined();
+  });
+
+  it('tells an iPhone browser to install the app first', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'iPhone Safari/605' });
+    server();
+    show();
+    expect(await screen.findByText(/install Fourfold first/)).toBeDefined();
+  });
+
+  it('says that turning on did not work', async () => {
+    fakePush();
+    fakeServer({ 'GET /api/push': () => Response.json({ publicKey: PUSH_KEY }) });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    show();
+    fireEvent.click(await button('Turn on notifications'));
+    expect((await screen.findByRole('alert')).textContent).toBe('That did not work. Try again.');
+  });
+
+  it('stores the device again for a new session', async () => {
+    fakePush();
+    const calls = server();
+    show();
+    await turnOn();
+    await syncSubscription('p1');
+    expect(changes(calls)).toHaveLength(2);
+  });
+
+  it('ends the device of another player', async () => {
+    const { unsubscribe } = fakePush();
+    server();
+    show();
+    await turnOn();
+    await syncSubscription('p2');
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+});
+
+describe('NotificationOffer', () => {
+  const offer = /Hear when it is your turn/;
+
+  it('offers one time', async () => {
+    fakePush();
+    server();
+    render(<NotificationOffer />);
+    expect(await screen.findByText(offer)).toBeDefined();
+    fireEvent.click(await button('Not now'));
+    expect(screen.queryByText(offer)).toBeNull();
+
+    cleanup();
+    const calls = server();
+    render(<NotificationOffer />);
+    await waitFor(() => expect(calls.map(({ path }) => path)).toContain('/api/push'));
+    expect(screen.queryByText(offer)).toBeNull();
+  });
+
+  it('goes once notifications are on', async () => {
+    fakePush();
+    server();
+    render(<NotificationOffer />);
+    fireEvent.click(await button('Turn on notifications'));
+    await waitFor(() => expect(screen.queryByText(offer)).toBeNull());
+  });
+});

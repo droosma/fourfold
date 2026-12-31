@@ -5,6 +5,7 @@ import { forgetBlocked } from './blocks';
 import { forgetLinkCodes } from './friendLink';
 import { forgetMadeGames } from './games';
 import { forgetInvites } from './invite';
+import { dropSubscription, syncSubscription } from './push';
 import { noteSignedIn } from './signedIn';
 
 export type PlayerState =
@@ -18,6 +19,7 @@ function forgetPlayer(): void {
   forgetBlocked();
   forgetInvites();
   noteSignedIn(false);
+  void dropSubscription();
 }
 
 async function stateFrom(response: Response): Promise<PlayerState> {
@@ -28,6 +30,7 @@ async function stateFrom(response: Response): Promise<PlayerState> {
   if (!response.ok) throw new Error(`/api/me answered HTTP ${response.status}`);
   const player = Me.parse(await response.json());
   noteSignedIn(true);
+  void syncSubscription(player.id);
   return { status: 'signed-in', player };
 }
 

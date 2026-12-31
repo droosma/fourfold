@@ -8,6 +8,7 @@ import { useMounted } from '../ui/useMounted';
 import { Blocked } from './Blocked';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { NameSheet } from './NameSheet';
+import { NotificationSetting } from './NotificationSetting';
 import { OnlineSwitch } from './OnlineSwitch';
 import { PlayerNumbers } from './PlayerNumbers';
 import { ServerAway } from './ServerAway';
@@ -71,6 +72,7 @@ export function ProfileScreen({ onHome }: Props) {
           <p className={styles.name}>{state.player.name}</p>
           <PlayerNumbers />
           <OnlineSwitch on={state.player.showOnline} onChange={setShowOnline} />
+          <NotificationSetting playerId={state.player.id} />
           <Blocked onSignedOut={signIn} />
           <button type="button" className={buttons.button} onClick={() => setRenaming(true)}>
             Change name
