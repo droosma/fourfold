@@ -36,6 +36,11 @@ trimming.
 **Profile** on Home opens `#/profile`. A signed-out player gets the sign-in screen
 and comes back after it.
 
+Under the name, Profile shows the [statistics](../server.md#statistics) of the games
+against people: games, won, lost, drawn, win rate, average score, best score and the
+current streak. A player without a finished game gets one line instead. When the
+numbers do not load, the screen says so.
+
 - **Change name** opens the name sheet. When the name is not saved, the old name
   stays and the sheet says so.
 - **Sign out** ends the sign-in on this device and leads Home.
@@ -57,6 +62,7 @@ is for this tab only: each API call then has `dev=<name>`. Open the app at
 | --- | --- |
 | `data/api.ts` | `apiFetch`: `fetch` with a limit of 10 s to read and 15 s to change |
 | `data/player.ts` | `usePlayer()`: the state of the player, `rename`, `signOut`, `deleteAccount` and `reload` |
+| `data/playerStats.ts` | `usePlayerStats()`: the statistics of the player, or `failed` |
 | `data/signInRoute.ts` | the sign-in address |
 
 The browser keeps the test player in `sessionStorage` under `fourfold.dev`. The sign-in

@@ -6,6 +6,7 @@ import buttons from '../ui/Button.module.css';
 import { PrivacyLink } from '../ui/PrivacyLink';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { NameSheet } from './NameSheet';
+import { PlayerNumbers } from './PlayerNumbers';
 import { ServerAway } from './ServerAway';
 import styles from './ProfileScreen.module.css';
 
@@ -70,6 +71,7 @@ export function ProfileScreen({ onHome }: Props) {
       {state.status === 'signed-in' && (
         <>
           <p className={styles.name}>{state.player.name}</p>
+          <PlayerNumbers />
           <button type="button" className={buttons.button} onClick={() => setRenaming(true)}>
             Change name
           </button>
