@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 
-import { applyAction, concede, err, newGame } from '@fourfold/engine';
+import { applyAction, concede, err, newGame, ok } from '@fourfold/engine';
 import type { GameEvent, PlayerIndex, Result } from '@fourfold/engine';
 import { parseClientMessage } from '@fourfold/protocol';
 import type { ClientMessage, ErrorCode, Pace, ServerMessage } from '@fourfold/protocol';
@@ -22,7 +22,7 @@ import type { Env } from './env.js';
 import { finishedGame, saveGame } from './games.js';
 import { RENEW_AFTER_MS, claimOpenGame, followOpenGame, removeOpenGame } from './openGames.js';
 import { answerPings } from './pings.js';
-import { getPlayer } from './players.js';
+import { type Player, getPlayer } from './players.js';
 import { putRematchInvite, removeRematchInvite } from './rematchInvites.js';
 import { createSeed } from './shuffle.js';
 import {
@@ -380,6 +380,10 @@ export class GameRoom extends DurableObject<Env> {
       if (cleared) {
         this.sendResult(room, game, undefined, seat);
       }
+      const { rematch } = room;
+      if (rematch?.votes[0] && rematch.votes[1] && rematch.gameId === undefined) {
+        await this.openRematch(room, game);
+      }
     } else if (this.readyToDeal(room)) {
       await this.deal(room);
     }
@@ -631,16 +635,18 @@ export class GameRoom extends DurableObject<Env> {
     let created = false;
     // A rejection that escapes `blockConcurrencyWhile` resets the room.
     try {
-      refused = await this.claimRematch(room, gameId);
-      if (!refused) {
-        const [first, second] = room.seats;
+      const claimed = await this.claimRematch(room, gameId);
+      if (!claimed.ok) {
+        refused = claimed.error;
+      } else {
+        const [first, second] = claimed.value;
         const init: InitBody = {
-          playerId: first.playerId!,
-          name: first.name!,
+          playerId: first.id,
+          name: first.name,
           pace: room.pace,
           rematch: {
-            playerId: second.playerId!,
-            name: second.name!,
+            playerId: second.id,
+            name: second.name,
             starter: otherSeat(game.state.starter),
           },
         };
@@ -679,18 +685,21 @@ export class GameRoom extends DurableObject<Env> {
   private async claimRematch(
     { gameId, pace, seats }: Room,
     rematchId: string,
-  ): Promise<RematchRefusal> {
+  ): Promise<Result<[Player, Player], NonNullable<RematchRefusal>>> {
     const now = Date.now();
+    const players: Player[] = [];
     for (const seat of [0, 1] as const) {
       const playerId = seats[seat].playerId!;
-      if (!(await getPlayer(this.env.DB, playerId))) {
-        return { reason: 'player-gone', seat };
+      const player = await getPlayer(this.env.DB, playerId);
+      if (!player) {
+        return err({ reason: 'player-gone', seat });
       }
       if (!(await claimOpenGame(this.env.DB, rematchId, playerId, now, pace, gameId))) {
-        return { reason: 'too-many-games', seat };
+        return err({ reason: 'too-many-games', seat });
       }
+      players.push(player);
     }
-    return undefined;
+    return ok(players as [Player, Player]);
   }
 
   private async followRematch(room: Room, game: StoredGame, now: number): Promise<void> {

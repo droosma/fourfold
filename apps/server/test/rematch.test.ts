@@ -12,6 +12,7 @@ import {
   REMATCH_TTL_MS,
 } from '../src/clock.js';
 import { claimOpenGame, listOpenGames } from '../src/openGames.js';
+import { renamePlayer } from '../src/players.js';
 import {
   ORIGIN,
   type SignedIn,
@@ -197,6 +198,19 @@ describe('two votes', () => {
   });
 });
 
+describe('a new game', () => {
+  it('takes the names that the players have now', async () => {
+    const room = await askedRoom();
+    await renamePlayer(env.DB, room.players[0].player.id, 'Cleo');
+
+    const response = await answer('POST', room.gameId, room.players[1]);
+
+    const { gameId } = await response.json<{ gameId: string }>();
+    const { room: next } = await readStorage(roomOf(gameId));
+    expect(next!.seats.map((seat) => seat.name)).toEqual(['Cleo', 'Bo']);
+  });
+});
+
 describe('a rematch request', () => {
   it('shows only to the player who is asked, also after they left', async () => {
     const room = await askedRoom();
@@ -359,6 +373,65 @@ describe('the end of a request', () => {
     for (const result of await resultsOf(room.clients)) {
       expect(result).toMatchObject({ rematchVotes: [true, false], rematchGameId: null });
     }
+  });
+});
+
+async function rejoin(gameId: string, player: SignedIn) {
+  const client = await connect(gameId, player);
+  client.join();
+  await nextOf(client, 'joined');
+  await nextOf(client, 'state');
+  return client;
+}
+
+describe('a join of the finished game', () => {
+  it('forgets the request when the new game is gone', async () => {
+    const room = await askedRoom();
+    const { gameId } = await (
+      await answer('POST', room.gameId, room.players[1])
+    ).json<{ gameId: string }>();
+    await resultsOf(room.clients);
+    setClock(START + JOIN_WAIT_MS);
+    await runDurableObjectAlarm(roomOf(gameId));
+    await vi.waitFor(async () => expect((await readStorage(roomOf(gameId))).keys).toEqual([]));
+
+    const host = await rejoin(room.gameId, room.players[0]);
+
+    for (const result of await resultsOf([host, room.clients[1]!])) {
+      expect(result).toMatchObject({ rematchVotes: [false, false], rematchGameId: null });
+    }
+    await host.ping();
+    expect(host.frames.filter((frame) => frame.includes('"gameOver"'))).toHaveLength(1);
+  });
+
+  it('opens the agreed rematch when nobody was there at the retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const room = await relaxedFinishedRoom();
+    room.clients[0]!.send(rematch);
+    await resultsOf(room.clients);
+    await shown(room.players[1]);
+    for (const client of room.clients) {
+      client.close();
+    }
+    await vi.waitFor(async () => {
+      const { seats } = (await readStorage(room.stub)).room!;
+      expect(seats.map((seat) => seat.connected)).toEqual([false, false]);
+    });
+    await env.DB.exec('ALTER TABLE open_games RENAME TO open_games_gone');
+    try {
+      expect((await answer('POST', room.gameId, room.players[1])).status).toBe(503);
+    } finally {
+      await env.DB.exec('ALTER TABLE open_games_gone RENAME TO open_games');
+    }
+    setClock(START + REMATCH_RETRY_MS);
+    expect(await runDurableObjectAlarm(room.stub)).toBe(true);
+    expect(await openIds(room.players[0])).toEqual([]);
+
+    const host = await rejoin(room.gameId, room.players[0]);
+
+    expect(await nextOf(host, 'gameOver')).toMatchObject({ rematchGameId: null });
+    const { rematchGameId } = await nextOf(host, 'gameOver');
+    expect(await openIds(room.players[0])).toEqual([rematchGameId]);
   });
 });
 

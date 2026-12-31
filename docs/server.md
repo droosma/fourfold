@@ -249,7 +249,8 @@ refusal it also has `rematchRefused` with a `seat` and a `reason`:
 | `player-gone` | has deleted the account |
 
 When the database or the new room fails after two votes, the votes stay and the
-room tries again after 5 seconds while a player is connected.
+room tries again after 5 seconds while a player is connected. When nobody is
+connected then, it tries again when a player joins the finished game.
 
 ## Statistics
 
