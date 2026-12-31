@@ -46,6 +46,7 @@ describe('join', () => {
           { name: 'Bo', connected: true },
         ],
         deadline: START + 60_000,
+        msLeft: 60_000,
       });
       expect(states[seat].view.hand).toEqual(game!.state.players[seat].hand);
     }

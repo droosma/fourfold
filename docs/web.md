@@ -80,6 +80,19 @@ no second move before that. When the server refuses a move, its reason takes the
 line under the forest. A move that you make while the connection is lost is not
 sent, and the same line says so. The result has no **Play again**.
 
+The table of an online game also shows:
+
+- The seconds that are left of the turn. Under 10 seconds they stand out and are
+  read out once. The count starts when the state of the server arrives, so a wrong
+  clock of the device has no effect.
+- When the time is over: on your own turn, that you can still play. On the turn of
+  the other player, **End the game**, which asks once.
+- A banner when your connection or that of the other player is lost for 1 second.
+- The menu **⋯** in the place of the house button, with **Home** and **Resign**.
+  **Resign** asks once.
+
+The game against the bot shows none of these.
+
 Before the table, the screen says that it opens the game or waits for the other
 player. The maker of the game sees [the link](#start-a-game) instead. When you cannot join, it says why, and **Home** leads back: the game has two
 players, you have too many open games, the game is no longer there, or the game is
@@ -175,6 +188,8 @@ play, but the game is not saved.
   jsdom.
 - `npm run e2e` runs `apps/web/e2e` in Chromium: a full game on each level of the
   bot (Easy at 320 px wide, the others at 360 px), and a check for accessibility.
+  It also checks that the table of an online game fits at 320 x 568 px, with a
+  server that the test fakes.
   See [README.md](../README.md#browser-test) to install the browser.
 
 CI runs both.

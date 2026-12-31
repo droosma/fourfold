@@ -34,6 +34,7 @@ function show(state: GameState, seat: PlayerIndex = 0) {
         { name: 'Ben', connected: true },
       ],
       deadline: null,
+      msLeft: null,
     }),
   );
 }

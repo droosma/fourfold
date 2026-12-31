@@ -1,0 +1,55 @@
+.turn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0 8px 2px;
+}
+
+.time {
+  color: var(--soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+
+.urgent {
+  composes: time;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--go);
+  color: var(--go-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.over {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.spoken {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+}
+
+.question p {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: center;
+}

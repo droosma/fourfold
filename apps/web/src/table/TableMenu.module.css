@@ -1,0 +1,43 @@
+.menu {
+  position: relative;
+  display: grid;
+}
+
+.toggle {
+  composes: button from '../ui/Button.module.css';
+  padding: 0;
+  font-size: 22px;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 1;
+  display: grid;
+  gap: 6px;
+  width: 220px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--deep);
+}
+
+.popover p {
+  margin: 0;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.title {
+  margin: 0 0 10px;
+  font-size: 20px;
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}

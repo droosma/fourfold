@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import styles from './PlayerTabs.module.css';
 
 export type TabPlayer = { name: string; trees: number; cards: number; points: number };
@@ -7,11 +8,13 @@ type Props = {
   chosen: number;
   onChoose(index: number): void;
   onHome(): void;
+  /** Takes the place of the Home button. */
+  menu?: ReactNode;
 };
 
 const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-export function PlayerTabs({ players, chosen, onChoose, onHome }: Props) {
+export function PlayerTabs({ players, chosen, onChoose, onHome, menu }: Props) {
   return (
     <nav className={styles.tabs} aria-label="Forests">
       {players.map(({ name, trees, cards, points }, index) => (
@@ -32,9 +35,11 @@ export function PlayerTabs({ players, chosen, onChoose, onHome }: Props) {
           <b>{points}</b>
         </button>
       ))}
-      <button type="button" className={styles.home} aria-label="Home" onClick={onHome}>
-        ⌂
-      </button>
+      {menu ?? (
+        <button type="button" className={styles.home} aria-label="Home" onClick={onHome}>
+          ⌂
+        </button>
+      )}
     </nav>
   );
 }

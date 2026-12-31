@@ -34,6 +34,7 @@ const stateMessage = (state: GameState, seat: PlayerIndex) => ({
   view: viewFor(state, seat),
   seats,
   deadline: state.result ? null : 1_800_000_000_000,
+  msLeft: state.result ? null : 60_000,
 });
 
 function expectChangeToPass(state: GameState, events: GameEvent[]) {
@@ -70,7 +71,7 @@ function playAndCheck(seed: string, levels: [BotLevel, BotLevel], seen: Set<stri
 }
 
 const view = viewFor(newGame('seed', 0), 0);
-const state = { type: 'state', view, seats, deadline: 1_800_000_000_000 };
+const state = { type: 'state', view, seats, deadline: 1_800_000_000_000, msLeft: 60_000 };
 const joined = { type: 'joined', seat: 1, gameId: 'game-1', opponentName: 'Ada' };
 const result = { scores: [3, 4], winners: [1], reason: 'completed' };
 const gameOver = { type: 'gameOver', result, startedAt: 1, endedAt: 2 };
@@ -125,6 +126,8 @@ describe('parseServerMessage', () => {
     ['three seats', { ...state, seats: [...seats, seats[0]] }],
     ['a state without a deadline', { ...state, deadline: undefined }],
     ['a broken deadline', { ...state, deadline: 1.5 }],
+    ['a state without the time left', { ...state, msLeft: undefined }],
+    ['a negative time left', { ...state, msLeft: -1 }],
     ['a draw without a card field', { type: 'events', events: [{ type: 'drew', player: 0 }] }],
     ['an unknown event', { type: 'events', events: [{ type: 'flew' }] }],
     ['an unknown error code', { type: 'error', code: 'oops', message: 'Refused.' }],

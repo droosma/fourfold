@@ -142,6 +142,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
     seats: z.tuple([SeatInfo, SeatInfo]),
     /** When the time of the current turn is over. */
     deadline: Time.nullable(),
+    /** The time left until the deadline when the server sent this message. */
+    msLeft: z.number().int().nonnegative().nullable(),
   }),
   z.object({ type: z.literal('events'), events: z.array(GameEvent) }),
   z.object({
