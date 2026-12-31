@@ -126,7 +126,9 @@ describe('an invite to a game', () => {
   ] as const)('shows a %s invite to the friend only', async (pace, waits) => {
     const { ana, bo, gameId } = await invited(pace);
 
-    expect(await invitesOf(bo)).toEqual([{ gameId, pace, opponent: 'Ana', endsAt: START + waits }]);
+    expect(await invitesOf(bo)).toEqual([
+      { gameId, pace, opponent: 'Ana', askedAt: START, endsAt: START + waits },
+    ]);
     expect(await invitesOf(ana)).toEqual([]);
     expect(await openIds(bo)).toEqual([]);
   });

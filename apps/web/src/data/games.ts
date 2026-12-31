@@ -12,6 +12,7 @@ export type CancelResult = 'cancelled' | 'gone' | 'started' | 'signed-out' | 'fa
 
 const MADE_KEY = 'fourfold.made';
 const MADE_KEPT = 20;
+const REFRESH_MS = 60_000;
 
 function madeGames(): string[] {
   try {
@@ -92,7 +93,7 @@ async function loadGames(): Promise<Loaded> {
   }
 }
 
-/** Loads the games again when the page comes back. A failed load keeps the games of the last one. */
+/** Loads the games again when the page comes back and once a minute while it is visible. A failed load keeps the games of the last one. */
 export function useMyGames(enabled = true) {
   const [state, setState] = useState<Loaded>({ games: null, failed: false });
   const [attempt, setAttempt] = useState(0);
@@ -112,7 +113,24 @@ export function useMyGames(enabled = true) {
     };
   }, [enabled, attempt]);
 
+  const signedOut = state.signedOut ?? false;
+
   useOnReturn(enabled, reload);
 
-  return { games: state.games, failed: state.failed, signedOut: state.signedOut ?? false, reload };
+  useEffect(() => {
+    if (!enabled || signedOut) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const poll = () => {
+      clearInterval(timer);
+      if (document.visibilityState === 'visible') timer = setInterval(reload, REFRESH_MS);
+    };
+    poll();
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
+    };
+  }, [enabled, signedOut, reload]);
+
+  return { games: state.games, failed: state.failed, signedOut, reload };
 }

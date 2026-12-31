@@ -42,6 +42,7 @@ export const RematchItem = z.object({
   gameId: z.string(),
   pace: Pace,
   opponent: z.string(),
+  askedAt: z.number().int(),
   endsAt: z.number().int(),
 });
 export type RematchItem = z.infer<typeof RematchItem>;

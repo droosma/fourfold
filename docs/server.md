@@ -198,7 +198,7 @@ The second seat is kept for that friend, also from somebody who has the address 
 the game. Two players have at most one invite, whoever asked.
 
 `invites` in `GET /api/me/games` shows the invite to the friend: `gameId`, `pace`,
-`opponent` and `endsAt`, newest first. An invite waits 10 minutes in a `live` game
+`opponent`, `askedAt` and `endsAt`, newest first. An invite waits 10 minutes in a `live` game
 and 7 days in a `relaxed` game.
 
 The friend takes the seat with `join`. An Anytime invite can also be accepted with
@@ -278,7 +278,7 @@ connected. When the room of the new game is gone, the players can ask again.
 
 A request waits 10 minutes in a `live` game and 7 days in a `relaxed` game.
 `rematches` in `GET /api/me/games` shows it to the player who is asked:
-`gameId` of the finished game, `pace`, `opponent` and `endsAt`.
+`gameId` of the finished game, `pace`, `opponent`, `askedAt` and `endsAt`.
 
 `gameOver` has `rematchVotes` by seat and `rematchGameId`, which is `null` until
 the new game exists. A player gets `gameOver` again when these change. After a

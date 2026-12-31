@@ -39,7 +39,7 @@ export async function listRematchItems(
   const { results } = await db
     .prepare(
       `SELECT invite.game_id AS gameId, invite.pace, players.name AS opponent,
-         invite.expires_at AS endsAt
+         invite.asked_at AS askedAt, invite.expires_at AS endsAt
        FROM rematch_invites invite JOIN players ON players.id = invite.asker_id
        WHERE invite.asked_id = ?1 AND invite.expires_at > ?2
        ORDER BY invite.asked_at DESC, invite.game_id`,
