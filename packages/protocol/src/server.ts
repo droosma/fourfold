@@ -3,7 +3,7 @@ import type { GuestKind, Result, TreeKind } from '@fourfold/engine';
 import { z } from 'zod';
 
 import { CardId, PlayedAs, parseMessage } from './client';
-import { Pace } from './games';
+import { EndReason, Pace } from './games';
 
 const Seat = z.literal([0, 1]);
 const Side = z.enum(SIDES);
@@ -42,7 +42,7 @@ const ForestScore = z.object({
 const GameResult = z.object({
   scores: z.array(z.number()),
   winners: z.array(Seat),
-  reason: z.enum(['completed', 'resign', 'timeout']),
+  reason: EndReason,
 });
 
 /** The engine `PlayerView`: everything one player may see of the game. */

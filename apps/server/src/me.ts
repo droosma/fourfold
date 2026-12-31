@@ -1,18 +1,30 @@
 import { type Me, type MyGames, PatchMe } from '@fourfold/protocol';
 
 import type { Env } from './env.js';
+import { listFinishedGames, readStatsCounts } from './games.js';
 import { listOpenGames } from './openGames.js';
 import { type Player, deletePlayer, renamePlayer } from './players.js';
 import { clearedSessionCookie, endSession } from './sessions.js';
+import { statsOf } from './stats.js';
 
 export function getMe({ id, name, nameChosen, createdAt }: Player): Response {
   const me: Me = { id, name, nameChosen, createdAt };
-  return Response.json(me, { headers: { 'Cache-Control': 'no-store' } });
+  return uncached(me);
 }
 
+const uncached = (body: unknown) =>
+  Response.json(body, { headers: { 'Cache-Control': 'no-store' } });
+
 export async function getMyGames(env: Env, player: Player): Promise<Response> {
-  const games: MyGames = { open: await listOpenGames(env.DB, player.id, Date.now()) };
-  return Response.json(games, { headers: { 'Cache-Control': 'no-store' } });
+  const [open, finished] = await Promise.all([
+    listOpenGames(env.DB, player.id, Date.now()),
+    listFinishedGames(env.DB, player.id),
+  ]);
+  return uncached({ open, finished } satisfies MyGames);
+}
+
+export async function getMyStats(env: Env, player: Player): Promise<Response> {
+  return uncached(statsOf(await readStatsCounts(env.DB, player.id)));
 }
 
 export async function patchMe(request: Request, env: Env, player: Player): Promise<Response> {

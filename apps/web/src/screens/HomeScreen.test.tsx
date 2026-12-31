@@ -105,6 +105,7 @@ describe('HomeScreen', () => {
     fakeServer({
       'GET /api/me/games': () =>
         Response.json({
+          finished: [],
           open: [
             { ...item, gameId: 'a', waits: 'link' },
             { ...item, gameId: 'b', opponent: 'Ben', yourTurn: true, endsAt: 2 },
