@@ -22,7 +22,7 @@ const last = () => sockets.at(-1)!;
 
 function join(socket = last()) {
   socket.open();
-  socket.receive({ type: 'joined', seat: 0, gameId: 'abc', opponentName: null });
+  socket.receive({ type: 'joined', seat: 0, gameId: 'abc', pace: 'live', opponentName: null });
 }
 
 function deal(shown: PlayerView = view, socket = last()) {
@@ -313,6 +313,7 @@ describe('a connection to a game', () => {
       type: 'joined',
       seat: 0,
       gameId: 'abc',
+      pace: 'live',
       opponentName: null,
       linkMsLeft: 60_000,
     });

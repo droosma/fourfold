@@ -17,7 +17,7 @@ const noGames = () => Response.json({ open: [] });
 async function joinAsMaker() {
   await waitFor(() => expect(sockets).toHaveLength(1));
   sockets[0]!.open();
-  sockets[0]!.receive({ type: 'joined', seat: 0, gameId: 'abc', opponentName: null });
+  sockets[0]!.receive({ type: 'joined', seat: 0, gameId: 'abc', pace: 'live', opponentName: null });
 }
 
 beforeEach(() => {
@@ -55,6 +55,7 @@ describe('play with someone', () => {
       type: 'joined',
       seat: 0,
       gameId: 'abc',
+      pace: 'live',
       opponentName: null,
       linkMsLeft: 3 * 60_000,
     });
@@ -105,6 +106,7 @@ describe('play with someone', () => {
               gameId: 'abc',
               openedAt: 1,
               opponent: null,
+              pace: 'live',
               yourTurn: false,
               endsAt: null,
               waits: 'link',
@@ -186,7 +188,16 @@ describe('an invite link', () => {
       'GET /api/me': signedIn,
       'GET /api/me/games': () =>
         Response.json({
-          open: [{ gameId: 'abc', openedAt: 1, opponent: null, yourTurn: false, endsAt: null }],
+          open: [
+            {
+              gameId: 'abc',
+              pace: 'live',
+              openedAt: 1,
+              opponent: null,
+              yourTurn: false,
+              endsAt: null,
+            },
+          ],
         }),
     });
     render(<App />);

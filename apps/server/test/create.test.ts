@@ -14,6 +14,7 @@ describe('POST /api/games', () => {
 
     expect(room).toEqual({
       gameId,
+      pace: 'live',
       createdAt: expect.any(Number),
       seats: [
         { playerId: host.player.id, name: 'Ana', connected: false },

@@ -3,16 +3,18 @@ import { DurableObject } from 'cloudflare:workers';
 import { applyAction, concede, err, newGame } from '@fourfold/engine';
 import type { GameEvent, PlayerIndex, Result } from '@fourfold/engine';
 import { parseClientMessage } from '@fourfold/protocol';
-import type { ClientMessage, ErrorCode, ServerMessage } from '@fourfold/protocol';
+import type { ClientMessage, ErrorCode, Pace, ServerMessage } from '@fourfold/protocol';
 
 import {
-  IDLE_GAME_MS,
   LIVE_TURN_MS,
   MAX_REMOVALS,
   deadlineAfter,
+  idleGameMs,
   nextAlarm,
+  relaxedLinkWaits,
   roomEndsAt,
   rowRetryDelay,
+  turnMs,
 } from './clock.js';
 import type { Env } from './env.js';
 import { RENEW_AFTER_MS, claimOpenGame, followOpenGame, removeOpenGame } from './openGames.js';
@@ -22,7 +24,7 @@ import { createSeed } from './shuffle.js';
 import { type Room, type StoredGame, getGame, getRoom, putGame, putRoom } from './storage.js';
 import { messagesFor, stateFor } from './views.js';
 
-export type InitBody = { playerId: string; name: string };
+export type InitBody = { playerId: string; name: string; pace: Pace };
 
 export type EndInviteBody = { playerId: string };
 
@@ -118,10 +120,11 @@ export class GameRoom extends DurableObject<Env> {
       const status = await this.ctx.blockConcurrencyWhile(() => this.endInvite(playerId));
       return new Response(null, { status });
     }
-    const { playerId, name } = await request.json<InitBody>();
+    const { playerId, name, pace } = await request.json<InitBody>();
     const createdAt = Date.now();
     const room: Room = {
       gameId: this.ctx.id.toString(),
+      pace,
       createdAt,
       seats: [
         { playerId, name, connected: false },
@@ -236,11 +239,17 @@ export class GameRoom extends DurableObject<Env> {
   private async settle(): Promise<void> {
     const game = await getGame(this.ctx.storage);
     const room = await getRoom(this.ctx.storage);
-    if (!game || !room || room.removalFailures) {
+    if (!room || room.removalFailures) {
       return;
     }
-    if (!game.state.result && game.movedAt + IDLE_GAME_MS <= Date.now()) {
+    const over = game
+      ? !game.state.result && game.movedAt + idleGameMs(room.pace) <= Date.now()
+      : relaxedLinkWaits(room) && roomEndsAt(room, null) <= Date.now();
+    if (over) {
       await this.expire();
+      return;
+    }
+    if (!game) {
       return;
     }
     const open = new Set(this.joinedSockets().map(({ seat }) => seat));
@@ -267,7 +276,7 @@ export class GameRoom extends DurableObject<Env> {
     } else if (room.seats[1].playerId === player.id) {
       seat = 1;
     } else if (room.seats[1].playerId === null) {
-      if (!(await this.takePlace(ws, room.gameId, player.id))) {
+      if (!(await this.takePlace(ws, room, player.id))) {
         return;
       }
       seat = 1;
@@ -289,6 +298,7 @@ export class GameRoom extends DurableObject<Env> {
       type: 'joined',
       seat,
       gameId: room.gameId,
+      pace: room.pace,
       opponentName: room.seats[seat === 0 ? 1 : 0].name,
       ...(room.seats[1].playerId === null && {
         linkMsLeft: Math.max(0, roomEndsAt(room, null) - Date.now()),
@@ -302,18 +312,29 @@ export class GameRoom extends DurableObject<Env> {
       if (returning) {
         this.showSeats(room, game, seat);
       }
-    } else if (new Set(this.joinedSockets().map((joined) => joined.seat)).size === 2) {
+    } else if (this.readyToDeal(room)) {
       await this.deal(room);
     }
   }
 
-  private async takePlace(ws: WebSocket, gameId: string, playerId: string): Promise<boolean> {
+  private readyToDeal({ pace, seats }: Room): boolean {
+    if (pace === 'relaxed') {
+      return seats[1].playerId !== null;
+    }
+    return new Set(this.joinedSockets().map(({ seat }) => seat)).size === 2;
+  }
+
+  private async takePlace(
+    ws: WebSocket,
+    { gameId, pace }: Room,
+    playerId: string,
+  ): Promise<boolean> {
     try {
       if (!(await getPlayer(this.env.DB, playerId))) {
         refuse(ws, 'account-deleted');
         return false;
       }
-      if (await claimOpenGame(this.env.DB, gameId, playerId, Date.now())) {
+      if (await claimOpenGame(this.env.DB, gameId, playerId, Date.now(), pace)) {
         return true;
       }
       refuse(ws, 'too-many-games');
@@ -385,7 +406,7 @@ export class GameRoom extends DurableObject<Env> {
     const now = Date.now();
     const game: StoredGame = {
       state: newGame(createSeed(), coin! % 2 === 0 ? 0 : 1),
-      deadline: now + LIVE_TURN_MS,
+      deadline: now + turnMs(room.pace),
       startedAt: now,
       movedAt: now,
     };
@@ -426,7 +447,7 @@ export class GameRoom extends DurableObject<Env> {
     const { state, events } = applied.value;
     const room = (await getRoom(this.ctx.storage))!;
     const moved: StoredGame = { ...before, state, movedAt: now };
-    const after: StoredGame = { ...moved, deadline: deadlineAfter(events, moved, now) };
+    const after: StoredGame = { ...moved, deadline: deadlineAfter(events, moved, now, room.pace) };
     await Promise.all([
       putGame(this.ctx.storage, after),
       this.ctx.storage.setAlarm(nextAlarm(room, after, now)),
@@ -487,7 +508,9 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const retimed =
-      byDeploy && !game.state.result ? { ...game, deadline: Date.now() + LIVE_TURN_MS } : game;
+      byDeploy && room.pace === 'live' && !game.state.result
+        ? { ...game, deadline: Date.now() + LIVE_TURN_MS }
+        : game;
     await Promise.all([putRoom(this.ctx.storage, room), putGame(this.ctx.storage, retimed)]);
     this.unlisted ||= retimed !== game;
     this.showSeats(room, retimed, seat);

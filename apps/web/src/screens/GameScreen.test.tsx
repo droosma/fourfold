@@ -22,7 +22,9 @@ async function open() {
 }
 
 function join() {
-  act(() => last().receive({ type: 'joined', seat: 0, gameId: 'abc', opponentName: null }));
+  act(() =>
+    last().receive({ type: 'joined', seat: 0, gameId: 'abc', pace: 'live', opponentName: null }),
+  );
 }
 
 function show(state: GameState, seat: PlayerIndex = 0) {
@@ -61,7 +63,15 @@ afterEach(() => {
 describe('GameScreen', () => {
   it('tells the invited player to wait for the maker', async () => {
     await open();
-    act(() => last().receive({ type: 'joined', seat: 1, gameId: 'abc', opponentName: 'Robin' }));
+    act(() =>
+      last().receive({
+        type: 'joined',
+        seat: 1,
+        gameId: 'abc',
+        pace: 'live',
+        opponentName: 'Robin',
+      }),
+    );
     expect(screen.getByRole('status').textContent).toBe('Waiting for the other player…');
     expect(screen.queryByRole('button', { name: 'Cancel game' })).toBeNull();
   });

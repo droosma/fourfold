@@ -89,7 +89,7 @@ describe('HomeScreen', () => {
 
   it('lists the open games of a player who signed in here and opens one', async () => {
     noteSignedIn(true);
-    const item = { openedAt: 1, endsAt: null, yourTurn: false, opponent: null };
+    const item = { pace: 'live', openedAt: 1, endsAt: null, yourTurn: false, opponent: null };
     fakeServer({
       'GET /api/me/games': () =>
         Response.json({

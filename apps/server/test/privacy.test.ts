@@ -54,6 +54,7 @@ describe('privacy of the deal', () => {
 
 const room: Room = {
   gameId: 'random-game',
+  pace: 'live',
   createdAt: 0,
   seats: [
     { playerId: 'a', name: 'Ana', connected: true },

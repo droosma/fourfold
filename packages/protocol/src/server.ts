@@ -3,6 +3,7 @@ import type { GuestKind, Result, TreeKind } from '@fourfold/engine';
 import { z } from 'zod';
 
 import { CardId, PlayedAs, parseMessage } from './client';
+import { Pace } from './games';
 
 const Seat = z.literal([0, 1]);
 const Side = z.enum(SIDES);
@@ -134,6 +135,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
     type: z.literal('joined'),
     seat: Seat,
     gameId: z.string(),
+    pace: Pace,
     /** null while the other seat is empty. */
     opponentName: z.string().nullable(),
     /** The time left of the invite link, only while the other seat is empty. */

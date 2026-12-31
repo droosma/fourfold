@@ -23,18 +23,18 @@ describe('deadlineAfter', () => {
     ['leaves some quiet seconds after a move at the end', 55_000, 55_000 + CLAIM_QUIET_MS],
     ['gives the full time again when the time is over', 60_000, 60_000 + LIVE_TURN_MS],
   ])('%s', (_case, now, expected) => {
-    expect(deadlineAfter([drew], game(60_000), now)).toBe(expected);
+    expect(deadlineAfter([drew], game(60_000), now, 'live')).toBe(expected);
   });
 
   it.each<GameEvent>([
     { type: 'turnEnded', player: 0, next: 1 },
     { type: 'anotherTurn', player: 0 },
   ])('gives a full turn after $type', (event) => {
-    expect(deadlineAfter([drew, event], game(60_000), 5_000)).toBe(5_000 + LIVE_TURN_MS);
+    expect(deadlineAfter([drew, event], game(60_000), 5_000, 'live')).toBe(5_000 + LIVE_TURN_MS);
   });
 
   it('has no deadline after the end', () => {
-    expect(deadlineAfter([], game(60_000, {}), 5_000)).toBeNull();
+    expect(deadlineAfter([], game(60_000, {}), 5_000, 'live')).toBeNull();
   });
 });
 
