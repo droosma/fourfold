@@ -471,6 +471,22 @@ an empty one, stop the server and run:
 rm -rf apps/server/.wrangler/state/v3/d1
 ```
 
+## Notification messages
+
+`apps/server/src/webPush.ts` holds the two standards of Web Push. `encryptMessage`
+encrypts a text for one browser (RFC 8291, `aes128gcm`). `vapidAuthorization`
+makes the `Authorization` header that names this server to the push service
+(RFC 8292). The signature is good for 12 hours. Nothing sends a message yet.
+
+To make a key pair for the signature:
+
+```sh
+node apps/server/scripts/vapid-keys.mjs
+```
+
+It prints `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` and stores them nowhere.
+The private key is a secret: do not put it in a file of the repository.
+
 ## Tests
 
 `npm test` runs `apps/server/test` in the Workers runtime with a local D1. It
