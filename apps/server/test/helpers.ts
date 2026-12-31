@@ -95,6 +95,13 @@ export const readStorage = (stub: ReturnType<typeof roomOf>) =>
     keys: [...(await storage.list()).keys()],
   }));
 
+export const openSockets = (stub: ReturnType<typeof roomOf>) =>
+  runInDurableObject(
+    stub,
+    async (_room, state) =>
+      state.getWebSockets().filter((ws) => ws.readyState === WebSocket.READY_STATE_OPEN).length,
+  );
+
 export async function dealtRoom() {
   const { gameId, host, stub } = await createRoom();
   const creator = await connect(gameId, host);

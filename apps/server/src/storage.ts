@@ -9,7 +9,6 @@ export type Seat = {
 export type Room = {
   gameId: string;
   createdAt: number;
-  waitingSince?: number;
   seats: [Seat, Seat];
 };
 
