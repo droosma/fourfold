@@ -34,6 +34,7 @@ function deal(shown: PlayerView = view, socket = last()) {
       { name: 'Ben', connected: true },
     ],
     deadline: 5000,
+    msLeft: 4000,
   });
 }
 
@@ -84,6 +85,14 @@ describe('a connection to a game', () => {
     expect(listener).toHaveBeenCalledTimes(3);
   });
 
+  it('counts the time left from the arrival, whatever the clock of the device says', () => {
+    vi.setSystemTime(1_000_000);
+    const connection = connect();
+    join();
+    deal();
+    expect(connection.get().turnEndsAt).toBe(1_004_000);
+  });
+
   it('keeps the events since the start of your last turn', () => {
     const connection = connect();
     join();
@@ -116,7 +125,7 @@ describe('a connection to a game', () => {
     join();
     deal();
     expect(last().sent).toEqual([{ type: 'join' }]);
-    expect(connection.get()).toEqual(before);
+    expect(connection.get()).toEqual({ ...before, turnEndsAt: Date.now() + 4000 });
   });
 
   it('forgets the recent events when the game moved on during a loss', () => {

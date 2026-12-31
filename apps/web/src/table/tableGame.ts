@@ -6,6 +6,18 @@ export type TableGame = {
   opponent: { name: string; bot: boolean };
   waiting: boolean;
   act(action: Action): ActionError | null;
+  /** Only a game against a person has this. */
+  online?: OnlineTable;
+};
+
+export type OnlineTable = {
+  turnEndsAt: number | null;
+  connected: boolean;
+  opponentConnected: boolean;
+  /** True from a move until the server answers it. */
+  pending: boolean;
+  claim(): void;
+  resign(): void;
 };
 
 export const THE_BOT = 'The bot';

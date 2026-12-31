@@ -7,12 +7,15 @@ import type { SmallCardState } from '../cards/SmallCard';
 import { Floor, FloorCard } from '../table/Floor';
 import { Hand } from '../table/Hand';
 import { freshTree, newCards } from '../table/marks';
+import { ConnectionBanner } from '../table/ConnectionBanner';
 import { opponentMessage } from '../table/opponentMessage';
 import { PlayerTabs } from '../table/PlayerTabs';
 import { PlayPanel } from '../table/PlayPanel';
 import { StatusBar } from '../table/StatusBar';
+import { TableMenu } from '../table/TableMenu';
 import { sentenceName } from '../table/tableGame';
 import type { TableGame } from '../table/tableGame';
+import { TurnTimer } from '../table/TurnTimer';
 import { usePlay } from '../table/usePlay';
 import { ResultSheet } from './ResultSheet';
 import styles from './TableScreen.module.css';
@@ -26,7 +29,7 @@ type TableProps = {
 };
 
 export function TableScreen({ game, notice, onHome, onPlayAgain }: TableProps) {
-  const { view, opponent, waiting, recent, act } = game;
+  const { view, opponent, waiting, recent, act, online } = game;
   const name = sentenceName(opponent);
   const [tab, setTab] = useState(0);
   const [peeked, setPeeked] = useState<CardId | null>(null);
@@ -99,7 +102,18 @@ export function TableScreen({ game, notice, onHome, onPlayAgain }: TableProps) {
         chosen={tab}
         onChoose={setTab}
         onHome={onHome}
+        menu={
+          online && (
+            <TableMenu
+              over={view.result !== null}
+              blocked={!online.connected || online.pending}
+              onHome={onHome}
+              onResign={online.resign}
+            />
+          )
+        }
       />
+      {online && !view.result && <ConnectionBanner online={online} opponent={name} />}
       <ForestGrid
         forest={shown.forest}
         score={shown.score}
@@ -111,6 +125,15 @@ export function TableScreen({ game, notice, onHome, onPlayAgain }: TableProps) {
       <p className={styles.message} role="status">
         {notice ?? opponentMessage(recent, other.seat, opponent)}
       </p>
+      {online && !view.result && online.turnEndsAt !== null && (
+        <TurnTimer
+          endsAt={online.turnEndsAt}
+          mine={!waiting}
+          opponent={name}
+          blocked={!online.connected || online.pending}
+          onClaim={online.claim}
+        />
+      )}
       <div className={styles.middle}>
         {drafted ? (
           <PlayPanel

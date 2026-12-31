@@ -2,7 +2,7 @@ import type { Action } from '@fourfold/engine';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createGameConnection, UNCONNECTED } from '../data/gameConnection';
 import type { ConnectionState } from '../data/gameConnection';
-import type { TableGame } from '../table/tableGame';
+import type { OnlineTable, TableGame } from '../table/tableGame';
 
 type Connection = ReturnType<typeof createGameConnection>;
 
@@ -10,8 +10,12 @@ const subscribeToNothing = () => () => {};
 const unconnected = () => UNCONNECTED;
 const NOT_SENT = 'Not connected. Your move was not sent.';
 
-function tableGameOf(state: ConnectionState, act: TableGame['act']): TableGame | null {
-  const { view, recent, opponentName } = state;
+function tableGameOf(
+  state: ConnectionState,
+  act: TableGame['act'],
+  ways: Pick<OnlineTable, 'claim' | 'resign'>,
+): TableGame | null {
+  const { view, recent, opponentName, turnEndsAt, online, opponentConnected, pending } = state;
   if (!view) return null;
   return {
     view,
@@ -19,6 +23,7 @@ function tableGameOf(state: ConnectionState, act: TableGame['act']): TableGame |
     opponent: { name: opponentName ?? 'Opponent', bot: false },
     waiting: !view.result && view.current !== view.seat,
     act,
+    online: { turnEndsAt, connected: online, opponentConnected, pending, ...ways },
   };
 }
 
@@ -57,7 +62,7 @@ export function useOnlineGame(gameId: string): {
 
   return {
     state: unsentIn === state ? { ...state, error: NOT_SENT } : state,
-    game: tableGameOf(state, act),
+    game: tableGameOf(state, act, { resign, claim }),
     resign,
     claim,
   };

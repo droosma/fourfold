@@ -14,6 +14,7 @@ export function stateFor(room: Room, game: StoredGame, seat: PlayerIndex): Serve
       { name: second.name, connected: second.connected },
     ],
     deadline: game.deadline,
+    msLeft: game.deadline === null ? null : Math.max(0, game.deadline - Date.now()),
   };
 }
 

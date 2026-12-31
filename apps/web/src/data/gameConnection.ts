@@ -14,6 +14,8 @@ export type ConnectionState = {
   /** The events since the start of your last turn. */
   recent: GameEvent[];
   deadline: number | null;
+  /** The end of the turn on the clock of this device, from the arrival of the state. */
+  turnEndsAt: number | null;
   result: GameResult | null;
   /** False while there is no seat to send from. */
   online: boolean;
@@ -36,6 +38,7 @@ export const UNCONNECTED: ConnectionState = {
   view: null,
   recent: [],
   deadline: null,
+  turnEndsAt: null,
   result: null,
   online: false,
   pending: false,
@@ -91,7 +94,7 @@ export function createGameConnection(
       }
       case 'state': {
         socket.answered();
-        const { view, seats, deadline } = message;
+        const { view, seats, deadline, msLeft } = message;
         const opponent = seats[view.seat === 0 ? 1 : 0];
         if (rejoining && JSON.stringify(view) !== JSON.stringify(state.view)) recent = [];
         rejoining = false;
@@ -106,6 +109,7 @@ export function createGameConnection(
           view,
           recent,
           deadline,
+          turnEndsAt: msLeft === null ? null : Date.now() + msLeft,
           result: view.result,
         });
         break;
@@ -116,6 +120,7 @@ export function createGameConnection(
           phase: 'over',
           recent,
           deadline: null,
+          turnEndsAt: null,
           result: message.result,
           pending: false,
         });

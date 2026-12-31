@@ -81,7 +81,10 @@ describe('the turn timer', () => {
     again.join();
     await nextOf(again, 'joined');
 
-    expect((await nextOf(again, 'state')).deadline).toBe(START + LIVE_TURN_MS);
+    expect(await nextOf(again, 'state')).toMatchObject({
+      deadline: START + LIVE_TURN_MS,
+      msLeft: 0,
+    });
   });
 });
 
