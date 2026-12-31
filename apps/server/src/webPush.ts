@@ -58,11 +58,17 @@ async function newSender(): Promise<Sender> {
   };
 }
 
+export const MAX_TEXT_BYTES = 3993;
+
 export async function encryptMessage(
   text: string,
   { p256dh, auth }: { p256dh: string; auth: string },
   sender?: Sender,
 ): Promise<Uint8Array> {
+  const plain = encoder.encode(text);
+  if (plain.length > MAX_TEXT_BYTES) {
+    throw new Error(`the text of a message is longer than ${MAX_TEXT_BYTES} bytes`);
+  }
   const from = sender ?? (await newSender());
   const salt = fromBase64url(from.salt);
   const senderPoint = fromBase64url(from.publicKey);
@@ -86,7 +92,7 @@ export async function encryptMessage(
   const sealed = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv: nonce },
     aes,
-    concat(encoder.encode(text), lastRecordDelimiter),
+    concat(plain, lastRecordDelimiter),
   );
   const recordSize4096 = [0, 0, 16, 0];
   const header = concat(salt, new Uint8Array([...recordSize4096, senderPoint.length]), senderPoint);

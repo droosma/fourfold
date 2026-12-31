@@ -137,10 +137,6 @@ export async function friendStatus(
   return row?.askerId === playerId ? 'asked' : 'none';
 }
 
-export async function friendshipIdOf(db: D1Database, a: string, b: string): Promise<string | null> {
-  return (await pairRow(db, a, b))?.id ?? null;
-}
-
 export async function areFriends(db: D1Database, a: string, b: string): Promise<boolean> {
   return (await pairRow(db, a, b))?.state === 'friends';
 }
@@ -151,8 +147,8 @@ export async function befriendByLink(
   playerId: string,
   codeHash: string,
   now: number,
-): Promise<FriendLimit | 'already-friends' | 'gone' | null> {
-  const [written] = await db.batch([
+): Promise<{ friendshipId: string } | FriendLimit | 'already-friends' | 'gone'> {
+  const [written] = await db.batch<{ id: string }>([
     db
       .prepare(
         `INSERT INTO friendships (id, asker_id, asked_id, asked_at, state)
@@ -160,14 +156,16 @@ export async function befriendByLink(
          WHERE ${friendsOf('?2')} < ?5 AND ${friendsOf('?3')} < ?5
            AND EXISTS (SELECT 1 FROM friend_links WHERE code_hash = ?6 AND ends_at > ?4)
            AND NOT ${blockedPairSql('?2', '?3')}
-         ON CONFLICT DO UPDATE SET state = 'friends' WHERE state != 'friends'`,
+         ON CONFLICT DO UPDATE SET state = 'friends' WHERE state != 'friends'
+         RETURNING id`,
       )
       .bind(crypto.randomUUID(), ownerId, playerId, now, MAX_FRIENDS, codeHash),
     db
       .prepare('UPDATE friend_links SET joins = joins + 1 WHERE code_hash = ? AND changes() > 0')
       .bind(codeHash),
   ]);
-  if (written!.meta.changes > 0) return null;
+  const [made] = written!.results;
+  if (made) return { friendshipId: made.id };
   if (await areFriends(db, ownerId, playerId)) return 'already-friends';
   return (await friendLimit(db, playerId, ownerId)) ?? 'gone';
 }

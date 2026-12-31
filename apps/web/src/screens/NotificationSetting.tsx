@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePlayer } from '../data/player';
-import { forgetNoTurns, usePush } from '../data/push';
+import { forgetNoTurns, keep, recall, usePush } from '../data/push';
 import type { PushState } from '../data/push';
 import buttons from '../ui/Button.module.css';
 import styles from './NotificationSetting.module.css';
@@ -72,17 +72,26 @@ function Setting({ push }: { push: ReturnType<typeof usePush> }) {
 }
 
 export function NotificationSetting({ playerId }: { playerId: string }) {
-  return <Setting push={usePush(playerId)} />;
+  const push = usePush(playerId);
+  if (push.state === 'hidden') return null;
+  return (
+    <section className={styles.section} aria-labelledby="notifications-title">
+      <h2 id="notifications-title" className={styles.title}>
+        Notifications
+      </h2>
+      <Setting push={push} />
+    </section>
+  );
 }
 
 function Offer({ playerId }: { playerId: string }) {
   const push = usePush(playerId);
-  const [first] = useState(() => localStorage.getItem(OFFERED_KEY) === null);
+  const [first] = useState(() => recall(OFFERED_KEY) === null);
   const [closed, setClosed] = useState(false);
   const shown = first && !closed && push.state !== 'hidden' && push.state !== 'on';
 
   useEffect(() => {
-    if (shown) localStorage.setItem(OFFERED_KEY, '1');
+    if (shown) keep(OFFERED_KEY, '1');
   }, [shown]);
 
   if (!shown) return null;

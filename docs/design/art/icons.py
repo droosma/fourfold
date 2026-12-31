@@ -76,8 +76,7 @@ def icon(tree, side, scale):
 
 
 def save(picture, name):
-    picture.quantize(256, method=Image.MEDIANCUT, dither=Image.FLOYDSTEINBERG).save(
-        PUBLIC / name, optimize=True)
+    picture.quantize(256, method=Image.MEDIANCUT).save(PUBLIC / name, optimize=True)
     print(f"{name}: {(PUBLIC / name).stat().st_size} bytes")
 
 

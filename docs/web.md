@@ -337,6 +337,9 @@ Profile shows the offer that fits the browser:
 | A browser on an iPhone | the steps through **Share** and **Add to Home Screen** |
 | The installed app, or any other browser | nothing |
 
+The browser inside another app on an iPhone shows no steps and offers no
+notifications. Open the site in Safari for them.
+
 A production build registers `public/sw.js`. It has no `fetch` handler and no
 cache, so each page and each call goes to the network and a new version shows at
 once. It also shows the [notifications](#notifications).
@@ -369,9 +372,11 @@ takes the tap; else a new window opens. An online game that is visible closes it
 notifications.
 
 When the app loads the signed-in player, it stores the device on the server again,
-so the device belongs to the current session. A sign-out, a deleted account or a
-session that ended also ends the subscription in the browser. So does a sign-in of
-another player.
+so the device belongs to the current session. It does not do that for a
+subscription that was made for an older server key. A sign-out, a deleted account
+and a sign-in of another player end the subscription in the browser. A session that
+ran out removes the device from the server only: the browser keeps the
+subscription until the next sign-in.
 
 ## Lost connections
 
@@ -412,7 +417,7 @@ The game is in the local storage of the browser:
 | `fourfold.signedIn` | present while a player is signed in here |
 | `fourfold.made` | the ids of the last 20 games that this device made, until sign-out or account deletion |
 | `fourfold.friendLinks.<player id>` | the codes of the friend links that this device made, until the list loads without the link, or account deletion |
-| `fourfold.push` | the id of the player who turned [notifications](#notifications) on here, until they are turned off, or sign-out or account deletion |
+| `fourfold.push` | the id of the player who turned [notifications](#notifications) on here, until they are turned off, sign-out, account deletion or a sign-in of another player. A session that ran out leaves it |
 | `fourfold.push.noturns.<player id>` | present while that player has **Your turn** off |
 | `fourfold.push.offered` | present after the result of a game offered notifications |
 | `fourfold.invites` | the last 10 invites that this device sent, each with the game, the friend, the kind and its end. One goes when you open its started game, cancel it or invite again, or when it is over and you send a new one, all at sign-out or account deletion |

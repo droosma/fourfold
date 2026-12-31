@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { base64url } from '../src/cookies.js';
-import { encryptMessage, fromBase64url, vapidAuthorization } from '../src/webPush.js';
+import {
+  MAX_TEXT_BYTES,
+  encryptMessage,
+  fromBase64url,
+  vapidAuthorization,
+} from '../src/webPush.js';
 
 const encoder = new TextEncoder();
 const P256 = { name: 'ECDSA', namedCurve: 'P-256' } as const;
@@ -58,6 +63,15 @@ describe('encryptMessage', () => {
 
     expect(first.slice(0, 16)).not.toEqual(second.slice(0, 16));
     expect(first.slice(21, 86)).not.toEqual(second.slice(21, 86));
+  });
+
+  it('takes a text that just fills one record and refuses a longer one', async () => {
+    const body = await encryptMessage('a'.repeat(MAX_TEXT_BYTES), receiver);
+
+    expect(body).toHaveLength(4096);
+    await expect(encryptMessage('é'.repeat(MAX_TEXT_BYTES / 2 + 1), receiver)).rejects.toThrow(
+      'longer than 3993 bytes',
+    );
   });
 });
 

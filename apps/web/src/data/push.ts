@@ -8,6 +8,28 @@ const noTurnsKey = (playerId: string) => `fourfold.push.noturns.${playerId}`;
 
 export type PushState = 'hidden' | 'iphone' | 'blocked' | 'off' | 'on';
 
+const unstored = new Map<string, string | null>();
+
+export function recall(key: string): string | null {
+  const kept = unstored.get(key);
+  if (kept !== undefined) return kept;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function keep(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+    unstored.delete(key);
+  } catch {
+    unstored.set(key, value);
+  }
+}
+
 const supported = () =>
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
@@ -21,7 +43,8 @@ async function subscription(): Promise<PushSubscription | null> {
 
 async function publicKey(): Promise<string | null> {
   const response = await apiFetch('/api/push');
-  return response.ok ? PushConfig.parse(await response.json()).publicKey : null;
+  if (!response.ok) throw new Error(`/api/push answered HTTP ${response.status}`);
+  return PushConfig.parse(await response.json()).publicKey;
 }
 
 const bytes = (base64url: string): Uint8Array<ArrayBuffer> =>
@@ -34,9 +57,9 @@ function madeFor(current: PushSubscription, key: string): boolean {
   return used !== null && new Uint8Array(used).join() === bytes(key).join();
 }
 
-const wantsTurns = (playerId: string) => localStorage.getItem(noTurnsKey(playerId)) === null;
+const wantsTurns = (playerId: string) => recall(noTurnsKey(playerId)) === null;
 
-export const forgetNoTurns = (playerId: string) => localStorage.removeItem(noTurnsKey(playerId));
+export const forgetNoTurns = (playerId: string) => keep(noTurnsKey(playerId), null);
 
 async function call(method: 'PUT' | 'DELETE', body: unknown): Promise<void> {
   const response = await apiFetch('/api/me/push', {
@@ -64,7 +87,7 @@ async function load(playerId: string): Promise<Loaded> {
   const on =
     current !== null &&
     Notification.permission === 'granted' &&
-    localStorage.getItem(PLAYER_KEY) === playerId &&
+    recall(PLAYER_KEY) === playerId &&
     madeFor(current, key);
   return { state: on ? 'on' : 'off', key };
 }
@@ -82,7 +105,7 @@ async function subscribe(key: string, playerId: string): Promise<PushState> {
     applicationServerKey: bytes(key),
   });
   await put(made, wantsTurns(playerId));
-  localStorage.setItem(PLAYER_KEY, playerId);
+  keep(PLAYER_KEY, playerId);
   return 'on';
 }
 
@@ -91,7 +114,7 @@ let synced: string | null = null;
 /** Never rejects. It does not call the server: a sign-out and a deleted account remove the device there. */
 export async function dropSubscription(): Promise<void> {
   synced = null;
-  localStorage.removeItem(PLAYER_KEY);
+  keep(PLAYER_KEY, null);
   try {
     await (await subscription())?.unsubscribe();
   } catch (error) {
@@ -101,14 +124,15 @@ export async function dropSubscription(): Promise<void> {
 
 /** Stores the device again, so that it belongs to the current session. */
 export async function syncSubscription(playerId: string): Promise<void> {
-  const owner = localStorage.getItem(PLAYER_KEY);
+  const owner = recall(PLAYER_KEY);
   if (owner === null || synced === playerId) return;
   if (owner !== playerId) return dropSubscription();
   synced = playerId;
   try {
     const current = await subscription();
     if (current && Notification.permission === 'granted') {
-      await put(current, wantsTurns(playerId));
+      const key = await publicKey();
+      if (key !== null && madeFor(current, key)) await put(current, wantsTurns(playerId));
     }
   } catch (error) {
     synced = null;
@@ -167,7 +191,7 @@ export function usePush(playerId: string): {
     if (!current) return show('off');
     await put(current, on);
     if (on) forgetNoTurns(playerId);
-    else localStorage.setItem(noTurnsKey(playerId), '1');
+    else keep(noTurnsKey(playerId), '1');
     show('on');
   };
 
