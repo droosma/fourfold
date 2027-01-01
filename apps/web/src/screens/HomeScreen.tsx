@@ -1,11 +1,9 @@
-import type { OpenGameItem } from '@fourfold/protocol';
 import { useState } from 'react';
 import { treeArt } from '../art';
 import { BOT_LEVELS, loadLevel, saveLevel } from '../botLevel';
 import type { BotLevel } from '../botLevel';
 import { useFriends } from '../data/friends';
 import { useMyGames } from '../data/games';
-import { sentInvite } from '../data/invite';
 import { wasSignedIn } from '../data/signedIn';
 import buttons from '../ui/Button.module.css';
 import { FindOpponent } from './FindOpponent';
@@ -27,17 +25,6 @@ type Props = {
 
 const LEVEL_NAMES: Record<BotLevel, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
-function titleOf({ gameId, opponent, waits, invited }: OpenGameItem): string {
-  if (waits === 'link') return `Waiting for ${invited ?? sentInvite(gameId)?.name ?? 'someone'}`;
-  return `Game with ${opponent ?? 'a player'}`;
-}
-
-function statusOf({ gameId, waits, invited, yourTurn, endsAt }: OpenGameItem): string {
-  if (waits === 'link') return (invited ?? sentInvite(gameId)) ? 'Invite sent' : 'Share the link';
-  if (endsAt === null) return 'Not started';
-  return yourTurn ? 'Your turn' : 'Their turn';
-}
-
 export function HomeScreen({
   saved,
   onStart,
@@ -55,9 +42,15 @@ export function HomeScreen({
   const { games, failed, reload } = useMyGames(signedInBefore);
   const { requests } = useFriends(signedInBefore);
   const search = useFollowedSearch(games);
-  const found = search.followed.found?.gameId;
-  const open = (games?.open ?? []).filter((game) => game.gameId !== found);
-  const waiting = open.filter((game) => game.yourTurn).length;
+  const { waiting, found, missed } = search.followed;
+  const invites = games?.invites ?? [];
+  const rematches = games?.rematches ?? [];
+  const turns = (games?.open ?? []).filter(
+    (game) => game.yourTurn && game.gameId !== found?.gameId,
+  );
+  const waits =
+    invites.length + rematches.length + turns.length + requests.length > 0 ||
+    Boolean(waiting || found || missed);
 
   const choose = (next: BotLevel) => {
     setLevel(next);
@@ -71,57 +64,35 @@ export function HomeScreen({
 
   return (
     <div className={styles.screen}>
-      <header className={styles.hero}>
+      <header className={waits ? `${styles.hero} ${styles.small}` : styles.hero}>
         <img src={treeArt.hornbeam} alt="" />
         <h1>Fourfold</h1>
       </header>
       <div className={styles.menu}>
         {failed && wasSignedIn() && <p role="status">Your games did not load.</p>}
         <WaitingRequests
-          invites={games?.invites ?? []}
-          rematches={games?.rematches ?? []}
+          invites={invites}
+          rematches={rematches}
           returnTo="#/"
           onOpenGame={onOpenGame}
           onChanged={reload}
         />
         <Searches search={search} returnTo="#/" onOpenGame={onOpenGame} onChanged={loadAgain} />
-        {open.length > 0 && (
-          <ul className={styles.games} aria-label="Open games">
-            {open.map((game) => (
+        {turns.length > 0 && (
+          <ul className={styles.games} aria-label="Games that wait for you">
+            {turns.map((game) => (
               <li key={game.gameId}>
                 <button
                   type="button"
                   className={buttons.button}
                   onClick={() => onOpenGame(game.gameId)}
                 >
-                  {titleOf(game)}
-                  <span>{statusOf(game)}</span>
+                  {`Game with ${game.opponent ?? 'a player'}`}
+                  <span>Your turn</span>
                 </button>
               </li>
             ))}
           </ul>
-        )}
-        {signedInBefore && (
-          <button type="button" className={buttons.button} onClick={onGames}>
-            My games
-            {waiting > 0 && (
-              <span className={styles.waiting}>
-                {waiting === 1 ? '1 game waits for you' : `${waiting} games wait for you`}
-              </span>
-            )}
-          </button>
-        )}
-        {signedInBefore && (
-          <button type="button" className={buttons.button} onClick={onFriends}>
-            Friends
-            {requests.length > 0 && (
-              <span className={styles.waiting}>
-                {requests.length === 1
-                  ? '1 request waits for you'
-                  : `${requests.length} requests wait for you`}
-              </span>
-            )}
-          </button>
         )}
         <div className={styles.levels} role="group" aria-label="Bot level">
           {BOT_LEVELS.map((option) => (
@@ -145,18 +116,46 @@ export function HomeScreen({
             Continue
           </button>
         )}
-        <button type="button" className={buttons.button} onClick={onPlayWithSomeone}>
-          Play with someone
-        </button>
-        <button type="button" className={buttons.button} onClick={() => setFinding(true)}>
-          Find an opponent
-        </button>
-        <button type="button" className={buttons.button} onClick={onRules}>
-          How to play
-        </button>
-        <button type="button" className={buttons.button} onClick={onProfile}>
-          Profile
-        </button>
+        <div className={styles.pair}>
+          <button type="button" className={buttons.button} onClick={onPlayWithSomeone}>
+            Play with someone
+          </button>
+          <button type="button" className={buttons.button} onClick={() => setFinding(true)}>
+            Find an opponent
+          </button>
+        </div>
+        {signedInBefore && (
+          <div className={styles.pair}>
+            <button type="button" className={buttons.button} onClick={onGames}>
+              My games
+              {turns.length > 0 && (
+                <span className={styles.waiting}>
+                  {turns.length === 1
+                    ? '1 game waits for you'
+                    : `${turns.length} games wait for you`}
+                </span>
+              )}
+            </button>
+            <button type="button" className={buttons.button} onClick={onFriends}>
+              Friends
+              {requests.length > 0 && (
+                <span className={styles.waiting}>
+                  {requests.length === 1
+                    ? '1 request waits for you'
+                    : `${requests.length} requests wait for you`}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+        <div className={styles.pair}>
+          <button type="button" className={buttons.button} onClick={onRules}>
+            How to play
+          </button>
+          <button type="button" className={buttons.button} onClick={onProfile}>
+            Profile
+          </button>
+        </div>
       </div>
       {finding && (
         <FindOpponent

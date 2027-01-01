@@ -54,7 +54,7 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone**, **How to play**, **Profile**, the open games, the [invites and rematch requests](#what-waits-for-you) and, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait |
+| Home | `#/` | first what waits for you: the [invites and rematch requests](#what-waits-for-you) and the open games where it is your turn. Then the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, and **Play with someone**. Then, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait, side by side. Then **How to play** and **Profile**, side by side. The picture of the tree gets smaller when something waits |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
 | New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`, or a friend to invite. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
@@ -198,14 +198,12 @@ of the game, `/#/game/<id>?invite=1`. The link of an Anytime game ends in
 The link of a live game works for 10 minutes and that of an Anytime game for 7 days,
 and the screen shows the time that is left. The screen of an Anytime game also says
 that you can leave. When the
-server gives no answer to the request for a game, the app does not ask again: Home
-lists the game if it was made.
+server gives no answer to the request for a game, the app does not ask again: My
+games lists the game if it was made.
 
-Home lists the open games, with **Your turn** or **Their turn**. A game with an invite
-shows **Waiting for** the name of the friend, with **Invite sent**, also on a device
-that did not send the invite. A game before the
-deal shows **Share the link** while nobody else has a seat, and else
-**Not started**. Tap a game to open it. When the list cannot load, Home says so.
+Home lists only the open games where it is your turn. Tap a game to open it. The
+other open games are in [My games](#my-games) only. When the list cannot load, Home
+says so.
 
 ### Invite a friend
 

@@ -24,6 +24,9 @@ const button = (name: string) => screen.getByRole('button', { name });
 const press = (name: string) => fireEvent.click(button(name));
 const pressed = (name: string) => button(name).getAttribute('aria-pressed');
 
+const names = () =>
+  screen.getAllByRole('button').map((each) => each.textContent!.replace('✓ ', ''));
+
 describe('HomeScreen', () => {
   it('starts a game at normal when nothing is chosen', () => {
     const { onStart } = show();
@@ -85,8 +88,7 @@ describe('HomeScreen', () => {
 
   it('shows the level choice, then Play against the bot, then Continue', () => {
     show(true);
-    const names = screen.getAllByRole('button').map((each) => each.textContent!.replace('✓ ', ''));
-    expect(names.slice(0, 5)).toEqual([
+    expect(names().slice(0, 5)).toEqual([
       'Easy',
       'Normal',
       'Hard',
@@ -101,9 +103,9 @@ describe('HomeScreen', () => {
     expect(onPlayWithSomeone).toHaveBeenCalledOnce();
   });
 
-  it('lists the open games of a player who signed in here and opens one', async () => {
+  it('lists only the open games where the player is to move and opens one', async () => {
     noteSignedIn(true);
-    const item = { pace: 'live', openedAt: 1, endsAt: null, yourTurn: false, opponent: null };
+    const item = { pace: 'live', openedAt: 1, endsAt: 2, yourTurn: false, opponent: 'Cleo' };
     fakeServer({
       'GET /api/me/games': () =>
         Response.json({
@@ -112,8 +114,9 @@ describe('HomeScreen', () => {
           invites: [],
           searches: [],
           open: [
-            { ...item, gameId: 'a', waits: 'link' },
-            { ...item, gameId: 'b', opponent: 'Ben', yourTurn: true, endsAt: 2 },
+            { ...item, gameId: 'a', opponent: null, endsAt: null, waits: 'link' },
+            { ...item, gameId: 'b', opponent: 'Ben', yourTurn: true },
+            { ...item, gameId: 'c' },
           ],
         }),
     });
@@ -121,9 +124,90 @@ describe('HomeScreen', () => {
 
     const { onOpenGame } = show();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Waiting for someone/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Game with Ben.*Your turn/ }));
-    expect(onOpenGame.mock.calls).toEqual([['a'], ['b']]);
+    fireEvent.click(await screen.findByRole('button', { name: /Game with Ben.*Your turn/ }));
+    expect(onOpenGame.mock.calls).toEqual([['b']]);
+    expect(screen.queryByRole('button', { name: /Waiting for|Game with Cleo/ })).toBeNull();
+  });
+
+  it('puts what waits above the bot, then the other ways in', async () => {
+    noteSignedIn(true);
+    const invite = { gameId: 'i', pace: 'live', opponent: 'Dan', askedAt: Date.now() };
+    const turn = { gameId: 'b', pace: 'live', openedAt: 1, endsAt: 2, opponent: 'Ben' };
+    fakeServer({
+      'GET /api/me/games': () =>
+        Response.json({
+          finished: [],
+          rematches: [],
+          invites: [{ ...invite, endsAt: Date.now() + 600_000 }],
+          searches: [],
+          open: [{ ...turn, yourTurn: true }],
+        }),
+      'GET /api/me/friends': () =>
+        Response.json({ friends: [], requests: [{ id: 'r', name: 'Eve' }] }),
+    });
+    onTestFinished(() => void vi.unstubAllGlobals());
+
+    const { container } = show(true);
+
+    await screen.findByRole('button', { name: /Friends.*1 request/ });
+    await screen.findByRole('button', { name: 'Play' });
+    expect(names()).toEqual([
+      'Play',
+      'No thanks',
+      'Game with BenYour turn',
+      'Easy',
+      'Normal',
+      'Hard',
+      'Play against the bot',
+      'Continue',
+      'Play with someone',
+      'My games1 game waits for you',
+      'Friends1 request waits for you',
+      'How to play',
+      'Profile',
+    ]);
+    expect(container.querySelector('header')!.className).toContain('small');
+  });
+
+  it('keeps the large picture when nothing waits', async () => {
+    noteSignedIn(true);
+    const calls = fakeServer({
+      'GET /api/me/games': () =>
+        Response.json({ finished: [], rematches: [], invites: [], searches: [], open: [] }),
+      'GET /api/me/friends': () => Response.json({ friends: [], requests: [] }),
+    });
+    onTestFinished(() => void vi.unstubAllGlobals());
+
+    const { container } = show();
+
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    expect(names()).toEqual([
+      'Easy',
+      'Normal',
+      'Hard',
+      'Play against the bot',
+      'Play with someone',
+      'My games',
+      'Friends',
+      'How to play',
+      'Profile',
+    ]);
+    expect(container.querySelector('header')!.className).not.toContain('small');
+  });
+
+  it('shows who never signed in here only the ways that need no list', () => {
+    const { container } = show();
+    expect(names()).toEqual([
+      'Easy',
+      'Normal',
+      'Hard',
+      'Play against the bot',
+      'Play with someone',
+      'How to play',
+      'Profile',
+    ]);
+    expect(container.querySelector('header')!.className).not.toContain('small');
   });
 
   it.each([

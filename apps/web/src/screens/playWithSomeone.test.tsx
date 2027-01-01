@@ -204,7 +204,7 @@ describe('play with someone', () => {
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
   });
 
-  it('does not make a second game after a lost answer, and Home shows the first', async () => {
+  it('does not make a second game after a lost answer, and My games shows the first', async () => {
     const calls = fakeServer({
       'GET /api/me': signedIn,
       'POST /api/games': () => Promise.reject(new TypeError('lost')),
@@ -232,6 +232,7 @@ describe('play with someone', () => {
     await press('Get a link');
     expect(await screen.findByRole('alert')).toBeDefined();
     await press('Home');
+    await press('My games');
     expect(await screen.findByRole('button', { name: /Waiting for someone/ })).toBeDefined();
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
   });
