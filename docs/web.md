@@ -403,10 +403,10 @@ game and an Anytime [search](#find-an-opponent) offer notifications one time on 
 device, when they are not on already. **Not now** closes the offer.
 
 Each message has the title Fourfold. It is silent from 22:00 to 8:00 on the
-device. A tap opens the game for a turn, a reminder or a found opponent, My games for an invite or a
-rematch request, and Friends for the other messages. An open page of the app
-takes the tap; else a new window opens. An online game that is visible closes its
-notifications.
+device. A tap opens the game for a turn, a reminder or a found opponent, My games
+for an invite or a rematch request, and Friends for the other messages. An open page
+of the app takes the tap; else a new window opens. An online game that is visible
+closes its notifications.
 
 When the app loads the signed-in player, it stores the device on the server again,
 so the device belongs to the current session. It does not do that for a
