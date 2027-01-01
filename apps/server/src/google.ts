@@ -33,6 +33,8 @@ const hashRoute = (value: string | null) => (value?.startsWith('#/') ? value : '
 
 class Refusal extends Error {}
 
+export const googleSetUp = (env: Env) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+
 const redirectUri = (request: Request, env: Env) =>
   new URL('/api/auth/google/callback', appOrigin(request, env)).toString();
 
@@ -45,10 +47,11 @@ function redirect(location: string, ...cookies: string[]): Response {
 }
 
 export async function startGoogle(request: Request, env: Env): Promise<Response> {
-  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
-    return new Response('Sign in with Google is not set up', { status: 503 });
-  }
   const wanted = new URL(request.url).searchParams.get('returnTo');
+  if (!googleSetUp(env)) {
+    console.warn('Google sign-in failed: no Google credentials');
+    return redirect(new URL(failedLocation(hashRoute(wanted)), appOrigin(request, env)).href);
+  }
   const attempt: z.infer<typeof Attempt> = {
     state: randomValue(),
     nonce: randomValue(),
@@ -58,7 +61,7 @@ export async function startGoogle(request: Request, env: Env): Promise<Response>
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(attempt.verifier));
   const url = new URL(AUTHORIZE_URL);
   url.search = new URLSearchParams({
-    client_id: env.GOOGLE_CLIENT_ID,
+    client_id: env.GOOGLE_CLIENT_ID!,
     redirect_uri: redirectUri(request, env),
     response_type: 'code',
     scope: 'openid profile',
@@ -88,9 +91,8 @@ function returnToOfAttempt(request: Request): string {
   }
 }
 
-function failedLocation(request: Request): string {
+function failedLocation(returnTo: string): string {
   const query = new URLSearchParams({ error: '1' });
-  const returnTo = returnToOfAttempt(request);
   if (returnTo !== '#/') {
     query.set('returnTo', returnTo);
   }
@@ -170,6 +172,9 @@ export async function finishGoogle(
   } catch (error) {
     const reason = error instanceof Refusal ? error.message : `unexpected ${(error as Error).name}`;
     console.warn(`Google sign-in failed: ${reason}`);
-    return redirect(new URL(failedLocation(request), appOrigin(request, env)).href, clearAttempt);
+    return redirect(
+      new URL(failedLocation(returnToOfAttempt(request)), appOrigin(request, env)).href,
+      clearAttempt,
+    );
   }
 }

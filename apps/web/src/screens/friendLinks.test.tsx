@@ -406,6 +406,7 @@ describe('the screen behind a friend link', () => {
     let named = false;
     const player = () => Response.json({ ...robin, nameChosen: named });
     const calls = showLink({
+      'GET /api/auth/config': () => Response.json({ dev: false, google: true }),
       'GET /api/me': () => (signedIn ? player() : answers(401)()),
       'PATCH /api/me': () => {
         named = true;

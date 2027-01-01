@@ -132,6 +132,9 @@ test('the built site leads to the privacy page from sign-in and profile', async 
         })
       : route.fulfill({ status: 401 }),
   );
+  await page.route('**/api/auth/config', (route) =>
+    route.fulfill({ json: { dev: false, google: true } }),
+  );
   await page.route('**/api/me/stats', (route) =>
     route.fulfill({
       json: {

@@ -193,7 +193,7 @@ Use environment secrets, not repository secrets. See
    | Deploy                          | uploads the site, the server and the Google secrets |
    | Check the site                  | checks the running site from outside                |
 
-**Check:** the run has a green mark. **Check the site** shows eight lines that
+**Check:** the run has a green mark. **Check the site** shows nine lines that
 start with `ok`. The log of **Deploy** shows the address of the site; it must be
 `<site>`. Open `<site>/api/health`: it shows `"ok":true`.
 
@@ -231,6 +231,7 @@ the app is not verified.
 | Google says `redirect_uri_mismatch`     | the redirect URI in step 2.3; a change takes some time |
 | Google says that access is blocked      | **Publish app** and **External** in step 2.2           |
 | The site says that sign-in did not work | the client id and secret in step 3; then deploy again  |
+| The site says sign-in is not possible   | `<site>/api/auth/config` shows `"google":false`: step 3 |
 | The second phone says the game is gone  | a game that is not started is deleted after 10 minutes |
 
 ## Notifications (optional)

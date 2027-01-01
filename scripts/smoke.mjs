@@ -72,6 +72,14 @@ const CHECKS = [
       expect((await response.json()).dev === false, 'the developer sign-in is open');
     },
   ],
+  [
+    '/api/auth/config says google: true',
+    async (get) => {
+      const response = await get('/api/auth/config');
+      expectStatus(response, 200);
+      expect((await response.json()).google === true, 'the Google keys are missing');
+    },
+  ],
 ];
 
 export async function smoke(url, options = {}) {

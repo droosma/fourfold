@@ -1,5 +1,5 @@
 import { waitUntil } from 'cloudflare:workers';
-import { type AlreadyInvited, NewGame } from '@fourfold/protocol';
+import { type AlreadyInvited, type AuthConfig, NewGame } from '@fourfold/protocol';
 
 import { devSignInAllowed, playerOf, sameOrigin } from './auth.js';
 import { changeBlock, deleteBlock, getMyBlocks } from './blockRoutes.js';
@@ -19,7 +19,7 @@ import {
 import { answerFriend, getGameFriend, getMyFriends, postGameFriend } from './friendRoutes.js';
 import { friendById } from './friends.js';
 import { addGameInvite, removeGameInvite } from './gameInvites.js';
-import { finishGoogle, startGoogle } from './google.js';
+import { finishGoogle, googleSetUp, startGoogle } from './google.js';
 import { getHealth } from './health.js';
 import { acceptInvite, endInvite } from './inviteRoutes.js';
 import { deleteMe, getMe, getMyGames, getMyStats, patchMe, signOut } from './me.js';
@@ -199,7 +199,11 @@ export default {
       return getHealth(env);
     }
     if (request.method === 'GET' && pathname === '/api/auth/config') {
-      return Response.json({ dev: devSignInAllowed(request, env) });
+      const config: AuthConfig = {
+        dev: devSignInAllowed(request, env),
+        google: googleSetUp(env),
+      };
+      return Response.json(config);
     }
     if (request.method === 'GET' && pathname === '/api/push') {
       return getPushConfig(request, env);

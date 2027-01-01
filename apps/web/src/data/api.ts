@@ -1,3 +1,5 @@
+import { AuthConfig } from '@fourfold/protocol';
+
 const TEST_PLAYER_KEY = 'fourfold.dev';
 
 export const READ_LIMIT_MS = 10_000;
@@ -40,11 +42,11 @@ export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   return fetch(apiUrl(path), { ...init, signal: init?.signal ?? limit.signal });
 }
 
-export async function devSignInOffered(): Promise<boolean> {
+export async function readAuthConfig(): Promise<AuthConfig | null> {
   try {
     const response = await apiFetch('/api/auth/config');
-    return response.ok && ((await response.json()) as { dev?: unknown }).dev === true;
+    return response.ok ? AuthConfig.parse(await response.json()) : null;
   } catch {
-    return false;
+    return null;
   }
 }

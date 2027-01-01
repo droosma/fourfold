@@ -190,7 +190,7 @@ describe('play with someone', () => {
   it('signs in first and then makes the game', async () => {
     let ana = false;
     const calls = fakeServer({
-      'GET /api/auth/config': () => Response.json({ dev: true }),
+      'GET /api/auth/config': () => Response.json({ dev: true, google: true }),
       'GET /api/me': () => (ana ? signedIn() : signedOut()),
       'POST /api/games': made,
     });
@@ -293,7 +293,7 @@ describe('an invite link', () => {
     fakeServer({
       'GET /api/me': signedOut,
       'GET /api/me/games': signedOut,
-      'GET /api/auth/config': () => Response.json({ dev: false }),
+      'GET /api/auth/config': () => Response.json({ dev: false, google: true }),
     });
     render(<App />);
     expect(await screen.findByText(/a game of Fourfold/)).toBeDefined();
