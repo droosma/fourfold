@@ -4,8 +4,8 @@ A card game for phone and computer in which you build your own landscape: large
 cards in a row, with smaller cards tucked in on their four sides.
 
 **Status: first version.** You can play one game against the bot in the web app. You
-can also sign in to an account and play with someone through a link, live or with
-turns over days.
+can also sign in to an account and play live or with turns over days: with someone
+through a link, with a friend, or with an opponent that the app finds.
 Nothing is deployed: the owner puts the site online with
 [docs/deploy.md](docs/deploy.md). Read [DESIGN.md](DESIGN.md) for what is decided,
 [HANDOFF.md](HANDOFF.md) for where the work stands, [docs/rules.md](docs/rules.md)
@@ -34,6 +34,9 @@ To try an account, tap **Profile**, then **Play as Ana** or **Play as Ben**. The
 
 To try an [online game](docs/web.md#an-online-game), tap **Play with someone** as
 Ana. Open the link in a second tab and sign in as Ben.
+
+To try [find an opponent](docs/web.md#find-an-opponent), tap **Find an opponent**, then
+**Search** as Ana. In a second tab, sign in as Ben and do the same.
 
 ### Without the server
 
@@ -74,8 +77,8 @@ CI runs the same commands.
 
 `npm run e2e` starts the web app and the server and plays in Chromium: a full
 game on each level of the bot (Easy on a screen of 320 x 568 px, Normal and Hard
-on 360 x 640 px), one on the built site and a full online game between two
-browsers. It takes free ports and a new local database, which it removes
+on 360 x 640 px), one on the built site, a full online game between two
+browsers and a live search that gives two browsers the same game. It takes free ports and a new local database, which it removes
 afterwards. `WEB_PORT` and `SERVER_PORT` set the ports, and `BUILT_PORT` the
 port of the built site. Install the browser one time with
 `npx playwright install chromium`. In development only, `?seed=<text>` in the
