@@ -32,19 +32,55 @@ export async function wakeMatchmaker(env: Env, at: number): Promise<void> {
   }
 }
 
-/** Without a `match`, the reply of the batch was lost: D1 may still hold the open games. */
-type TakeBack = { gameId: string; match?: Match };
+type TakeBack = { gameId: string; match: Match };
 
 const TAKE_BACK = 'takeBack:';
+
+const OPENING = 'opening';
+
+/** One instance for each new game, so that its alarm does not move the alarm of the searches. */
+export const openingOf = (env: Env, gameId: string) =>
+  env.MATCHMAKER.get(env.MATCHMAKER.idFromName(`${OPENING}:${gameId}`));
+
+/** Call before the batch that can add the open games: a Worker can stop at any time after it. */
+export async function keepOpening(env: Env, gameId: string): Promise<void> {
+  const response = await openingOf(env, gameId).fetch('https://matchmaker/opening', {
+    method: 'POST',
+    body: JSON.stringify({ gameId }),
+  });
+  if (!response.ok) throw new Error(`the matchmaker answered ${response.status}`);
+}
+
+export async function forgetOpening(env: Env, gameId: string): Promise<void> {
+  try {
+    await openingOf(env, gameId).fetch('https://matchmaker/opening', { method: 'DELETE' });
+  } catch (error) {
+    console.error('could not forget the opening', error);
+  }
+}
 
 async function takeBack(env: Env, { gameId, match }: TakeBack): Promise<void> {
   const room = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
   const response = await room.fetch('https://room/abandon', { method: 'POST' });
   if (!response.ok) throw new Error(`the room answered ${response.status}`);
-  await undoMatch(env.DB, gameId, match ?? (await matchOfGame(env.DB, gameId)));
+  await undoMatch(env.DB, gameId, match);
 }
 
-export async function takeBackLater(env: Env, pending: TakeBack): Promise<boolean> {
+async function settleOpening(env: Env, gameId: string): Promise<void> {
+  const [first, second] = await matchOfGame(env.DB, gameId);
+  if (!first || !second) return;
+  const room = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
+  const response = await room.fetch('https://room/opponent', {
+    method: 'POST',
+    body: JSON.stringify({ playerId: first.playerId }),
+  });
+  if (response.ok) return;
+  if (response.status !== 404) throw new Error(`the room answered ${response.status}`);
+  await takeBack(env, { gameId, match: [first, second] });
+  await wakeMatchmaker(env, Date.now());
+}
+
+async function takeBackLater(env: Env, pending: TakeBack): Promise<boolean> {
   try {
     const response = await matchmakerOf(env).fetch('https://matchmaker/take-back', {
       method: 'POST',
@@ -122,7 +158,10 @@ export class Matchmaker extends DurableObject<Env> {
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
       return this.live.connect(request);
     }
-    if (new URL(request.url).pathname === '/take-back') {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/opening') {
+      await this.opening(request);
+    } else if (pathname === '/take-back') {
       await this.keep(await request.json<TakeBack>());
     } else {
       const { at } = await request.json<{ at: number }>();
@@ -143,22 +182,50 @@ export class Matchmaker extends DurableObject<Env> {
     if (this.ctx.id.equals(this.env.MATCHMAKER.idFromName('live'))) {
       return this.live.round();
     }
+    if (!this.ctx.id.equals(this.env.MATCHMAKER.idFromName('anytime'))) {
+      return this.settle();
+    }
     const now = Date.now();
     await this.retryTakeBacks(now);
     for (const playerId of await waitingPlayers(this.env.DB, now)) {
       const id = this.env.GAME_ROOM.newUniqueId();
       let match: Match | null;
       try {
+        await keepOpening(this.env, id.toString());
         match = await matchWaiting(this.env.DB, playerId, id.toString(), now);
       } catch (error) {
         console.error('could not match the searches', error);
-        await this.keep({ gameId: id.toString() });
+        await this.wake(Date.now() + MATCH_RETRY_MS);
         continue;
       }
-      if (match) await openMatch(this.env, id, match, null);
+      if (match && (await openMatch(this.env, id, match, null)) === 'lost') continue;
+      await forgetOpening(this.env, id.toString());
     }
     const next = await nextOpening(this.env.DB, now);
     if (next !== null) await this.wake(next);
+  }
+
+  private async opening(request: Request): Promise<void> {
+    if (request.method === 'DELETE') {
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    const { gameId } = await request.json<{ gameId: string }>();
+    await this.ctx.storage.put(OPENING, gameId);
+    await this.ctx.storage.setAlarm(Date.now() + MATCH_RETRY_MS);
+  }
+
+  private async settle(): Promise<void> {
+    const gameId = await this.ctx.storage.get<string>(OPENING);
+    if (gameId === undefined) return;
+    try {
+      await settleOpening(this.env, gameId);
+      await this.ctx.storage.deleteAll();
+    } catch (error) {
+      console.error('could not settle the opening', error);
+      await this.ctx.storage.setAlarm(Date.now() + MATCH_RETRY_MS);
+    }
   }
 
   private async keep(pending: TakeBack): Promise<void> {

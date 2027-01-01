@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { addBlock } from '../src/blocks.js';
 import { SEARCH_TTL_MS } from '../src/clock.js';
-import { MATCH_RETRY_MS, matchmakerOf, openMatch, wakeMatchmaker } from '../src/matchmaker.js';
+import {
+  MATCH_RETRY_MS,
+  keepOpening,
+  matchmakerOf,
+  openMatch,
+  openingOf,
+  wakeMatchmaker,
+} from '../src/matchmaker.js';
 import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.js';
 import * as push from '../src/push.js';
 import { postSearch } from '../src/searchRoutes.js';
@@ -348,9 +355,9 @@ describe('a search', () => {
         await runDurableObjectAlarm(matchmakerOf(env));
       }
       const [lost] = await openIds(ana!);
-      expect(await alarmAt()).toBe(now + MATCH_RETRY_MS);
 
       advance(MATCH_RETRY_MS);
+      expect(await runDurableObjectAlarm(openingOf(env, lost!))).toBe(true);
       await runDurableObjectAlarm(matchmakerOf(env));
 
       const [gameId, ...more] = await openIds(ana!);
@@ -360,6 +367,47 @@ describe('a search', () => {
       expect((await seated(gameId!)).sort()).toEqual([ana!.player.id, bo!.player.id].sort());
     },
   );
+
+  it('takes back a stored match when no code after the batch runs', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    await waits(ana!);
+    const batch = env.DB.batch.bind(env.DB);
+    vi.spyOn(env.DB, 'batch').mockImplementationOnce(async (statements) => {
+      await batch(statements);
+      return new Promise<never>(() => {});
+    });
+    void postSearch(env, bo!.player, { waitUntil: () => {} });
+    const lost = await vi.waitFor(async () => {
+      const [gameId] = await openIds(ana!);
+      expect(gameId).toBeDefined();
+      return gameId!;
+    });
+
+    advance(MATCH_RETRY_MS);
+    expect(await runDurableObjectAlarm(openingOf(env, lost))).toBe(true);
+    await runDurableObjectAlarm(matchmakerOf(env));
+
+    const [gameId, ...more] = await openIds(ana!);
+    expect(more).toEqual([]);
+    expect(gameId).not.toBe(lost);
+    expect(await openIds(bo!)).toEqual([gameId]);
+    expect((await seated(gameId!)).sort()).toEqual([ana!.player.id, bo!.player.id].sort());
+  });
+
+  it('leaves a game with a room alone when the opening was not forgotten', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    await waits(ana!);
+    const gameId = await matches(bo!);
+    await keepOpening(env, gameId);
+
+    advance(MATCH_RETRY_MS);
+    expect(await runDurableObjectAlarm(openingOf(env, gameId))).toBe(true);
+
+    expect(await openIds(ana!)).toEqual([gameId]);
+    expect(await openIds(bo!)).toEqual([gameId]);
+    expect(await searchesOf(ana!)).toEqual([]);
+    expect(await runDurableObjectAlarm(openingOf(env, gameId))).toBe(false);
+  });
 
   it('lets both wait again when the room cannot be made, and matches them later', async () => {
     const [ana, bo] = await players('Ana', 'Bo');

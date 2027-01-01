@@ -33,12 +33,12 @@ To try an account, tap **Profile**, then **Play as Ana** or **Play as Ben**. The
 [test players](docs/web/sign-in.md#test-players) need no Google keys.
 
 To try an [online game](docs/web.md#an-online-game), tap **Play with someone** as
-Ana. The tabs of one browser share the sign-in. Thus open the link in a second browser
-or in a private window, and sign in as Ben there.
+Ana. The tabs of one browser share the sign-in. Thus open the link in a second
+browser or in a private window, and sign in as Ben there.
 
-To try [find an opponent](docs/web.md#find-an-opponent), tap **Find an opponent**, then
-**Search** as Ana. In the second browser or the private window, sign in as Ben and do
-the same.
+To try [find an opponent](docs/web.md#find-an-opponent), tap **Find an opponent**,
+then **Search** as Ana. In the second browser or the private window, sign in as Ben
+and do the same.
 
 ### Without the server
 
