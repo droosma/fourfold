@@ -11,6 +11,7 @@ import buttons from '../ui/Button.module.css';
 import { useMounted } from '../ui/useMounted';
 import styles from './GamesScreen.module.css';
 import { REASONS } from './ResultSheet';
+import { Searches, useFollowedSearch } from './Searches';
 import { ServerAway } from './ServerAway';
 import { StopGameSheet } from './StopGameSheet';
 import { WaitingRequests } from './WaitingRequests';
@@ -165,6 +166,8 @@ type ListProps = { onHome(): void; onOpenGame(gameId: string): void; onSignedOut
 
 function Games({ onHome, onOpenGame, onSignedOut }: ListProps) {
   const { games, failed, signedOut, reload } = useMyGames();
+  const search = useFollowedSearch(games);
+  const { waiting, found, missed } = search.followed;
   return (
     <>
       {failed && (
@@ -177,6 +180,9 @@ function Games({ onHome, onOpenGame, onSignedOut }: ListProps) {
       )}
       {!games && !failed && <p role="status">Loading your games…</p>}
       {games &&
+        !waiting &&
+        !found &&
+        !missed &&
         [
           games.open,
           games.finished,
@@ -189,6 +195,7 @@ function Games({ onHome, onOpenGame, onSignedOut }: ListProps) {
             </button>
           </>
         )}
+      <Searches search={search} returnTo={RETURN_TO} onOpenGame={onOpenGame} onChanged={reload} />
       <WaitingRequests
         invites={games?.invites ?? []}
         rematches={games?.rematches ?? []}
