@@ -394,6 +394,32 @@ describe('a search', () => {
     expect((await seated(gameId!)).sort()).toEqual([ana!.player.id, bo!.player.id].sort());
   });
 
+  it('tries the take back of an opening again when D1 fails', async () => {
+    const [ana, bo] = await players('Ana', 'Bo');
+    await waits(ana!);
+    const { id } = await claimed(bo!);
+    const lost = id.toString();
+    await keepOpening(env, lost);
+    await env.DB.prepare(
+      `CREATE TRIGGER broken BEFORE DELETE ON open_games BEGIN SELECT RAISE(ABORT, 'x'); END`,
+    ).run();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    advance(MATCH_RETRY_MS);
+    expect(await runDurableObjectAlarm(openingOf(env, lost))).toBe(true);
+    expect(await openIds(ana!)).toEqual([lost]);
+    expect(await searchesOf(ana!)).toEqual([]);
+
+    await env.DB.prepare('DROP TRIGGER broken').run();
+    advance(MATCH_RETRY_MS);
+    expect(await runDurableObjectAlarm(openingOf(env, lost))).toBe(true);
+
+    expect(await openIds(ana!)).toEqual([]);
+    expect(await searchesOf(ana!)).toHaveLength(1);
+    expect(await searchesOf(bo!)).toHaveLength(1);
+    expect(await runDurableObjectAlarm(openingOf(env, lost))).toBe(false);
+  });
+
   it('leaves a game with a room alone when the opening was not forgotten', async () => {
     const [ana, bo] = await players('Ana', 'Bo');
     await waits(ana!);

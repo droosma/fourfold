@@ -215,8 +215,8 @@ browser inside a chat or mail app: Google refuses to sign in there.
 1. On the first phone, open `<site>` and tap **Play with someone**.
 2. Tap **Continue with Google**, choose the account. Check your name and tap
    **Continue**.
-3. Tap **Share the link** (or **Copy the link**) and send it to the second phone. The link works
-   for 10 minutes.
+3. Keep **Live** and tap **Get a link**. Then tap **Share the link** (or **Copy
+   the link**) and send it to the second phone. The link works for 10 minutes.
 4. On the second phone, open the link and tap **Play**. Sign in with the other
    account and confirm that name.
 5. Play some turns on both phones.

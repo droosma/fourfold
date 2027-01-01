@@ -32,15 +32,15 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: `npm run preview -- --host 127.0.0.1 --port ${ports.built} --strictPort`,
+      url: BUILT_URL,
+      reuseExistingServer: false,
+    },
+    {
       command: 'npm run dev',
       cwd: '../..',
       // Through the proxy: a game needs both the app and the server.
       url: `${app}/api/health`,
-      reuseExistingServer: false,
-    },
-    {
-      command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${ports.built} --strictPort`,
-      url: BUILT_URL,
       reuseExistingServer: false,
     },
   ],

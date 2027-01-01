@@ -1,3 +1,4 @@
+import type { Pace } from '@fourfold/protocol';
 import { useEffect, useRef, useState } from 'react';
 import { useBlocked } from '../data/blocks';
 import { AddFriend } from '../screens/AddFriend';
@@ -10,6 +11,7 @@ import styles from './TableMenu.module.css';
 type Props = {
   gameId: string;
   opponent: string;
+  pace: Pace;
   over: boolean;
   /** True while a move cannot be sent. */
   blocked: boolean;
@@ -17,7 +19,7 @@ type Props = {
   onResign(): void;
 };
 
-export function TableMenu({ gameId, opponent, over, blocked, onHome, onResign }: Props) {
+export function TableMenu({ gameId, opponent, pace, over, blocked, onHome, onResign }: Props) {
   const [open, setOpen] = useState<'menu' | 'confirm' | 'block' | null>(null);
   const isBlocked = useBlocked(gameId);
   const [blockedHere, setBlockedHere] = useState(false);
@@ -66,7 +68,13 @@ export function TableMenu({ gameId, opponent, over, blocked, onHome, onResign }:
       </p>
       {open === 'menu' && (
         <div className={styles.popover}>
-          {!over && <p>You can come back. The clock of your turn goes on.</p>}
+          {!over && (
+            <p>
+              {pace === 'live'
+                ? 'You can come back. The clock of your turn goes on.'
+                : 'You can leave, your game waits here.'}
+            </p>
+          )}
           <button type="button" className={buttons.button} onClick={onHome}>
             Home
           </button>

@@ -16,8 +16,9 @@ deployed.
 
 1. The owner puts the site online with [docs/deploy.md](docs/deploy.md): an API
    token, a Google client, the GitHub environment `production` and the first run.
-2. The audits of the search slice and of online play as a whole. The plan is
-   `.factory/plans/online-play.toml`, and its work items are on GitHub.
+2. The differences with Milestones that the audit of online play found are filed as
+   suggestions on GitHub (#247 to #260). The plan of that work was
+   `.factory/plans/online-play.toml`.
 3. The owner plays the game against the bot ([README.md](README.md#play)). Then the
    numbers of the cards are changed where needed.
 

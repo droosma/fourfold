@@ -650,6 +650,46 @@ npx vitest run --project server
 `npm run build` bundles the server with `wrangler deploy --dry-run`, which deploys
 nothing. It also does a dry run with the [deploy configuration](#deploy-configuration).
 
+## How many games the free plan holds
+
+Measured on 2027-01-01 in the local Workers runtime, with one full game of each
+pace. The moves came from the bot of [the engine](engine.md). A live game had 48
+turns and 70 moves. An Anytime game had 65 turns and 95 moves, and the player who
+had the turn connected for that turn only.
+
+| Server side of one game | Live | Anytime |
+| --- | --- | --- |
+| Requests to the Worker | 3 | 68 |
+| Durable Object requests (20 messages count as 1) | 7 | 76 |
+| D1 rows read and written | 117 and 130 | 281 and 164 |
+| Durable Object rows read and written | 558 and 149 | 4,151 and 495 |
+
+The app also asks for more: the [sign of life](#who-is-online) reads about 12
+rows and writes 1, once a minute for each visible page. These are estimates of
+that traffic, not measured:
+
+- A live game of 16 minutes with two visible pages adds about 50 requests, 600
+  rows read and 40 rows written in D1.
+- An Anytime game in which the app is opened for each turn adds about 230
+  requests, 1,200 rows read and 65 rows written in D1.
+
+With the [daily limits](deploy.md#the-shared-limits), the rows written are the
+first limit that is reached:
+
+| Only games of one pace | Games a day | First limit |
+| --- | --- | --- |
+| Live | about 550 | 100,000 rows written in D1 |
+| Anytime | about 200 | 100,000 rows written in the Durable Objects |
+
+For an Anytime game, which lasts days, this is the number of games that can
+finish each day. Plan for half of these numbers: Milestones uses the same limits,
+and the numbers leave out notifications, the screens outside a game and the
+search for an opponent.
+
+Duration is not in the numbers. A Durable Object that is idle and can hibernate
+is not billed for duration, and the rooms use WebSocket hibernation. The real
+duration of a game shows only in the Cloudflare dashboard of a deployed site.
+
 ## Deploy configuration
 
 `apps/server/scripts/deploy-config.mjs` writes `apps/server/wrangler.deploy.toml`,
