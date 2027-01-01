@@ -464,7 +464,8 @@ Then the game starts and the server closes both sockets with the code 1000.
 Else the game goes without a result: who joined waits on with the time already
 waited, and the search of who did not ends.
 
-A page that closes the connection with the code 1000 or 1001 ends its search.
+A page that closes the connection with the code 1000 or 1001, or with no code,
+ends its search. Thus a plain `ws.close()` gives up the place in the queue.
 After a lost connection, or one that a new version of the server closed, the
 search keeps its place for 60 seconds. A player has one live search: a newer
 connection replaces the older one and keeps the time waited. A live search can

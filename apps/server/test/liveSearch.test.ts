@@ -13,6 +13,7 @@ import { saveGame } from '../src/games.js';
 import { liveMatchmakerOf } from '../src/matchmaker.js';
 import * as openGames from '../src/openGames.js';
 import * as playerStore from '../src/players.js';
+import * as searchStore from '../src/searches.js';
 import {
   ORIGIN,
   type SignedIn,
@@ -406,6 +407,26 @@ describe('a match that does not start', () => {
     await gone(ana, bo);
   });
 
+  it('is checked again soon when its join check fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { ana, bo, first, second, gameId } = await pair();
+    await join(gameId, ana);
+    await join(gameId, bo);
+    vi.spyOn(searchStore, 'rememberStrangers').mockRejectedValueOnce(new Error('D1 is away'));
+
+    advance(15_000);
+    await alarm();
+    expect((await stored()).alarm).toBe(now + 5000);
+    expect((await stored()).keys).toContain(`match:${gameId}`);
+
+    advance(5000);
+    await alarm();
+
+    expect(await Promise.all([first.closed, second.closed])).toEqual([1000, 1000]);
+    await gone(ana, bo);
+    expect((await stored()).keys).toEqual([]);
+  });
+
   it('is tried again soon when its room cannot be set up', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const claim = openGames.claimMatch;
@@ -463,6 +484,32 @@ describe('the limit of open games', () => {
     expect(await a.next()).toEqual({ type: 'refused', code: 'too-many-games' });
     expect(await openIds(bo!)).toEqual([]);
     expect(b.inbox).toEqual([]);
+  });
+});
+
+describe('a search that cannot go on', () => {
+  it('is refused when the database fails on connect', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const [ana] = await players('Ana');
+    vi.spyOn(openGames, 'countOpenGames').mockRejectedValueOnce(new Error('D1 is away'));
+
+    const a = await search(ana!);
+
+    expect(await a.next()).toEqual({ type: 'refused', code: 'unavailable' });
+    expect(await a.closed).toBe(4000);
+  });
+
+  it('is refused and dropped when the account is gone', async () => {
+    const [ana] = await players('Ana');
+    const a = await waits(ana!);
+    await alarmAt(START + 60_000);
+    await playerStore.deletePlayer(env.DB, ana!.player.id, now);
+
+    await alarm();
+
+    expect(await a.next()).toEqual({ type: 'refused', code: 'unavailable' });
+    expect(await a.closed).toBe(4000);
+    await gone(ana!);
   });
 });
 
