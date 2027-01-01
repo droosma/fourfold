@@ -3,13 +3,15 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { noteSignedIn } from '../data/signedIn';
 import { SEARCH_TTL_MS } from '../data/search';
+import { stubWebSocket } from '../data/test-socket';
 import { fakeServer, robin } from '../test/fakeServer';
+import { GameScreen } from './GameScreen';
 import { GamesScreen } from './GamesScreen';
 import { HomeScreen } from './HomeScreen';
 
 const HOUR = 3_600_000;
 
-type Server = Partial<Pick<MyGames, 'open' | 'searches'>>;
+type Server = Partial<Pick<MyGames, 'now' | 'open' | 'finished' | 'searches'>>;
 
 const game = (gameId: string, rest: Partial<OpenGameItem> = {}): OpenGameItem => ({
   gameId,
@@ -174,11 +176,82 @@ describe('a search for an opponent', () => {
     const second = home();
     await screen.findByText('Your game against Ben has started');
     second.unmount();
-    window.localStorage.setItem('fourfold.opened', '["new"]');
+    const sockets = stubWebSocket();
+    const opened = render(<GameScreen gameId="new" onHome={vi.fn()} />);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    opened.unmount();
 
     home();
     await screen.findByRole('button', { name: /Game with Ben/ });
     expect(screen.queryByText('Your game against Ben has started')).toBeNull();
+  });
+
+  it('finds the game when the server clock is behind the device clock', async () => {
+    const serverNow = Date.now() - HOUR;
+    const state: Server = {
+      now: serverNow,
+      searches: [{ endsAt: serverNow + SEARCH_TTL_MS }],
+    };
+    server(state);
+    home();
+    await screen.findByText('Looking for an opponent');
+    state.searches = [];
+    state.open = [game('new', { openedAt: serverNow, endsAt: serverNow + HOUR })];
+
+    await comeBack();
+
+    await screen.findByText('Your game against Ben has started');
+  });
+
+  it('knows a found game that is over when the server clock is behind', async () => {
+    const serverNow = Date.now() - HOUR;
+    const state: Server = {
+      now: serverNow,
+      searches: [{ endsAt: serverNow + SEARCH_TTL_MS }],
+    };
+    server(state);
+    home();
+    await screen.findByText('Looking for an opponent');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + SEARCH_TTL_MS + HOUR);
+    state.now = serverNow + SEARCH_TTL_MS + HOUR;
+    state.searches = [];
+    state.finished = [
+      {
+        gameId: 'new',
+        pace: 'relaxed',
+        endedAt: serverNow,
+        opponent: 'Ben',
+        outcome: 'won',
+        scores: [1, 0],
+        conceded: false,
+      },
+    ];
+
+    await comeBack();
+
+    await waitFor(() => expect(screen.queryByText('Looking for an opponent')).toBeNull());
+    expect(screen.queryByText('Nobody wanted to play this week. Search again?')).toBeNull();
+  });
+
+  it('forgets the search when the player does not search again', async () => {
+    const { state } = waitingServer();
+    const first = home();
+    await searchAnytime();
+    await screen.findByText('Looking for an opponent');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + SEARCH_TTL_MS + HOUR);
+    state.searches = [];
+    await comeBack();
+
+    await press('No thanks');
+
+    expect(screen.queryByText('Nobody wanted to play this week. Search again?')).toBeNull();
+    first.unmount();
+    home();
+    await screen.findByRole('button', { name: 'Find an opponent' });
+    await act(async () => {});
+    expect(screen.queryByText('Nobody wanted to play this week. Search again?')).toBeNull();
   });
 
   it('asks to search again when nobody came in time', async () => {
@@ -221,5 +294,20 @@ describe('a search for an opponent', () => {
 
     await screen.findByText('Could not stop the search. Try again.');
     expect(has('Stop')).toBe(true);
+  });
+
+  it('drops the stop failure when the search no longer waits', async () => {
+    const state: Server = { searches: searching() };
+    server(state, { 'DELETE /api/search': () => new Response(null, { status: 503 }) });
+    home();
+    await press('Stop');
+    await screen.findByText('Could not stop the search. Try again.');
+    state.searches = [];
+    state.open = [game('new')];
+
+    await comeBack();
+
+    await screen.findByText('Your game against Ben has started');
+    expect(screen.queryByText('Could not stop the search. Try again.')).toBeNull();
   });
 });

@@ -88,6 +88,19 @@ describe('usePlayer', () => {
     expect(player.current.state).toEqual({ status: 'signed-out' });
   });
 
+  it('forgets the search and the opened games at sign-out', async () => {
+    fakeServer({
+      'GET /api/me': () => Response.json(robin),
+      'POST /api/auth/signout': () => new Response(null, { status: 204 }),
+    });
+    const player = await load();
+    localStorage.setItem('fourfold.search', '{"endsAt":1,"askedAt":0,"seen":[]}');
+    localStorage.setItem('fourfold.opened', '["g1"]');
+    await act(() => player.current.signOut());
+    expect(localStorage.getItem('fourfold.search')).toBeNull();
+    expect(localStorage.getItem('fourfold.opened')).toBeNull();
+  });
+
   it.each([
     [204, true],
     [401, false],
