@@ -261,7 +261,7 @@ describe('invite a friend', () => {
     await waitFor(() => expect(sentInvite('abc')).toBeNull());
   });
 
-  it('names the friend on Home', async () => {
+  it('names the friend in My games and leaves the game off Home', async () => {
     invited();
     show('#/', { 'GET /api/me/games': myGames({ open: [openGame] }) });
     localStorage.setItem('fourfold.signedIn', '1');
@@ -269,9 +269,8 @@ describe('invite a friend', () => {
     expect(await screen.findByText('Waiting for Ben')).toBeDefined();
     expect(screen.queryByRole('button', { name: /the link/ })).toBeNull();
     await press('Home');
-    expect(
-      await screen.findByRole('button', { name: /Waiting for Ben.*Invite sent/ }),
-    ).toBeDefined();
+    expect(await screen.findByRole('button', { name: /My games/ })).toBeDefined();
+    expect(screen.queryByText(/Waiting for Ben/)).toBeNull();
   });
 
   it('takes the invite back from My games', async () => {
@@ -305,14 +304,11 @@ describe('invite a friend', () => {
     expect(screen.queryByRole('button', { name: /the link/ })).toBeNull();
   });
 
-  it.each([
-    ['#/', /Waiting for Ben.*Invite sent/],
-    ['#/games', /Waiting for Ben/],
-  ])('names the friend of another device at %s', async (hash, name) => {
+  it('names the friend of another device in My games', async () => {
     noteSignedIn(true);
     const open = [{ ...openGame, invited: 'Ben' }];
-    show(hash, { 'GET /api/me/games': myGames({ open }) });
-    expect(await screen.findByRole('button', { name })).toBeDefined();
+    show('#/games', { 'GET /api/me/games': myGames({ open }) });
+    expect(await screen.findByRole('button', { name: /Waiting for Ben/ })).toBeDefined();
     expect(screen.queryByRole('button', { name: /the link/ })).toBeNull();
   });
 });
