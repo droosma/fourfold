@@ -5,6 +5,7 @@ import { useSignOfLife } from './data/signOfLife';
 import { loadGame } from './game/savedGame';
 import { newSeed } from './game/newSeed';
 import { useBotGame } from './game/useBotGame';
+import { loadLevel } from './botLevel';
 import type { BotLevel } from './botLevel';
 import { HomeScreen } from './screens/HomeScreen';
 import { GamesScreen } from './screens/GamesScreen';
@@ -15,6 +16,7 @@ import { RulesScreen } from './screens/RulesScreen';
 import { SignInScreen } from './screens/SignInScreen';
 import { InvitedScreen } from './screens/InvitedScreen';
 import { NewGameScreen } from './screens/NewGameScreen';
+import { SearchScreen } from './screens/SearchScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { FriendsScreen } from './screens/FriendsScreen';
 import { FriendLinkScreen } from './screens/FriendLinkScreen';
@@ -24,6 +26,7 @@ export type Route =
   | 'bot'
   | 'new'
   | 'games'
+  | 'search'
   | 'friends'
   | 'friend'
   | 'online'
@@ -37,6 +40,7 @@ const HASHES: Record<Exclude<Route, 'friend' | 'online' | 'invited' | 'signin'>,
   bot: '#/bot',
   new: '#/new',
   games: '#/games',
+  search: '#/search',
   friends: '#/friends',
   rules: '#/rules',
   profile: '#/profile',
@@ -53,6 +57,7 @@ function routeOf(hash: string): Route {
   if (gameIdOf(hash)) return isInvite(hash) ? 'invited' : 'online';
   if (hash === HASHES.new) return 'new';
   if (hash === HASHES.games) return 'games';
+  if (hash === HASHES.search) return 'search';
   if (hash === HASHES.friends) return 'friends';
   if (hash === FRIEND_LINK_ROUTE || friendCodeOf(hash)) return 'friend';
   if (hash === HASHES.rules) return 'rules';
@@ -97,6 +102,11 @@ export function App() {
   const openGame = (id: string) => {
     window.location.hash = `#/game/${id}`;
   };
+  const playBotInstead = () => {
+    const saved = loadGame();
+    if (!saved || saved.state.result) setStart(newStart(loadLevel()));
+    window.location.replace(HASHES.bot);
+  };
   useEffect(() => {
     if (lacksGameId(hash)) window.location.replace(HASHES.bot);
   }, [hash]);
@@ -116,6 +126,7 @@ export function App() {
           }}
           onContinue={() => go('bot')}
           onPlayWithSomeone={() => go('new')}
+          onSearchLive={() => go('search')}
           onOpenGame={openGame}
           onGames={() => go('games')}
           onFriends={() => go('friends')}
@@ -142,6 +153,12 @@ export function App() {
           gameId={gameId!}
           pace={paceOf(hash)}
           onHome={() => go('home')}
+        />
+      )}
+      {route === 'search' && (
+        <SearchScreen
+          onHome={() => window.location.replace(HASHES.home)}
+          onPlayBot={playBotInstead}
         />
       )}
       {route === 'new' && <NewGameScreen onHome={() => go('home')} />}

@@ -60,6 +60,7 @@ The part of the address after `#` selects the screen.
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
 | Online game | `#/game/<id>` | the table of a game against a person. See [an online game](#an-online-game) |
 | My games | `#/games` | the open and the finished games. See [my games](#my-games) |
+| Live search | `#/search` | the search for an opponent for a live game. See [find an opponent](#find-an-opponent) |
 | Friends | `#/friends` | the friend requests and the friends. See [friends](#friends) |
 | Friend link | `#/friend/<code>` | what a friend link opens. See [friend links](#friend-links) |
 | How to play | `#/rules` | the rules in short, and each tree and guest |
@@ -207,6 +208,26 @@ that did not send the invite. A game before the
 deal shows **Share the link** while nobody else has a seat, and else
 **Not started**. Tap a game to open it. When the list cannot load, Home says so.
 
+### Find an opponent
+
+**Find an opponent** on Home asks for Live or Anytime, then **Search**. A signed-out
+player signs in first. Anytime starts a
+[search for an opponent](server.md#search-for-an-opponent), which Home and My games
+show until it ends.
+
+Live opens `#/search`, which runs a [live search](server.md#live-search). It shows the
+time waited and **Stop**. When a match comes, the page takes its seat, and it opens the
+game when the cards are dealt. When the other player does not join, the search goes on.
+
+After 60 seconds without a match, the page also offers **Play against the bot** and
+**Keep looking**. The search continues behind this choice, so a match still opens the
+game. **Keep looking** hides the choice. **Play against the bot** stops the search and
+continues the saved bot game, or starts one when there is none or it is over.
+
+When you leave the page, the search stops. When the server ends the search, the page
+says why, with **Search again** and **Home**. At the limit of open games there is only
+**Home**.
+
 ### Invite a friend
 
 A player who has friends can invite one instead of sharing a link, in two places:
@@ -308,7 +329,7 @@ All folders are in `apps/web/src`.
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
 | `noEval.ts` | turns `eval` off in `zod` |
-| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, blocks, statistics and rematches of the player, the invites and the sign of life, the choice between Live and Anytime, the notifications of this browser (`push.ts`), the share of a link, the sign-in address and the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) |
+| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, blocks, statistics and rematches of the player, the invites and the sign of life, the choice between Live and Anytime, the notifications of this browser (`push.ts`), the share of a link, the sign-in address the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) and the live search (`liveSearch.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 | `pwa/` | the offer to install (`install.ts`, `InstallOffer.tsx`) and the tests of the manifest, `public/sw.js` and `public/recover.js` |

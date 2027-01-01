@@ -18,6 +18,7 @@ type Props = {
   onStart(level: BotLevel): void;
   onContinue(): void;
   onPlayWithSomeone(): void;
+  onSearchLive(): void;
   onOpenGame(gameId: string): void;
   onGames(): void;
   onFriends(): void;
@@ -43,6 +44,7 @@ export function HomeScreen({
   onStart,
   onContinue,
   onPlayWithSomeone,
+  onSearchLive,
   onOpenGame,
   onGames,
   onFriends,
@@ -161,6 +163,7 @@ export function HomeScreen({
       {finding && (
         <FindOpponent
           onOpenGame={onOpenGame}
+          onSearchLive={onSearchLive}
           onWaiting={() => {
             setFinding(false);
             loadAgain();

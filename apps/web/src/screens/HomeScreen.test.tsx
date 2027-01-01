@@ -10,6 +10,7 @@ function show(saved = false) {
     onStart: vi.fn(),
     onContinue: vi.fn(),
     onPlayWithSomeone: vi.fn(),
+    onSearchLive: vi.fn(),
     onOpenGame: vi.fn(),
     onGames: vi.fn(),
     onFriends: vi.fn(),

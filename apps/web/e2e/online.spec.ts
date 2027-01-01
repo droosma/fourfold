@@ -114,7 +114,7 @@ async function cuttableLine(page: Page) {
 }
 
 /** A browser of its own, so that the two players share nothing. */
-async function openBrowser(browser: Browser) {
+async function openBrowser(browser: Browser, { cuttable = true } = {}) {
   const context = await browser.newContext();
   const page = await context.newPage();
   // Until the sign-in, the server rightly answers 401 about the player.
@@ -124,7 +124,7 @@ async function openBrowser(browser: Browser) {
     (message) =>
       signedOut && message.text().includes('401') && message.location().url.includes('/api/me'),
   );
-  const line = await cuttableLine(page);
+  const line = cuttable ? await cuttableLine(page) : null;
   async function signIn(name: string) {
     const button = page.getByRole('button', { name: `Play as ${name}` });
     await expect(button).toBeVisible();
@@ -194,10 +194,10 @@ test('two players play a full game from the link to the result', async ({ browse
       reloaded = true;
     }
     if (!cut && action >= 20) {
-      await first.line.cut();
+      await first.line!.cut();
       await expect(ana.getByText('Connection lost. Reconnecting…')).toBeVisible();
       await expect(ben.getByText('Ana lost the connection.')).toBeVisible();
-      first.line.mend();
+      first.line!.mend();
       await expect(ana.getByText('Connection lost. Reconnecting…')).toBeHidden();
       await expect(ben.getByText('Ana lost the connection.')).toBeHidden();
       cut = true;
@@ -235,4 +235,31 @@ test('two players play a full game from the link to the result', async ({ browse
   expect(ben.url()).toBe(ana.url());
   expect([...first.errors, ...second.errors]).toEqual([]);
   await Promise.all([first.context.close(), second.context.close()]);
+});
+
+test('two browsers that search land in the same live game', async ({ browser }, testInfo) => {
+  const players = [
+    await openBrowser(browser, { cuttable: false }),
+    await openBrowser(browser, { cuttable: false }),
+  ];
+  for (const [index, { page, signIn }] of players.entries()) {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Find an opponent' }).click();
+    await signIn(['Ana', 'Ben'][index]!);
+    await page.getByRole('button', { name: 'Find an opponent' }).click();
+    await page.getByRole('button', { name: /^Live/ }).click();
+    await page.screenshot({ path: testInfo.outputPath(`sheet-${index}.png`) });
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    if (index === 0) await expect(page.getByRole('timer')).toBeVisible();
+  }
+  const [ana, ben] = players.map(({ page }) => page) as [Page, Page];
+  for (const page of [ana, ben]) {
+    await expect(page).toHaveURL(/#\/game\/.+$/);
+    await expect(page.getByRole('heading', { name: 'Game', exact: true })).toBeAttached();
+  }
+  expect(ben.url()).toBe(ana.url());
+  await expect(ana.getByRole('button', { name: /^Ben,/ })).toBeVisible();
+  await expect(ben.getByRole('button', { name: /^Ana,/ })).toBeVisible();
+  expect(players.flatMap(({ errors }) => errors)).toEqual([]);
+  await Promise.all(players.map(({ context }) => context.close()));
 });

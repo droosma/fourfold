@@ -48,6 +48,7 @@ function home() {
     onStart: vi.fn(),
     onContinue: vi.fn(),
     onPlayWithSomeone: vi.fn(),
+    onSearchLive: vi.fn(),
     onOpenGame: vi.fn(),
     onGames: vi.fn(),
     onFriends: vi.fn(),
@@ -102,16 +103,15 @@ describe('a search for an opponent', () => {
     await waitFor(() => expect(onOpenGame).toHaveBeenCalledWith('g1'));
   });
 
-  it('does not start a live search', async () => {
-    server({});
-    home();
+  it('starts a live search without a request, and closes the sheet on Cancel', async () => {
+    const calls = server({});
+    const { onSearchLive } = home();
 
     await press('Find an opponent');
+    await press('Search');
 
-    expect(await screen.findByRole<HTMLButtonElement>('button', { name: 'Search' })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    expect(onSearchLive).toHaveBeenCalledOnce();
+    expect(calls.some(({ path }) => path === '/api/search')).toBe(false);
     await press('Cancel');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
