@@ -38,6 +38,7 @@ async function openResult(seat: PlayerIndex = 0) {
   window.location.hash = '#/game/old';
   render(<App />);
   await waitFor(() => expect(sockets).toHaveLength(1));
+  await act(() => new Promise((done) => setTimeout(done)));
   const state = newGame('rematch', 0);
   act(() => {
     last().open();
