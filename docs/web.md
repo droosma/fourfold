@@ -54,7 +54,7 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | first what waits for you: the [invites and rematch requests](#what-waits-for-you) and the open games where it is your turn. Then the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, and **Play with someone**. Then, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait, side by side. Then **How to play** and **Profile**, side by side. The picture of the tree gets smaller when something waits |
+| Home | `#/` | first what waits for you: the [invites and rematch requests](#what-waits-for-you), your search for an opponent and the open games where it is your turn. Then the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone** and **Find an opponent**, side by side. Then, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait, side by side. Then **How to play** and **Profile**, side by side. The picture of the tree gets smaller when something waits |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
 | New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`, or a friend to invite. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
