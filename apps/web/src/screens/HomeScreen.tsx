@@ -3,8 +3,9 @@ import { treeArt } from '../art';
 import { BOT_LEVELS, loadLevel, saveLevel } from '../botLevel';
 import type { BotLevel } from '../botLevel';
 import { useFriends } from '../data/friends';
-import { useMyGames } from '../data/games';
+import { useMyGames, waitsForYou } from '../data/games';
 import { wasSignedIn } from '../data/signedIn';
+import { useClock } from '../data/useClock';
 import buttons from '../ui/Button.module.css';
 import { FindOpponent } from './FindOpponent';
 import styles from './HomeScreen.module.css';
@@ -47,11 +48,13 @@ export function HomeScreen({
   const { waiting, found, missed } = search.followed;
   const invites = games?.invites ?? [];
   const rematches = games?.rematches ?? [];
-  const turns = (games?.open ?? []).filter(
-    (game) => game.yourTurn && game.gameId !== found?.gameId,
+  useClock();
+  const now = Date.now();
+  const mine = (games?.open ?? []).filter(
+    (game) => waitsForYou(game, now) && game.gameId !== found?.gameId,
   );
   const waits =
-    invites.length + rematches.length + turns.length + requests.length > 0 ||
+    invites.length + rematches.length + mine.length + requests.length > 0 ||
     Boolean(waiting || found || missed);
 
   const choose = (next: BotLevel) => {
@@ -80,9 +83,9 @@ export function HomeScreen({
           onChanged={reload}
         />
         <Searches search={search} returnTo="#/" onOpenGame={onOpenGame} onChanged={loadAgain} />
-        {turns.length > 0 && (
+        {mine.length > 0 && (
           <ul className={styles.games} aria-label="Games that wait for you">
-            {turns.map((game) => (
+            {mine.map((game) => (
               <li key={game.gameId}>
                 <button
                   type="button"
@@ -90,7 +93,7 @@ export function HomeScreen({
                   onClick={() => onOpenGame(game.gameId)}
                 >
                   {`Game with ${game.opponent ?? 'a player'}`}
-                  <span>Your turn</span>
+                  <span>{game.yourTurn ? 'Your turn' : 'Time is over'}</span>
                 </button>
               </li>
             ))}
@@ -130,11 +133,9 @@ export function HomeScreen({
           <div className={styles.pair}>
             <button type="button" className={buttons.button} onClick={onGames}>
               My games
-              {turns.length > 0 && (
+              {mine.length > 0 && (
                 <span className={styles.waiting}>
-                  {turns.length === 1
-                    ? '1 game waits for you'
-                    : `${turns.length} games wait for you`}
+                  {mine.length === 1 ? '1 game waits for you' : `${mine.length} games wait for you`}
                 </span>
               )}
             </button>

@@ -1,5 +1,5 @@
 import { MyGames, SIGN_MS } from '@fourfold/protocol';
-import type { Pace } from '@fourfold/protocol';
+import type { OpenGameItem, Pace } from '@fourfold/protocol';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './api';
 import { noteSignedIn } from './signedIn';
@@ -79,6 +79,13 @@ export async function cancelGame(gameId: string): Promise<CancelResult> {
     return 'failed';
   }
 }
+
+/** The other player did not move in time, so you can end the game. `now` is on the clock of this device. */
+export const theirTimeIsOver = ({ yourTurn, endsAt, waits }: OpenGameItem, now: number) =>
+  !yourTurn && !waits && endsAt !== null && endsAt <= now;
+
+export const waitsForYou = (game: OpenGameItem, now: number) =>
+  game.yourTurn || theirTimeIsOver(game, now);
 
 function inDeviceTime(games: MyGames): MyGames {
   const ahead = games.now === undefined ? 0 : Date.now() - games.now;

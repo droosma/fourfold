@@ -106,7 +106,8 @@ describe('HomeScreen', () => {
 
   it('lists only the open games where the player is to move and opens one', async () => {
     noteSignedIn(true);
-    const item = { pace: 'live', openedAt: 1, endsAt: 2, yourTurn: false, opponent: 'Cleo' };
+    const endsAt = Date.now() + 600_000;
+    const item = { pace: 'live', openedAt: 1, endsAt, yourTurn: false, opponent: 'Cleo' };
     fakeServer({
       'GET /api/me/games': () =>
         Response.json({
@@ -128,6 +129,62 @@ describe('HomeScreen', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Game with Ben.*Your turn/ }));
     expect(onOpenGame.mock.calls).toEqual([['b']]);
     expect(screen.queryByRole('button', { name: /Waiting for|Game with Cleo/ })).toBeNull();
+  });
+
+  it('lists and counts a game whose other player is out of time', async () => {
+    noteSignedIn(true);
+    const item = { pace: 'relaxed', openedAt: 1, yourTurn: false };
+    const past = Date.now() - 1;
+    fakeServer({
+      'GET /api/me/games': () =>
+        Response.json({
+          finished: [],
+          rematches: [],
+          invites: [],
+          searches: [],
+          open: [
+            { ...item, gameId: 'a', opponent: 'Ben', endsAt: past },
+            { ...item, gameId: 'b', opponent: 'Cleo', endsAt: null },
+            { ...item, gameId: 'c', opponent: null, endsAt: past, waits: 'link' },
+          ],
+        }),
+    });
+    onTestFinished(() => void vi.unstubAllGlobals());
+
+    const { onOpenGame } = show();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Game with Ben.*Time is over/ }));
+    expect(onOpenGame.mock.calls).toEqual([['a']]);
+    expect(button('My games1 game waits for you')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Game with (Cleo|a player)/ })).toBeNull();
+  });
+
+  it('adds a game when the time of the other player runs out on the open page', async () => {
+    noteSignedIn(true);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+    const game = { gameId: 'a', pace: 'live', openedAt: 1, yourTurn: false, opponent: 'Ben' };
+    const endsAt = Date.now() + 30_000;
+    fakeServer({
+      'GET /api/me/games': () =>
+        Response.json({
+          finished: [],
+          rematches: [],
+          invites: [],
+          searches: [],
+          open: [{ ...game, endsAt }],
+        }),
+    });
+
+    show();
+
+    await screen.findByRole('button', { name: 'My games' });
+    await act(() => vi.advanceTimersByTimeAsync(40_000));
+    expect(button('Game with BenTime is over')).toBeDefined();
+    expect(button('My games1 game waits for you')).toBeDefined();
   });
 
   it('puts what waits above the bot, then the other ways in', async () => {
@@ -240,7 +297,7 @@ describe('HomeScreen', () => {
     [2, '2 games wait for you'],
   ])('says that %i of the games wait and leads to them', async (count, text) => {
     noteSignedIn(true);
-    const item = { pace: 'live', openedAt: 1, endsAt: 2, opponent: 'Ben' };
+    const item = { pace: 'live', openedAt: 1, endsAt: Date.now() + 600_000, opponent: 'Ben' };
     const open = Array.from({ length: count + 1 }, (_, index) => ({
       ...item,
       gameId: `${index}`,

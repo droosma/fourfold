@@ -54,7 +54,7 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | first what waits for you: the [invites and rematch requests](#what-waits-for-you), your [Anytime search](#the-anytime-search) and the open games where it is your turn. Then the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone** and **Find an opponent**, side by side. Then, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait, side by side. Then **How to play** and **Profile**, side by side. The picture of the tree gets smaller when something waits |
+| Home | `#/` | first what waits for you: the [invites and rematch requests](#what-waits-for-you), your [Anytime search](#the-anytime-search) and the open [games that wait for you](#my-games). Then the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone** and **Find an opponent**, side by side. Then, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait, side by side. Then **How to play** and **Profile**, side by side. The picture of the tree gets smaller when something waits |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
 | New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`, or a friend to invite. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
@@ -202,7 +202,8 @@ that you can leave. When the
 server gives no answer to the request for a game, the app does not ask again: My
 games lists the game if it was made.
 
-Home lists only the open games where it is your turn. Tap a game to open it. The
+Home lists only the open games that wait for you: it is your turn, or the time of the
+other player is over. Tap a game to open it. The
 other open games are in [My games](#my-games) only. When the list cannot load, Home
 says so.
 
@@ -270,9 +271,12 @@ of the game shows the link, which only the invited friend can use.
 and comes back. Above the lists it shows [the Anytime search](#the-anytime-search) and
 [what waits for you](#what-waits-for-you).
 
-- **Open** has the games where it is your turn first. In each part the game with the
-  least time left comes first. A row has the other player, Live or Anytime and the time
-  left. Tap a row to open the game.
+- **Open** has the games that wait for you first: it is your turn, or the time of the
+  other player is over. In each part the game with the least time left comes first. A
+  row has the other player, Live or Anytime and the time left. When the time of the
+  other player is over, the row says **Time is over** in the place of the turn, and you
+  can [end the game](server.md#the-clock). Nothing ends by itself. Tap a row to open
+  the game.
 - A game that waits for its link also has **Share the link** and **Cancel game**, which
   asks once. A game with an invite names the friend and has only **Cancel invite**.
 - **Finished** has the last [finished games](server.md#finished-games): the result,

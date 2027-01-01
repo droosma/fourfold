@@ -1,12 +1,13 @@
 import type { FinishedGameItem, OpenGameItem, Outcome } from '@fourfold/protocol';
 import { useCallback, useEffect, useState } from 'react';
-import { cancelGame, inviteLink, useMyGames } from '../data/games';
+import { cancelGame, inviteLink, theirTimeIsOver, useMyGames, waitsForYou } from '../data/games';
 import { forgetInvite, sentInvite } from '../data/invite';
 import { usePlayer } from '../data/player';
 import { formatTimeLeft, PACE_TEXT } from '../data/relaxed';
 import { canShare, SHARE_OUTCOMES, SHARE_TEXT, shareLink } from '../data/shareLink';
 import type { ShareOutcome } from '../data/shareLink';
 import { signInHash } from '../data/signInRoute';
+import { useClock } from '../data/useClock';
 import buttons from '../ui/Button.module.css';
 import { useMounted } from '../ui/useMounted';
 import styles from './GamesScreen.module.css';
@@ -17,7 +18,6 @@ import { StopGameSheet } from './StopGameSheet';
 import { WaitingRequests } from './WaitingRequests';
 
 const RETURN_TO = '#/games';
-const CLOCK_MS = 10_000;
 
 const OUTCOME_TEXT: Record<Outcome, string> = {
   won: 'Won against',
@@ -27,12 +27,21 @@ const OUTCOME_TEXT: Record<Outcome, string> = {
 
 const endOf = ({ endsAt }: OpenGameItem) => endsAt ?? Number.MAX_SAFE_INTEGER;
 
-/** Your turn first, and in each part the game with the least time left first. */
-const inOrder = (open: OpenGameItem[]) =>
-  [...open].sort((a, b) => Number(b.yourTurn) - Number(a.yourTurn) || endOf(a) - endOf(b));
+/** What waits for you first, and in each part the game with the least time left first. */
+const inOrder = (open: OpenGameItem[], now: number) =>
+  [...open].sort(
+    (a, b) => Number(waitsForYou(b, now)) - Number(waitsForYou(a, now)) || endOf(a) - endOf(b),
+  );
 
-function timeText({ endsAt, waits }: OpenGameItem, now: number): string | null {
+function turnText(game: OpenGameItem, now: number): string {
+  if (game.yourTurn) return 'Your turn';
+  return theirTimeIsOver(game, now) ? 'Time is over' : 'Their turn';
+}
+
+function timeText(game: OpenGameItem, now: number): string | null {
+  const { endsAt, waits } = game;
   if (endsAt === null) return waits ? null : 'Not started';
+  if (theirTimeIsOver(game, now)) return null;
   return endsAt > now ? `${formatTimeLeft(endsAt, now)} left` : 'Time is over';
 }
 
@@ -105,7 +114,7 @@ function OpenGames({ games, onOpenGame, onChanged }: OpenProps) {
     <section aria-labelledby="open-title">
       <h2 id="open-title">Open</h2>
       <ul>
-        {inOrder(games).map((game) => (
+        {inOrder(games, now).map((game) => (
           <li key={game.gameId}>
             <button type="button" className={styles.row} onClick={() => onOpenGame(game.gameId)}>
               <strong>
@@ -114,8 +123,8 @@ function OpenGames({ games, onOpenGame, onChanged }: OpenProps) {
                   : (game.opponent ?? 'Deleted player')}
               </strong>
               {!game.waits && game.endsAt !== null && (
-                <span className={game.yourTurn ? styles.yourTurn : styles.turn}>
-                  {game.yourTurn ? 'Your turn' : 'Their turn'}
+                <span className={waitsForYou(game, now) ? styles.yourTurn : styles.turn}>
+                  {turnText(game, now)}
                 </span>
               )}
               <small>
@@ -163,11 +172,7 @@ function Games({ onHome, onOpenGame, onSignedOut }: ListProps) {
   const { games, failed, signedOut, reload } = useMyGames();
   const search = useFollowedSearch(games);
   const { waiting, found, missed } = search.followed;
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setTick((tick) => tick + 1), CLOCK_MS);
-    return () => clearInterval(timer);
-  }, []);
+  useClock();
   return (
     <>
       {failed && (
