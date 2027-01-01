@@ -64,10 +64,11 @@ afterEach(() => {
 
 describe('GameScreen', () => {
   it('closes the notifications of the game that it opens', async () => {
-    const { notifications } = fakePush({ shown: ['turn:abc', 'turn:other'] });
+    const { notifications } = fakePush({ shown: ['turn:abc', 'match:abc', 'turn:other'] });
     await open();
-    await vi.waitFor(() => expect(notifications[0]!.close).toHaveBeenCalled());
-    expect(notifications[1]!.close).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(notifications[1]!.close).toHaveBeenCalled());
+    expect(notifications[0]!.close).toHaveBeenCalled();
+    expect(notifications[2]!.close).not.toHaveBeenCalled();
   });
 
   it('closes the notifications of a left open game when the player returns', async () => {

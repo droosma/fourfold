@@ -130,7 +130,7 @@ export function Searches({ search, returnTo, onOpenGame, onChanged }: Props) {
           </div>
         </section>
       )}
-      {failed && <p className={styles.message}>Could not stop the search. Try again.</p>}
+      {failed && waiting && <p className={styles.message}>Could not stop the search. Try again.</p>}
       {again.message && <p className={styles.message}>{again.message}</p>}
     </div>
   );
