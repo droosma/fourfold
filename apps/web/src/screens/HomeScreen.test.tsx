@@ -161,11 +161,33 @@ describe('HomeScreen', () => {
       'Play against the bot',
       'Continue',
       'Play with someone',
+      'Find an opponent',
       'My games1 game waits for you',
       'Friends1 request waits for you',
       'How to play',
       'Profile',
     ]);
+    expect(container.querySelector('header')!.className).toContain('small');
+  });
+
+  it('makes the picture small while a search waits', async () => {
+    noteSignedIn(true);
+    fakeServer({
+      'GET /api/me/games': () =>
+        Response.json({
+          finished: [],
+          rematches: [],
+          invites: [],
+          searches: [{ endsAt: Date.now() + 600_000 }],
+          open: [],
+        }),
+      'GET /api/me/friends': () => Response.json({ friends: [], requests: [] }),
+    });
+    onTestFinished(() => void vi.unstubAllGlobals());
+
+    const { container } = show();
+
+    await screen.findByText('Looking for an opponent');
     expect(container.querySelector('header')!.className).toContain('small');
   });
 
@@ -188,6 +210,7 @@ describe('HomeScreen', () => {
       'Hard',
       'Play against the bot',
       'Play with someone',
+      'Find an opponent',
       'My games',
       'Friends',
       'How to play',
@@ -204,6 +227,7 @@ describe('HomeScreen', () => {
       'Hard',
       'Play against the bot',
       'Play with someone',
+      'Find an opponent',
       'How to play',
       'Profile',
     ]);

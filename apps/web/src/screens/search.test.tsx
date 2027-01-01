@@ -148,7 +148,7 @@ describe('a search for an opponent', () => {
     server(state, {
       'DELETE /api/search': () => {
         state.searches = [];
-        state.open = [...state.open!, game('new')];
+        state.open = [...state.open!, game('new', { yourTurn: true })];
         return new Response('Not found', { status: 404 });
       },
     });
@@ -158,7 +158,7 @@ describe('a search for an opponent', () => {
 
     await screen.findByText('Your game against Ben has started');
     expect(screen.queryByText('Looking for an opponent')).toBeNull();
-    expect(has('Game with Ben Their turn')).toBe(false);
+    expect(has('Game with BenYour turn')).toBe(false);
     await press('Play');
     expect(onOpenGame).toHaveBeenCalledWith('new');
     expect(screen.queryByText('Your game against Ben has started')).toBeNull();
@@ -171,7 +171,7 @@ describe('a search for an opponent', () => {
     await screen.findByText('Looking for an opponent');
     first.unmount();
     state.searches = [];
-    state.open = [game('new')];
+    state.open = [game('new', { yourTurn: true })];
 
     const second = home();
     await screen.findByText('Your game against Ben has started');
