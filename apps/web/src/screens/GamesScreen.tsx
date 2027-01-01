@@ -100,11 +100,6 @@ function LinkActions({ game, onChanged }: { game: OpenGameItem; onChanged(): voi
 type OpenProps = { games: OpenGameItem[]; onOpenGame(gameId: string): void; onChanged(): void };
 
 function OpenGames({ games, onOpenGame, onChanged }: OpenProps) {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setTick((tick) => tick + 1), CLOCK_MS);
-    return () => clearInterval(timer);
-  }, []);
   const now = Date.now();
   return (
     <section aria-labelledby="open-title">
@@ -168,6 +163,11 @@ function Games({ onHome, onOpenGame, onSignedOut }: ListProps) {
   const { games, failed, signedOut, reload } = useMyGames();
   const search = useFollowedSearch(games);
   const { waiting, found, missed } = search.followed;
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTick((tick) => tick + 1), CLOCK_MS);
+    return () => clearInterval(timer);
+  }, []);
   return (
     <>
       {failed && (

@@ -87,14 +87,22 @@ describe.each([
     return calls;
   }
 
+  it('has the line for the screen reader before the block, and outside the menu', async () => {
+    await open({ 'POST /api/me/blocks': status(204) });
+    const lines = () => [...document.querySelectorAll('[aria-live="polite"]')];
+    const before = lines();
+    await block();
+    await screen.findByText('Ben is blocked', { selector: '[aria-live]' });
+    expect(before).toContain(screen.getByText('Ben is blocked', { selector: '[aria-live]' }));
+  });
+
   it('is blocked and said so when the browser keeps no data', async () => {
     await open({ 'POST /api/me/blocks': status(204) });
     const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
     await block();
-    expect(await screen.findByText('Ben is blocked')).toBeDefined();
-    expect(screen.getByText('Ben is blocked').getAttribute('aria-live')).toBe('polite');
+    expect(await screen.findByText('Ben is blocked', { selector: '[aria-live]' })).toBeDefined();
     expect(button('Block Ben')).toBeNull();
     write.mockRestore();
   });
@@ -118,7 +126,7 @@ describe.each([
     ['friend', 'Friends'],
   ])('shows %s without Add friend', async (state, text) => {
     await open({ 'GET /api/games/old/friend': friend(state) });
-    expect(await screen.findByText(text)).toBeDefined();
+    expect(await screen.findAllByText(text)).not.toHaveLength(0);
     expect(button('Add friend')).toBeNull();
     expect(button('Block Ben')).not.toBeNull();
   });
@@ -129,7 +137,7 @@ describe.each([
     expect(screen.getByText(/and Ben is not told/)).toBeDefined();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
     await press('Block');
-    expect(await screen.findByText('Ben is blocked')).toBeDefined();
+    expect(await screen.findByText('Ben is blocked', { selector: '[aria-live]' })).toBeDefined();
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ gameId: 'old' });
     expect(button('Block Ben')).toBeNull();
     expect(button('Add friend')).toBeNull();
@@ -165,7 +173,7 @@ describe.each([
     await screen.findByRole('button', { name: 'Add friend' });
     await waitFor(() => expect(button('Add friend')?.hasAttribute('disabled')).toBe(false));
     await press('Add friend');
-    expect(await screen.findByText(text)).toBeDefined();
+    expect(await screen.findAllByText(text)).not.toHaveLength(0);
   });
 });
 
@@ -175,7 +183,7 @@ describe('after a block', () => {
     await openTable(true);
     expect(within(result()).getByRole('button', { name: 'Play again' })).toBeDefined();
     await block();
-    await screen.findByText('Ben is blocked');
+    await screen.findByText('Ben is blocked', { selector: '[aria-live]' });
     expect(button('Play again')).toBeNull();
   });
 
@@ -184,7 +192,7 @@ describe('after a block', () => {
     await openTable(false);
     await press('Game menu');
     await block();
-    await screen.findByText('Ben is blocked');
+    await screen.findByText('Ben is blocked', { selector: '[aria-live]' });
     act(() =>
       last().receive({
         type: 'gameOver',

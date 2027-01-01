@@ -1,4 +1,4 @@
-import { type LiveSearchMessage, parseLiveSearchMessage } from '@fourfold/protocol';
+import { type LiveSearchMessage, PING, PONG, parseLiveSearchMessage } from '@fourfold/protocol';
 import {
   SELF,
   evictDurableObject,
@@ -9,7 +9,6 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { addBlock } from '../src/blocks.js';
-import { saveGame } from '../src/games.js';
 import { liveMatchmakerOf } from '../src/matchmaker.js';
 import * as openGames from '../src/openGames.js';
 import * as playerStore from '../src/players.js';
@@ -23,6 +22,7 @@ import {
   roomOf,
   setClock,
   signIn,
+  strike,
 } from './helpers.js';
 
 const START = 1_900_000_000_000;
@@ -66,7 +66,9 @@ async function search(player: SignedIn) {
   const ws = response.webSocket!;
   const inbox: LiveSearchMessage[] = [];
   const waiting: ((message: LiveSearchMessage) => void)[] = [];
+  let ponged: () => void = () => {};
   ws.addEventListener('message', (event) => {
+    if (event.data === PONG) return ponged();
     const parsed = parseLiveSearchMessage(event.data as string);
     if (!parsed.ok) throw new Error(`not a search message: ${String(event.data)}`);
     const resolve = waiting.shift();
@@ -81,6 +83,11 @@ async function search(player: SignedIn) {
     inbox,
     closed,
     close: () => ws.close(1000),
+    ping: () =>
+      new Promise<void>((resolve) => {
+        ponged = resolve;
+        ws.send(PING);
+      }),
     next: () =>
       new Promise<LiveSearchMessage>((resolve) => {
         const message = inbox.shift();
@@ -144,26 +151,6 @@ const gone = (...searchers: SignedIn[]) =>
 
 const alarmAt = (at: number) => vi.waitFor(async () => expect((await stored()).alarm).toBe(at));
 
-async function strike({ player }: SignedIn) {
-  for (let i = 0; i < 3; i++) {
-    const summary = { score: 0, trees: 0, guests: 0, turns: 1 };
-    await saveGame(env.DB, {
-      gameId: crypto.randomUUID(),
-      pace: 'live',
-      startedAt: START - 1000,
-      endedAt: START - 500,
-      starter: 0,
-      endReason: 'timeout',
-      winners: [1],
-      playerIds: [player.id, null],
-      summaries: [
-        { ...summary, timeouts: 1 },
-        { ...summary, timeouts: 0 },
-      ],
-    });
-  }
-}
-
 async function fill({ player }: SignedIn) {
   for (let i = 0; i < openGames.MAX_OPEN_GAMES; i++) {
     expect(
@@ -182,6 +169,25 @@ describe('the upgrade of a live search', () => {
 });
 
 describe('two live searches', () => {
+  it('give one game among three at once, and the third waits', async () => {
+    const three = await players('Ana', 'Bo', 'Cas');
+
+    const clients = await Promise.all(three.map(search));
+
+    await vi.waitFor(async () => {
+      const games = await Promise.all(three.map(openIds));
+      expect(games.map((ids) => ids.length).sort()).toEqual([0, 1, 1]);
+      expect(new Set(games.flat()).size).toBe(1);
+    });
+    const types = async () => {
+      await Promise.all(clients.map((client) => client.ping()));
+      return clients.map((client) => client.inbox.map(({ type }) => type).join()).sort();
+    };
+    await vi.waitFor(async () =>
+      expect(await types()).toEqual(['searching', 'searching,matched', 'searching,matched']),
+    );
+  });
+
   it('give one game that both can join', async () => {
     const { ana, bo, first, second, gameId } = await pair();
 
@@ -255,7 +261,7 @@ describe('two live searches', () => {
 
   it('match a player with strikes with everybody after 20 seconds', async () => {
     const [ana, bo] = await players('Ana', 'Bo');
-    await strike(ana!);
+    await strike(ana!, START);
     const a = await waits(ana!);
     const b = await waits(bo!);
     await alarmAt(START + 20_000);
@@ -394,6 +400,24 @@ describe('a match that does not start', () => {
     expect(await a.next()).toEqual({ type: 'nobody' });
   });
 
+  it('gives the same result when the reply of its join check was lost', async () => {
+    const { ana, bo, first, second, gameId } = await pair();
+    await join(gameId, ana);
+    const check = async () =>
+      (await roomOf(gameId).fetch('https://room/join-check', { method: 'POST' })).json();
+    expect(await check()).toEqual({ started: false, joined: [ana.player.id] });
+
+    advance(15_000);
+    await alarm();
+
+    expect(await first.next()).toMatchObject({ type: 'searching' });
+    expect(await second.next()).toEqual({ type: 'refused', code: 'not-joined' });
+    expect(await openIds(bo)).toEqual([]);
+
+    await runDurableObjectAlarm(roomOf(gameId));
+    expect((await readStorage(roomOf(gameId))).keys).toEqual([]);
+  });
+
   it('ends both searches when nobody joined', async () => {
     const { ana, bo, first, second } = await pair();
 
@@ -464,6 +488,17 @@ describe('one live search per player', () => {
 });
 
 describe('the limit of open games', () => {
+  it('tries again at once when a place is free again after a refused claim', async () => {
+    const claim = vi.spyOn(openGames, 'claimMatch').mockResolvedValueOnce(false);
+    const [ana, bo] = await players('Ana', 'Bo');
+    const a = await waits(ana!);
+
+    const b = await waits(bo!);
+
+    expect(await matched(a)).toBe(await matched(b));
+    expect(claim).toHaveBeenCalledTimes(2);
+  });
+
   it('refuses a live search at the limit', async () => {
     const [ana] = await players('Ana');
     await fill(ana!);

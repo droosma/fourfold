@@ -30,6 +30,16 @@
   line-height: 1.25;
 }
 
+.spoken {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .title {
   margin: 0 0 10px;
   font-size: 20px;

@@ -263,13 +263,15 @@ describe('invite a friend', () => {
 
   it('names the friend in My games and leaves the game off Home', async () => {
     invited();
-    show('#/', { 'GET /api/me/games': myGames({ open: [openGame] }) });
+    const endsAt = Date.now() + 60_000;
+    const invite = { gameId: 'def', opponent: 'Cleo', pace: 'live', askedAt: Date.now(), endsAt };
+    show('#/', { 'GET /api/me/games': myGames({ open: [openGame], invites: [invite] }) });
     localStorage.setItem('fourfold.signedIn', '1');
     window.location.hash = '#/games';
     expect(await screen.findByText('Waiting for Ben')).toBeDefined();
     expect(screen.queryByRole('button', { name: /the link/ })).toBeNull();
     await press('Home');
-    expect(await screen.findByRole('button', { name: /My games/ })).toBeDefined();
+    expect(await screen.findByText('Cleo invites you')).toBeDefined();
     expect(screen.queryByText(/Waiting for Ben/)).toBeNull();
   });
 

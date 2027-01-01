@@ -7,6 +7,7 @@ import type { ClientMessage, ErrorCode, Pace, ServerMessage } from '@fourfold/pr
 
 import { hasBlocked } from './blocks.js';
 import {
+  JOIN_CHECK_KEPT_MS,
   LIVE_TURN_MS,
   MAX_REMOVALS,
   REMATCH_RETRY_MS,
@@ -42,6 +43,8 @@ import {
 } from './storage.js';
 import { turnsAfter } from './summary.js';
 import { type RematchRefusal, gameOverFor, messagesFor, stateFor } from './views.js';
+
+const JOIN_CHECK = 'joinCheck';
 
 export type InitBody = {
   playerId: string;
@@ -334,15 +337,27 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private async joinCheck(): Promise<Response> {
+    const kept = await this.ctx.storage.get<JoinCheck>(JOIN_CHECK);
+    if (kept) {
+      return Response.json(kept);
+    }
     const room = await getRoom(this.ctx.storage);
     const started = (await getGame(this.ctx.storage)) !== undefined;
     const joined = (room?.seats ?? []).flatMap(({ playerId, version }) =>
       playerId !== null && version !== undefined ? [playerId] : [],
     );
+    const check: JoinCheck = { started, joined };
     if (room && !started) {
       await this.expire();
+      // The reply can be lost, and the next check finds no room.
+      if (!(await getRoom(this.ctx.storage))) {
+        await Promise.all([
+          this.ctx.storage.put(JOIN_CHECK, check),
+          this.ctx.storage.setAlarm(Date.now() + JOIN_CHECK_KEPT_MS),
+        ]);
+      }
     }
-    return Response.json({ started, joined } satisfies JoinCheck);
+    return Response.json(check);
   }
 
   private async endInvite(playerId: string): Promise<204 | 404 | 409> {

@@ -33,10 +33,12 @@ To try an account, tap **Profile**, then **Play as Ana** or **Play as Ben**. The
 [test players](docs/web/sign-in.md#test-players) need no Google keys.
 
 To try an [online game](docs/web.md#an-online-game), tap **Play with someone** as
-Ana. Open the link in a second tab and sign in as Ben.
+Ana. The tabs of one browser share the sign-in. Thus open the link in a second browser
+or in a private window, and sign in as Ben there.
 
 To try [find an opponent](docs/web.md#find-an-opponent), tap **Find an opponent**, then
-**Search** as Ana. In a second tab, sign in as Ben and do the same.
+**Search** as Ana. In the second browser or the private window, sign in as Ben and do
+the same.
 
 ### Without the server
 
@@ -78,8 +80,8 @@ CI runs the same commands.
 `npm run e2e` starts the web app and the server and plays in Chromium: a full
 game on each level of the bot (Easy on a screen of 320 x 568 px, Normal and Hard
 on 360 x 640 px), one on the built site, a full online game between two
-browsers and a live search that gives two browsers the same game. It takes free ports and a new local database, which it removes
-afterwards. `WEB_PORT` and `SERVER_PORT` set the ports, and `BUILT_PORT` the
+browsers and a live search that gives two browsers the same game. It takes free ports
+and a new local database, which it removes afterwards. `WEB_PORT` and `SERVER_PORT` set the ports, and `BUILT_PORT` the
 port of the built site. Install the browser one time with
 `npx playwright install chromium`. In development only, `?seed=<text>` in the
 address gives the same game against the bot each time.

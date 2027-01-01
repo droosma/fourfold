@@ -120,6 +120,18 @@ describe('Add a friend', () => {
     expect(write).toHaveBeenCalledWith(LINK);
   });
 
+  it('copies the link when the phone refuses to share after the answer', async () => {
+    share(vi.fn(() => Promise.reject(new DOMException('no tap', 'NotAllowedError'))));
+    const write = vi.fn(async () => {});
+    clipboard(write);
+    showFriends();
+
+    await press('Add a friend');
+
+    expect(await says('Link copied. Send it to your friend.')).toBeDefined();
+    expect(write).toHaveBeenCalledWith(LINK);
+  });
+
   it.each([
     ['is at the limit', 409, 'You have 5 links that work. Stop one first.'],
     ['fails', 500, 'Could not make the link. Try again.'],

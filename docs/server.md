@@ -427,8 +427,10 @@ When the room of the game cannot be made, the server removes the room and both
 searches wait again with their old time. The Durable Object `Matchmaker` then
 tries again after 60 seconds. When the server cannot remove the room or restore
 the searches, the `Matchmaker` keeps the match and tries this again every 60
-seconds. Its alarm also matches when 24 hours of a wait are over, and after a block is taken
-back.
+seconds. It does the same when the reply of the transaction is lost: after 60
+seconds it removes open games that the transaction added, and both searches wait
+again. Their 7 days then count from the time of that transaction. Its alarm also
+matches when 24 hours of a wait are over, and after a block is taken back.
 
 The player who waited gets a [notification](#what-a-player-is-told).
 
@@ -455,8 +457,9 @@ The server sends these messages, whose shapes are in
 
 The order of the players, and the rules for [blocks](#blocks), for the last
 opponent and for [timeouts](#finished-games), are those of the
-[search for an opponent](#search-for-an-opponent), except that a player with 3
-timeouts is matched with everybody after 20 seconds.
+[search for an opponent](#search-for-an-opponent), except that a player with a
+timeout in 3 or more of their last 20 games is matched with everybody after 20
+seconds.
 
 A live search does not count as an open game. The match adds the open game of
 both, and only when both are below the limit. Both must join within 15 seconds.

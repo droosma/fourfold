@@ -261,9 +261,9 @@ export class LiveQueue {
       for (const search of pair) {
         if ((await countOpenGames(this.env.DB, search.playerId, now)) >= MAX_OPEN_GAMES) {
           await this.end(search, 'too-many-games');
-          this.ctx.waitUntil(this.round());
         }
       }
+      this.ctx.waitUntil(this.round());
       return;
     }
     try {

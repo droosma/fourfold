@@ -1,7 +1,16 @@
 import { newGame, scoreForest, viewFor } from '@fourfold/engine';
 import type { EndReason, PlacedTree, PlayerIndex, PlayerView } from '@fourfold/engine';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { usePlayer } from '../data/player';
 import type { TableGame } from '../table/tableGame';
 import { fakeServer, robin } from '../test/fakeServer';
 import { fakePush, PUSH_KEY } from '../test/fakePush';
@@ -132,6 +141,8 @@ describe('ResultSheet after an online game', () => {
     if (pace === 'relaxed') {
       expect(await screen.findByRole('button', { name })).toBeDefined();
     } else {
+      const player = renderHook(() => usePlayer());
+      await waitFor(() => expect(player.result.current.state.status).toBe('signed-in'));
       await act(() => new Promise((resolve) => setTimeout(resolve)));
       expect(calls.map(({ path }) => path)).not.toContain('/api/push');
       expect(screen.queryByRole('button', { name })).toBeNull();

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { addBlock } from '../src/blocks.js';
 import { SEARCH_TTL_MS } from '../src/clock.js';
-import { saveGame } from '../src/games.js';
 import { MATCH_RETRY_MS, matchmakerOf, openMatch, wakeMatchmaker } from '../src/matchmaker.js';
 import { MAX_OPEN_GAMES, claimOpenGame, listOpenGames } from '../src/openGames.js';
 import * as push from '../src/push.js';
@@ -20,6 +19,7 @@ import {
   roomOf,
   setClock,
   signIn,
+  strike,
 } from './helpers.js';
 
 const START = 1_900_000_000_000;
@@ -79,26 +79,6 @@ async function strangers() {
   await waits(ana!);
   const gameId = await matches(bo!);
   return { ana: ana!, bo: bo!, gameId };
-}
-
-async function strike({ player }: SignedIn, count = 3) {
-  for (let i = 0; i < count; i++) {
-    const summary = { score: 0, trees: 0, guests: 0, turns: 1 };
-    await saveGame(env.DB, {
-      gameId: crypto.randomUUID(),
-      pace: 'live',
-      startedAt: START - 1000,
-      endedAt: START - 500,
-      starter: 0,
-      endReason: 'timeout',
-      winners: [1],
-      playerIds: [player.id, null],
-      summaries: [
-        { ...summary, timeouts: 1 },
-        { ...summary, timeouts: 0 },
-      ],
-    });
-  }
 }
 
 const alarmAt = () => runInDurableObject(matchmakerOf(env), (_, state) => state.storage.getAlarm());
@@ -340,6 +320,47 @@ describe('a search', () => {
     expect(await openIds(ana!)).toEqual([]);
   });
 
+  it.each(['a search', 'the Matchmaker'])(
+    'takes back the match of %s when the reply of the database is lost',
+    async (who) => {
+      const [ana, bo] = await players('Ana', 'Bo');
+      const batch = env.DB.batch.bind(env.DB);
+      const loseReply = () =>
+        vi.spyOn(env.DB, 'batch').mockImplementationOnce(async (statements) => {
+          await batch(statements);
+          throw new Error('the reply is lost');
+        });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      if (who === 'a search') {
+        await waits(ana!);
+        loseReply();
+        expect((await postSearch(env, bo!.player, { waitUntil: () => {} })).status).toBe(503);
+      } else {
+        for (const { player } of [ana!, bo!]) {
+          await env.DB.prepare(
+            'INSERT INTO searches (player_id, asked_at, struck) VALUES (?, ?, 0)',
+          )
+            .bind(player.id, now)
+            .run();
+        }
+        await wakeMatchmaker(env, now + MATCH_RETRY_MS);
+        loseReply();
+        await runDurableObjectAlarm(matchmakerOf(env));
+      }
+      const [lost] = await openIds(ana!);
+      expect(await alarmAt()).toBe(now + MATCH_RETRY_MS);
+
+      advance(MATCH_RETRY_MS);
+      await runDurableObjectAlarm(matchmakerOf(env));
+
+      const [gameId, ...more] = await openIds(ana!);
+      expect(more).toEqual([]);
+      expect(gameId).not.toBe(lost);
+      expect(await openIds(bo!)).toEqual([gameId]);
+      expect((await seated(gameId!)).sort()).toEqual([ana!.player.id, bo!.player.id].sort());
+    },
+  );
+
   it('lets both wait again when the room cannot be made, and matches them later', async () => {
     const [ana, bo] = await players('Ana', 'Bo');
     await waits(ana!);
@@ -479,8 +500,8 @@ describe('a search', () => {
 describe('strikes', () => {
   it('match players with 3 strikes with each other first', async () => {
     const [ana, bo, cas] = await players('Ana', 'Bo', 'Cas');
-    await strike(bo!);
-    await strike(cas!);
+    await strike(bo!, START);
+    await strike(cas!, START);
     await waits(ana!);
     advance(1000);
     await waits(bo!);
@@ -490,7 +511,7 @@ describe('strikes', () => {
 
   it('do not count below 3', async () => {
     const [ana, bo] = await players('Ana', 'Bo');
-    await strike(ana!, 2);
+    await strike(ana!, START, 2);
     await waits(ana!);
 
     await matches(bo!);
@@ -498,7 +519,7 @@ describe('strikes', () => {
 
   it('keep apart for 24 hours, then together, also when nobody comes', async () => {
     const [ana, bo] = await players('Ana', 'Bo');
-    await strike(ana!);
+    await strike(ana!, START);
     await waits(ana!);
     await waits(bo!);
     expect(await alarmAt()).toBe(START + STRUCK_WAIT_MS);
