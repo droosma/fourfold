@@ -144,7 +144,7 @@ export async function closeGameNotifications(gameId: string): Promise<void> {
   try {
     const worker = await registration();
     if (!worker) return;
-    const tags = [`turn:${gameId}`, `invite:${gameId}`, `rematch:${gameId}`];
+    const tags = [`turn:${gameId}`, `invite:${gameId}`, `rematch:${gameId}`, `match:${gameId}`];
     for (const shown of await worker.getNotifications()) {
       if (tags.includes(shown.tag)) shown.close();
     }

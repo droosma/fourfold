@@ -8,7 +8,9 @@ import { useMyGames } from '../data/games';
 import { sentInvite } from '../data/invite';
 import { wasSignedIn } from '../data/signedIn';
 import buttons from '../ui/Button.module.css';
+import { FindOpponent } from './FindOpponent';
 import styles from './HomeScreen.module.css';
+import { Searches, useFollowedSearch } from './Searches';
 import { WaitingRequests } from './WaitingRequests';
 
 type Props = {
@@ -48,15 +50,23 @@ export function HomeScreen({
   onProfile,
 }: Props) {
   const [level, setLevel] = useState(loadLevel);
-  const [signedInBefore] = useState(wasSignedIn);
+  const [signedInBefore, setSignedInBefore] = useState(wasSignedIn);
+  const [finding, setFinding] = useState(false);
   const { games, failed, reload } = useMyGames(signedInBefore);
   const { requests } = useFriends(signedInBefore);
-  const open = games?.open ?? [];
+  const search = useFollowedSearch(games);
+  const found = search.followed.found?.gameId;
+  const open = (games?.open ?? []).filter((game) => game.gameId !== found);
   const waiting = open.filter((game) => game.yourTurn).length;
 
   const choose = (next: BotLevel) => {
     setLevel(next);
     saveLevel(next);
+  };
+
+  const loadAgain = () => {
+    setSignedInBefore(wasSignedIn());
+    reload();
   };
 
   return (
@@ -74,6 +84,7 @@ export function HomeScreen({
           onOpenGame={onOpenGame}
           onChanged={reload}
         />
+        <Searches search={search} returnTo="#/" onOpenGame={onOpenGame} onChanged={loadAgain} />
         {open.length > 0 && (
           <ul className={styles.games} aria-label="Open games">
             {open.map((game) => (
@@ -137,6 +148,9 @@ export function HomeScreen({
         <button type="button" className={buttons.button} onClick={onPlayWithSomeone}>
           Play with someone
         </button>
+        <button type="button" className={buttons.button} onClick={() => setFinding(true)}>
+          Find an opponent
+        </button>
         <button type="button" className={buttons.button} onClick={onRules}>
           How to play
         </button>
@@ -144,6 +158,17 @@ export function HomeScreen({
           Profile
         </button>
       </div>
+      {finding && (
+        <FindOpponent
+          onOpenGame={onOpenGame}
+          onWaiting={() => {
+            setFinding(false);
+            loadAgain();
+          }}
+          onFailed={loadAgain}
+          onClose={() => setFinding(false)}
+        />
+      )}
     </div>
   );
 }

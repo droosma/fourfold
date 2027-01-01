@@ -71,6 +71,7 @@ describe('the service worker', () => {
 
   it.each([
     ['turn:abc', '#/game/abc'],
+    ['match:abc', '#/game/abc'],
     ['invite:abc', '#/games'],
     ['rematch:abc', '#/games'],
     ['friend-request:f1', '#/friends'],

@@ -86,7 +86,8 @@ function inDeviceTime(games: MyGames): MyGames {
     item.endsAt === null ? item : { ...item, endsAt: item.endsAt + ahead };
   return {
     ...games,
-    open: games.open.map(shifted),
+    open: games.open.map((game) => ({ ...shifted(game), openedAt: game.openedAt + ahead })),
+    finished: games.finished.map((game) => ({ ...game, endedAt: game.endedAt + ahead })),
     rematches: games.rematches.map(shifted),
     invites: games.invites.map(shifted),
     searches: games.searches.map(shifted),

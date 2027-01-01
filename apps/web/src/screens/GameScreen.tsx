@@ -4,6 +4,7 @@ import { forgetInvite, sentInvite } from '../data/invite';
 import { useMyGames } from '../data/games';
 import { usePlayer } from '../data/player';
 import { closeGameNotifications } from '../data/push';
+import { noteOpened } from '../data/search';
 import { signInHash } from '../data/signInRoute';
 import { useOnlineGame } from '../game/useOnlineGame';
 import { InviteOver, InviteWaiting, isInviteEnd, useTakeBack } from './InviteWaiting';
@@ -57,6 +58,8 @@ function OnlineGame({ gameId, onHome }: Props) {
   useEffect(() => {
     if (dealt) forgetInvite(gameId);
   }, [dealt, gameId]);
+
+  useEffect(() => noteOpened(gameId), [gameId]);
 
   useEffect(() => {
     const close = () => {

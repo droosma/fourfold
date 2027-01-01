@@ -22,7 +22,7 @@ self.addEventListener('push', (event) => {
 // An invite and a rematch open My games: opening the game itself would accept it.
 function hashOf(tag) {
   const [kind, id] = tag.split(':');
-  if (kind === 'turn') return `#/game/${id}`;
+  if (kind === 'turn' || kind === 'match') return `#/game/${id}`;
   return kind.startsWith('friend') ? '#/friends' : '#/games';
 }
 

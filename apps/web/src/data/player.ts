@@ -6,6 +6,7 @@ import { forgetLinkCodes } from './friendLink';
 import { forgetMadeGames } from './games';
 import { forgetInvites } from './invite';
 import { dropSubscription, syncSubscription } from './push';
+import { forgetSearches } from './search';
 import { noteSignedIn } from './signedIn';
 
 export type PlayerState =
@@ -18,6 +19,7 @@ function forgetPlayer(): void {
   forgetMadeGames();
   forgetBlocked();
   forgetInvites();
+  forgetSearches();
   noteSignedIn(false);
   void dropSubscription();
 }
