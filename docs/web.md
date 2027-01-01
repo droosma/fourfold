@@ -4,8 +4,8 @@
 made for a phone, and the table for a game between two people. It uses React and
 Vite, and gets all rules and the bot from [the engine](engine.md). The home screen
 and the game against the bot need no server and no account. Only
-[sign-in](web/sign-in.md), the profile and [a game with someone](#an-online-game)
-call the server. Home asks for the open games only on a device where a player signed
+[sign-in](web/sign-in.md), the profile, [a game with someone](#an-online-game) and
+[a search for an opponent](#find-an-opponent) call the server. Home asks for the open games only on a device where a player signed
 in.
 
 ## Run it
@@ -54,7 +54,7 @@ The part of the address after `#` selects the screen.
 
 | Screen | Address | Content |
 | --- | --- | --- |
-| Home | `#/` | first what waits for you: the [invites and rematch requests](#what-waits-for-you), your search for an opponent and the open games where it is your turn. Then the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone** and **Find an opponent**, side by side. Then, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait, side by side. Then **How to play** and **Profile**, side by side. The picture of the tree gets smaller when something waits |
+| Home | `#/` | first what waits for you: the [invites and rematch requests](#what-waits-for-you), your [Anytime search](#the-anytime-search) and the open games where it is your turn. Then the level of the bot (Easy, Normal or Hard), **Play against the bot**, **Continue** when there is a saved game, **Play with someone** and **Find an opponent**, side by side. Then, after a sign-in, **My games** with how many games wait for you and [**Friends**](#friends) with how many friend requests wait, side by side. Then **How to play** and **Profile**, side by side. The picture of the tree gets smaller when something waits |
 | Bot game | `#/bot` | the table. `#/game` without an id leads here |
 | New game | `#/new` | the choice between Live and Anytime, then **Get a link**, which makes a game and leads to `#/game/<id>`, or a friend to invite. See [start a game](#start-a-game) |
 | Invite | `#/game/<id>?invite=1` | what a shared link opens. See [the invite link](#the-invite-link) |
@@ -209,9 +209,13 @@ says so.
 ### Find an opponent
 
 **Find an opponent** on Home asks for Live or Anytime, then **Search**. A signed-out
-player signs in first. Anytime starts a
-[search for an opponent](server.md#search-for-an-opponent), which Home and My games
-show until it ends.
+player signs in first. The device remembers the choice, which is the same as for
+[start a game](#start-a-game). Anytime starts a
+[search for an opponent](server.md#search-for-an-opponent). It also offers
+[notifications](#notifications), one time on each device, when they are not on
+already. When somebody waits, the game opens at once. Else
+[the Anytime search](#the-anytime-search) waits. When the search fails, the dialog
+says why.
 
 Live opens `#/search`, which runs a [live search](server.md#live-search). It shows the
 time waited and **Stop**. When a match comes, the page takes its seat, and it opens the
@@ -225,6 +229,19 @@ continues the saved bot game, or starts one when there is none or it is over.
 When you leave the page, the search stops. When the server ends the search, the page
 says why, with **Search again** and **Home**. At the limit of open games there is only
 **Home**.
+
+### The Anytime search
+
+Home and My games show what became of an Anytime search:
+
+| State | The screen shows | Buttons |
+| --- | --- | --- |
+| The search waits | **Looking for an opponent** and the time left | **Stop** |
+| It gave a game that this device did not open yet | **Your game against Ben has started** | **Play** |
+| It ended without a game | **Nobody wanted to play this week. Search again?** | **Search again**, **No thanks** |
+
+The server keeps only a waiting search. A device knows the last two states because
+it kept the search that it showed. Thus another device does not show them.
 
 ### Invite a friend
 
@@ -250,7 +267,8 @@ of the game shows the link, which only the invited friend can use.
 ### My games
 
 `#/games` shows the games of the signed-in player. A signed-out player signs in first
-and comes back.
+and comes back. Above the lists it shows [the Anytime search](#the-anytime-search) and
+[what waits for you](#what-waits-for-you).
 
 - **Open** has the games where it is your turn first. In each part the game with the
   least time left comes first. A row has the other player, Live or Anytime and the time
@@ -327,7 +345,7 @@ All folders are in `apps/web/src`.
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
 | `noEval.ts` | turns `eval` off in `zod` |
-| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, blocks, statistics and rematches of the player, the invites and the sign of life, the choice between Live and Anytime, the notifications of this browser (`push.ts`), the share of a link, the sign-in address, the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) and the live search (`liveSearch.ts`) |
+| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, blocks, statistics and rematches of the player, the invites and the sign of life, the choice between Live and Anytime, the notifications of this browser (`push.ts`), the Anytime search (`search.ts`), the share of a link, the sign-in address, the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) and the live search (`liveSearch.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 | `pwa/` | the offer to install (`install.ts`, `InstallOffer.tsx`) and the tests of the manifest, `public/sw.js` and `public/recover.js` |
@@ -381,11 +399,11 @@ The service worker is only in a production build, so `npm run dev` shows nothing
 
 With **Your turn** off, this device gets no turns and no reminders, but still
 the other [messages](server.md#what-a-player-is-told). The result of an Anytime
-game offers notifications one time on each device, when they are not on already.
-**Not now** closes the offer.
+game and an Anytime [search](#find-an-opponent) offer notifications one time on each
+device, when they are not on already. **Not now** closes the offer.
 
 Each message has the title Fourfold. It is silent from 22:00 to 8:00 on the
-device. A tap opens the game for a turn or a reminder, My games for an invite or a
+device. A tap opens the game for a turn, a reminder or a found opponent, My games for an invite or a
 rematch request, and Friends for the other messages. An open page of the app
 takes the tap; else a new window opens. An online game that is visible closes its
 notifications.
@@ -441,7 +459,9 @@ The game is in the local storage of the browser:
 | `fourfold.friendLinks.<player id>` | the codes of the friend links that this device made, until the list loads without the link, or account deletion |
 | `fourfold.push` | the id of the player who turned [notifications](#notifications) on here, until they are turned off, sign-out, account deletion or a sign-in of another player. A session that ran out leaves it |
 | `fourfold.push.noturns.<player id>` | present while that player has **Your turn** off |
-| `fourfold.push.offered` | present after the result of a game offered notifications |
+| `fourfold.push.offered` | present after the app offered notifications |
+| `fourfold.search` | the [Anytime search](#the-anytime-search) that this device showed: when it was asked and ends, and the ids of the games that the player had then. It goes when the app has nothing more to tell about it, and at sign-out or account deletion |
+| `fourfold.opened` | the ids of the last 50 online games that this device opened, until sign-out or account deletion |
 | `fourfold.invites` | the last 10 invites that this device sent, each with the game, the friend, the kind and its end. One goes when you open its started game, cancel it or invite again, or when it is over and you send a new one, all at sign-out or account deletion |
 
 The code of an opened friend link is in `sessionStorage` under `fourfold.friendLink`,
