@@ -320,7 +320,7 @@ All folders are in `apps/web/src`.
 | Path | Content |
 | --- | --- |
 | `main.tsx`, `App.tsx` | the start and the choice of the screen |
-| `screens/` | the home, my games, friends, friend link, table, new game, waiting, invite, online game, result, rules, sign-in and profile screens, the requests that wait for you, the list of blocked players, the switch for who is online, the setting and the offer of notifications, and the sheets for the name, to block and to delete the account |
+| `screens/` | the home, my games, friends, friend link, table, new game, live search, waiting, invite, online game, result, rules, sign-in and profile screens, the requests that wait for you, the list of blocked players, the switch for who is online, the setting and the offer of notifications, and the sheets for the name, to block and to delete the account |
 | `table/` | the parts of the table, `usePlay`, which holds the card that you are about to play, and `TableGame`, the game that the table shows, against the bot or a person |
 | `forest/` | the grid of trees and the tree sheet |
 | `cards/` | the cards and the texts of the species |
@@ -421,6 +421,9 @@ seat (close code 4000), or after `room-full`, `too-many-games`, `expired`,
 `account-deleted`, `invite-declined` or `invite-expired`. A
 finished game stays `over` after such an error, so the result stays on the screen.
 
+The [live search](#find-an-opponent) uses the same socket and times. It keeps the
+time waited while it connects again.
+
 The page never sends a move again by itself. `send` gives false while there is no
 connection, and for a move while the server has not answered the last one.
 
@@ -470,6 +473,7 @@ play, but the game is not saved.
   - a full online game between two browsers at 360 x 640 px, from the link to the
     result. It reloads one page and cuts one connection, and checks after each
     move that both pages show the same scores.
+  - a check that two browsers that search for a live game get the same game.
 
   `e2e/table.ts` holds the steps that play a card. See
   [README.md](../README.md#browser-test) to install the browser.
