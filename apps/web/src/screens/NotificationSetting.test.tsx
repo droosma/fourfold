@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dropSubscription, syncSubscription } from '../data/push';
+import { dropSubscription, forgetNoTurns, keep, syncSubscription } from '../data/push';
 import { fakeServer, robin } from '../test/fakeServer';
 import { fakePush, PUSH_KEY } from '../test/fakePush';
 import { NotificationOffer, NotificationSetting } from './NotificationSetting';
@@ -31,6 +31,8 @@ afterEach(async () => {
   cleanup();
   await dropSubscription();
   vi.unstubAllGlobals();
+  keep('fourfold.push', null);
+  forgetNoTurns('p1');
 });
 
 describe('NotificationSetting', () => {
@@ -130,6 +132,27 @@ describe('NotificationSetting', () => {
     const calls = server();
     await syncSubscription('p1');
     expect(calls.map(({ path }) => path)).toEqual(['/api/push']);
+  });
+
+  it('sends nothing when the server fails, and tries again later', async () => {
+    fakePush({ permission: 'granted', existingKey: [9] });
+    localStorage.setItem('fourfold.push', 'p1');
+    let fails = true;
+    const calls = fakeServer({
+      'GET /api/push': () =>
+        fails ? new Response(null, { status: 500 }) : Response.json({ publicKey: PUSH_KEY }),
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await expect(syncSubscription('p1')).resolves.toBeUndefined();
+    expect(calls.map(({ method }) => method)).toEqual(['GET']);
+
+    fails = false;
+    show();
+    expect(await button('Turn on notifications')).toBeDefined();
+    const loads = calls.length;
+    await syncSubscription('p1');
+    expect(calls).toHaveLength(loads + 1);
   });
 
   it('has a heading', async () => {

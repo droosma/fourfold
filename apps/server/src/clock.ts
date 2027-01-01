@@ -17,6 +17,7 @@ export const LIVE_NOBODY_MS = 60_000;
 export const LIVE_STRUCK_WAIT_MS = 20_000;
 export const LIVE_JOIN_MS = 15_000;
 export const LIVE_RESUME_MS = 60_000;
+export const JOIN_CHECK_KEPT_MS = 60 * 60 * 1000;
 export const LIVE_RETRY_MS = 5000;
 export const REMATCH_TTL_MS = 10 * 60 * 1000;
 export const RELAXED_REMATCH_TTL_MS = 7 * 24 * 60 * 60 * 1000;

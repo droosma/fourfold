@@ -49,7 +49,7 @@ export function createLiveSearch(open: (url: string) => WebSocket = (url) => new
   }
 
   function join(gameId: string): void {
-    if (joining?.gameId === gameId) return;
+    if (joining?.gameId === gameId) return publish({ phase: 'searching' });
     leaveGame();
     const connection = createGameConnection(gameId, open);
     joining = { gameId, connection };

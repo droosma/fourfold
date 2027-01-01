@@ -20,6 +20,7 @@ type Props = {
 export function TableMenu({ gameId, opponent, over, blocked, onHome, onResign }: Props) {
   const [open, setOpen] = useState<'menu' | 'confirm' | 'block' | null>(null);
   const isBlocked = useBlocked(gameId);
+  const [blockedHere, setBlockedHere] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -60,6 +61,9 @@ export function TableMenu({ gameId, opponent, over, blocked, onHome, onResign }:
       >
         ⋯
       </button>
+      <p className={styles.spoken} aria-live="polite">
+        {blockedHere ? `${opponent} is blocked` : ''}
+      </p>
       {open === 'menu' && (
         <div className={styles.popover}>
           {!over && <p>You can come back. The clock of your turn goes on.</p>}
@@ -82,11 +86,19 @@ export function TableMenu({ gameId, opponent, over, blocked, onHome, onResign }:
               Block {opponent}
             </button>
           )}
-          <p aria-live="polite">{isBlocked ? `${opponent} is blocked` : ''}</p>
+          {isBlocked && <p aria-hidden={blockedHere}>{opponent} is blocked</p>}
         </div>
       )}
       {open === 'block' && (
-        <BlockSheet gameId={gameId} name={opponent} onBlocked={backToMenu} onClose={backToMenu} />
+        <BlockSheet
+          gameId={gameId}
+          name={opponent}
+          onBlocked={() => {
+            setBlockedHere(true);
+            backToMenu();
+          }}
+          onClose={backToMenu}
+        />
       )}
       {open === 'confirm' && !over && (
         <div className={sheet.backdrop}>

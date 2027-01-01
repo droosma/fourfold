@@ -122,7 +122,17 @@ export async function startSearch(
   return waiting ? { waiting } : 'too-many-games';
 }
 
-export async function undoMatch(db: D1Database, gameId: string, match: Match): Promise<void> {
+export async function matchOfGame(db: D1Database, gameId: string): Promise<Waiting[]> {
+  const { results } = await db
+    .prepare('SELECT player_id AS playerId, opened_at AS askedAt FROM open_games WHERE game_id = ?')
+    .bind(gameId)
+    .all<Omit<Waiting, 'struck'>>();
+  return Promise.all(
+    results.map(async (row) => ({ ...row, struck: Number(await isStruck(db, row.playerId)) })),
+  );
+}
+
+export async function undoMatch(db: D1Database, gameId: string, match: Waiting[]): Promise<void> {
   await db.batch([
     db.prepare('DELETE FROM open_games WHERE game_id = ?').bind(gameId),
     ...match.map(({ playerId, askedAt, struck }) =>

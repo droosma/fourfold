@@ -2,7 +2,7 @@ import type { SearchReply } from '@fourfold/protocol';
 
 import { SEARCH_TTL_MS } from './clock.js';
 import type { Env } from './env.js';
-import { openMatch, wakeMatchmaker } from './matchmaker.js';
+import { openMatch, takeBackLater, wakeMatchmaker } from './matchmaker.js';
 import type { Player } from './players.js';
 import { STRUCK_WAIT_MS, isStruck, startSearch, stopSearch } from './searches.js';
 
@@ -33,6 +33,7 @@ async function searchFor(env: Env, player: Player): Promise<Response> {
     result = await startSearch(env.DB, player.id, { struck, gameId }, Date.now());
   } catch (error) {
     console.error('could not search', error);
+    await takeBackLater(env, { gameId });
     return unavailable();
   }
   if (result === 'too-many-games') {

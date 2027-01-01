@@ -268,6 +268,18 @@ describe('GamesScreen', () => {
     expect(screen.queryByText('No games yet.')).toBeNull();
   });
 
+  it('says there are no games as soon as the only invite ends on the page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { calls } = show(requests(Date.now(), Date.now() + 5000));
+    await screen.findByRole('region', { name: 'Invite from Ben' });
+    const loads = calls.length;
+
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+
+    expect(screen.getByText('No games yet.')).toBeDefined();
+    expect(calls).toHaveLength(loads);
+  });
+
   it('says there are no games when the time of the only invite is over', async () => {
     show(requests(Date.now(), Date.now() - 1));
     expect(await screen.findByText('No games yet.')).toBeDefined();

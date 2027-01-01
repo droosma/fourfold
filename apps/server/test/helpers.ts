@@ -4,6 +4,7 @@ import { SELF, runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { expect, onTestFinished, vi } from 'vitest';
 
+import { saveGame } from '../src/games.js';
 import { findOrCreatePlayer } from '../src/players.js';
 import { createSession } from '../src/sessions.js';
 import { getGame, getRoom, putRoom } from '../src/storage.js';
@@ -23,6 +24,26 @@ export async function signIn(seenAt = Date.now(), name = 'Mira') {
 }
 
 export type SignedIn = Awaited<ReturnType<typeof signIn>>;
+
+export async function strike({ player }: SignedIn, before: number, count = 3) {
+  for (let i = 0; i < count; i++) {
+    const summary = { score: 0, trees: 0, guests: 0, turns: 1 };
+    await saveGame(env.DB, {
+      gameId: crypto.randomUUID(),
+      pace: 'live',
+      startedAt: before - 1000,
+      endedAt: before - 500,
+      starter: 0,
+      endReason: 'timeout',
+      winners: [1],
+      playerIds: [player.id, null],
+      summaries: [
+        { ...summary, timeouts: 1 },
+        { ...summary, timeouts: 0 },
+      ],
+    });
+  }
+}
 
 export const roomOf = (gameId: string) => env.GAME_ROOM.get(env.GAME_ROOM.idFromString(gameId));
 

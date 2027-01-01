@@ -92,6 +92,17 @@ describe('the search for a live game', () => {
     expect(sockets[0]!.readyState).toBe(3);
   });
 
+  it('starts a bot game when there is no saved one', async () => {
+    await searching();
+    await nobody();
+
+    press('Play against the bot');
+
+    await screen.findByRole('heading', { name: 'Game' });
+    await waitFor(() => expect(loadGame()?.state.result).toBeNull());
+    expect(sockets[0]!.readyState).toBe(3);
+  });
+
   it('starts a new bot game when the saved one is over', async () => {
     const state = newGame('over', 0);
     const result = { winner: 0, reason: 'resign', scores: [0, 0] } as never;

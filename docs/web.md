@@ -5,8 +5,8 @@ made for a phone, and the table for a game between two people. It uses React and
 Vite, and gets all rules and the bot from [the engine](engine.md). The home screen
 and the game against the bot need no server and no account. Only
 [sign-in](web/sign-in.md), the profile, [a game with someone](#an-online-game) and
-[a search for an opponent](#find-an-opponent) call the server. Home asks for the open games only on a device where a player signed
-in.
+[a search for an opponent](#find-an-opponent) call the server. Home asks for the open
+games only on a device where a player signed in.
 
 ## Run it
 
@@ -240,7 +240,7 @@ Home and My games show what became of an Anytime search:
 | It gave a game that this device did not open yet | **Your game against Ben has started** | **Play** |
 | It ended without a game | **Nobody wanted to play this week. Search again?** | **Search again**, **No thanks** |
 
-The server keeps only a waiting search. A device knows the last two states because
+The server reports only a waiting search. A device knows the last two states because
 it kept the search that it showed. Thus another device does not show them.
 
 ### Invite a friend

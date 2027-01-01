@@ -100,6 +100,19 @@ describe('a live search', () => {
     expect(socketsTo('/api/games/g1')).toHaveLength(1);
   });
 
+  it('is looking again when a new connection names the same match', () => {
+    const search = start();
+    say({ type: 'matched', gameId: 'g1' });
+    searchSocket().drop();
+    vi.advanceTimersByTime(1000);
+    expect(search.get().phase).toBe('connecting');
+
+    say({ type: 'matched', gameId: 'g1' });
+
+    expect(search.get().phase).toBe('searching');
+    expect(socketsTo('/api/games/g1')).toHaveLength(1);
+  });
+
   it('waits on when the other player does not join', () => {
     const search = start();
     say({ type: 'matched', gameId: 'g1' });
