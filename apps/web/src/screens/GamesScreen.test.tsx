@@ -81,7 +81,31 @@ describe('GamesScreen', () => {
     await screen.findByRole('region', { name: 'Open' });
     expect(rows('Open')).toEqual(['BenTheir turnLive · 1 minute left']);
     await act(() => vi.advanceTimersByTimeAsync(100_000));
-    expect(rows('Open')).toEqual(['BenTheir turnLive · Time is over']);
+    expect(rows('Open')).toEqual(['BenTime is overLive']);
+  });
+
+  it('puts a game whose other player is out of time on top', async () => {
+    show(
+      list({
+        open: [
+          open('Cleo', { yourTurn: true }),
+          open('Ben', { endsAt: Date.now() - 1 }),
+          open('Dan', { endsAt: null }),
+        ],
+      }),
+    );
+    await screen.findByRole('region', { name: 'Open' });
+    expect(rows('Open')).toEqual([
+      'BenTime is overAnytime',
+      expect.stringMatching(/^CleoYour turn/),
+      'DanAnytime · Not started',
+    ]);
+  });
+
+  it('opens a game whose other player is out of time', async () => {
+    const { onOpenGame } = show(list({ open: [open('abc', { endsAt: Date.now() - 1 })] }));
+    await press(/Time is over/);
+    expect(onOpenGame.mock.calls).toEqual([['abc']]);
   });
 
   it('shows the finished games with both scores below the open ones', async () => {
