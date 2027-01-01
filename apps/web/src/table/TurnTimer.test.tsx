@@ -221,11 +221,19 @@ describe('the menu of the table', () => {
     expect(fireEvent.keyDown(button('Keep playing'), { key: 'Tab' })).toBe(false);
   });
 
+  it('says in an Anytime game that the game waits', () => {
+    show({ pace: 'relaxed' });
+    fireEvent.click(button('Game menu'));
+    expect(screen.getByText('You can leave, your game waits here.')).toBeDefined();
+    expect(screen.queryByText(/You can come back/)).toBeNull();
+  });
+
   it('offers Home, adding the other player and blocking after the end of the game', () => {
     render(
       <TableMenu
         gameId="g"
         opponent="Ben"
+        pace="live"
         over
         blocked={false}
         onHome={onHome}

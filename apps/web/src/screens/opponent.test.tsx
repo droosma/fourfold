@@ -30,6 +30,7 @@ async function openTable(over: boolean) {
   window.location.hash = '#/game/old';
   render(<App />);
   await waitFor(() => expect(sockets).toHaveLength(1));
+  await act(() => new Promise((done) => setTimeout(done)));
   const state = newGame('opponent', 0);
   const ended = { scores: [2, 1], winners: [0 as const], reason: 'completed' as const };
   act(() => {

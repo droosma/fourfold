@@ -488,7 +488,7 @@ play, but the game is not saved.
 - `npm test` runs the unit and screen tests, `apps/web/src/**/*.test.{ts,tsx}`, in
   jsdom.
 - `npm run e2e` runs `apps/web/e2e` in Chromium, against the web app and the
-  server that it starts:
+  server that it starts. It builds the app first:
   - a full game on each level of the bot (Easy at 320 px wide, the others at
     360 px) and a check for accessibility. These tests block `/api`.
   - one game on the built site with its headers, which fails on a console error.

@@ -77,7 +77,8 @@ CI runs the same commands.
 
 ## Browser test
 
-`npm run e2e` starts the web app and the server and plays in Chromium: a full
+`npm run e2e` builds the web app, starts the web app and the server and plays in
+Chromium: a full
 game on each level of the bot (Easy on a screen of 320 x 568 px, Normal and Hard
 on 360 x 640 px), one on the built site, a full online game between two
 browsers and a live search that gives two browsers the same game. It takes free ports

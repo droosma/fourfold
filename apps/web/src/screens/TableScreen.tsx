@@ -107,6 +107,7 @@ export function TableScreen({ game, notice, onHome, onPlayAgain }: TableProps) {
             <TableMenu
               gameId={online.gameId}
               opponent={opponent.name}
+              pace={online.pace}
               over={view.result !== null}
               blocked={!online.connected || online.pending}
               onHome={onHome}
