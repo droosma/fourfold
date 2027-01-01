@@ -224,7 +224,7 @@ describe('a search for an opponent', () => {
         opponent: 'Ben',
         outcome: 'won',
         scores: [1, 0],
-        conceded: false,
+        reason: 'completed',
       },
     ];
 
