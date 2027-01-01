@@ -329,7 +329,7 @@ All folders are in `apps/web/src`.
 | `game/` | the game against the bot (`useBotGame`), the online game (`useOnlineGame`), the saved game and the seed |
 | `botLevel.ts` | the level of the bot |
 | `noEval.ts` | turns `eval` off in `zod` |
-| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, blocks, statistics and rematches of the player, the invites and the sign of life, the choice between Live and Anytime, the notifications of this browser (`push.ts`), the share of a link, the sign-in address the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) and the live search (`liveSearch.ts`) |
+| `data/` | the calls to the server, the signed-in player, the games, friends, friend links, blocks, statistics and rematches of the player, the invites and the sign of life, the choice between Live and Anytime, the notifications of this browser (`push.ts`), the share of a link, the sign-in address, the connection to an online game (`gameConnection.ts`, `liveSocket.ts`) and the live search (`liveSearch.ts`) |
 | `ui/`, `styles/` | the shared frame, styles of buttons and sheets, and colors |
 | `art/` | the pictures |
 | `pwa/` | the offer to install (`install.ts`, `InstallOffer.tsx`) and the tests of the manifest, `public/sw.js` and `public/recover.js` |
