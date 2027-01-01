@@ -130,17 +130,31 @@ describe('start', () => {
   });
 
   it.each(['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] as const)(
-    'answers 503 without %s',
+    'leads back to the sign-in screen of the app without %s',
     async (name) => {
-      const response = await startGoogle(new Request(`${ORIGIN}/api/auth/google/start`), {
-        ...configured,
-        [name]: undefined,
-      });
+      const url = new URL('/api/auth/google/start', ORIGIN);
+      url.searchParams.set('returnTo', '#/signin?returnTo=%23%2Frules');
 
-      expect(response.status).toBe(503);
+      const response = await startGoogle(new Request(url), { ...configured, [name]: undefined });
+
+      expect(response.status).toBe(302);
+      const location = new URL(response.headers.get('Location') as string);
+      expect(location.origin).toBe(ORIGIN);
+      const query = new URLSearchParams({ error: '1', returnTo: '#/signin?returnTo=%23%2Frules' });
+      expect(location.hash).toBe(`#/signin?${query}`);
       expect(response.headers.get('Set-Cookie')).toBeNull();
+      expect(warn.mock.calls).toEqual([['Google sign-in failed: no Google credentials']]);
     },
   );
+
+  it('leads back to APP_ORIGIN without the keys and drops a foreign returnTo', async () => {
+    const app = 'http://localhost:5173';
+    const url = `${ORIGIN}/api/auth/google/start?returnTo=https%3A%2F%2Fevil.example`;
+
+    const response = await startGoogle(new Request(url), { ...unconfigured, APP_ORIGIN: app });
+
+    expect(response.headers.get('Location')).toBe(`${app}/#/signin?error=1`);
+  });
 });
 
 describe('callback', () => {
@@ -324,7 +338,9 @@ describe('routes', () => {
   const get = (path: string) => worker.fetch(new Request(`${ORIGIN}${path}`), unconfigured);
 
   it('serves the start route', async () => {
-    expect((await get('/api/auth/google/start')).status).toBe(503);
+    const response = await get('/api/auth/google/start');
+
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}/#/signin?error=1`);
   });
 
   it('serves the callback route', async () => {

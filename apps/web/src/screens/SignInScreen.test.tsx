@@ -9,6 +9,10 @@ afterEach(() => {
 });
 
 const signedOut = () => new Response(null, { status: 401 });
+const config =
+  ({ dev = false, google = true } = {}) =>
+  () =>
+    Response.json({ dev, google });
 const button = (name: string) => screen.findByRole('button', { name });
 
 function show({ returnTo = '#/rules', failed = false } = {}) {
@@ -19,7 +23,7 @@ function show({ returnTo = '#/rules', failed = false } = {}) {
 
 describe('SignInScreen', () => {
   it('leads to Google with the route to come back to', async () => {
-    fakeServer({ 'GET /api/me': signedOut });
+    fakeServer({ 'GET /api/auth/config': config(), 'GET /api/me': signedOut });
     show();
     const link = await screen.findByRole('link', { name: 'Continue with Google' });
     const url = new URL(link.getAttribute('href')!, 'http://localhost');
@@ -29,20 +33,20 @@ describe('SignInScreen', () => {
   });
 
   it('links to the privacy page', () => {
-    fakeServer({ 'GET /api/me': signedOut });
+    fakeServer({ 'GET /api/auth/config': config(), 'GET /api/me': signedOut });
     show();
     expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy');
   });
 
   it('says that the sign-in did not work', async () => {
-    fakeServer({ 'GET /api/me': signedOut });
+    fakeServer({ 'GET /api/auth/config': config(), 'GET /api/me': signedOut });
     show({ failed: true });
     expect((await screen.findByRole('alert')).textContent).toContain('Sign-in did not work');
   });
 
   it('signs in a test player and goes back', async () => {
     fakeServer({
-      'GET /api/auth/config': () => Response.json({ dev: true }),
+      'GET /api/auth/config': config({ dev: true }),
       'GET /api/me': (call) => (call.search === '?dev=Ana' ? Response.json(robin) : signedOut()),
     });
     show();
@@ -52,7 +56,7 @@ describe('SignInScreen', () => {
 
   it('offers no test players when the server allows none', async () => {
     fakeServer({
-      'GET /api/auth/config': () => Response.json({ dev: false }),
+      'GET /api/auth/config': config(),
       'GET /api/me': signedOut,
     });
     show();
@@ -79,7 +83,7 @@ describe('SignInScreen', () => {
     let away = true;
     const gone = () => new Response(null, { status: 502 });
     fakeServer({
-      'GET /api/auth/config': () => (away ? gone() : Response.json({ dev: true })),
+      'GET /api/auth/config': () => (away ? gone() : config({ dev: true })()),
       'GET /api/me': () => (away ? gone() : signedOut()),
     });
     show();
@@ -101,12 +105,61 @@ describe('SignInScreen', () => {
   it('offers to try again while the server is away', async () => {
     let away = true;
     fakeServer({
+      'GET /api/auth/config': config(),
       'GET /api/me': () => (away ? new Response(null, { status: 502 }) : signedOut()),
     });
     const onHome = show();
     const retry = await button('Try again');
     fireEvent.click(await button('Home'));
     expect(onHome).toHaveBeenCalledOnce();
+    away = false;
+    fireEvent.click(retry);
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeDefined();
+  });
+
+  it('offers no Google sign-in without the keys, but the test players', async () => {
+    fakeServer({
+      'GET /api/auth/config': config({ dev: true, google: false }),
+      'GET /api/me': signedOut,
+    });
+    show();
+    expect(await button('Play as Ana')).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Continue with Google' })).toBeNull();
+    expect(screen.queryByText(/not possible/)).toBeNull();
+  });
+
+  it.each([false, true])(
+    'says that no sign-in is possible without both, after a failure: %s',
+    async (failed) => {
+      fakeServer({ 'GET /api/auth/config': config({ google: false }), 'GET /api/me': signedOut });
+      const onHome = show({ failed });
+      expect(
+        await screen.findByText(
+          'Signing in is not possible right now. You can play against the bot.',
+        ),
+      ).toBeDefined();
+      expect(screen.queryByRole('alert') !== null).toBe(failed);
+      expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+        '/privacy',
+      ]);
+      expect(screen.getAllByRole('button').map((found) => found.textContent)).toEqual(['Home']);
+      fireEvent.click(await button('Home'));
+      expect(onHome).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    ['fails', () => new Response(null, { status: 502 })],
+    ['lacks a field', () => Response.json({ dev: false })],
+  ])('offers to try again when the sign-in settings answer %s', async (_case, broken) => {
+    let away = true;
+    fakeServer({
+      'GET /api/auth/config': () => (away ? broken() : config()()),
+      'GET /api/me': signedOut,
+    });
+    show();
+    const retry = await button('Try again');
+    expect(screen.queryByRole('link', { name: 'Continue with Google' })).toBeNull();
     away = false;
     fireEvent.click(retry);
     expect(await screen.findByRole('link', { name: 'Continue with Google' })).toBeDefined();

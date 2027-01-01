@@ -107,13 +107,27 @@ describe('GET /api/auth/config', () => {
     (await call(`${origin}/api/auth/config`, bindings)).json();
 
   it('offers the dev sign-in where it is allowed', async () => {
-    expect(await config(LOCAL, allowed)).toEqual({ dev: true });
-    expect(await config('http://127.0.0.1:8787', allowed)).toEqual({ dev: true });
+    expect(await config(LOCAL, allowed)).toMatchObject({ dev: true });
+    expect(await config('http://127.0.0.1:8787', allowed)).toMatchObject({ dev: true });
   });
 
   it.each(refused)('does not offer it when %s', async (_case, origin, bindings) => {
-    expect(await config(origin, bindings)).toEqual({ dev: false });
+    expect(await config(origin, bindings)).toMatchObject({ dev: false });
   });
+
+  it.each([
+    ['both keys', 'client-id-value', 'client-secret-value', true],
+    ['no client id', undefined, 'client-secret-value', false],
+    ['no client secret', 'client-id-value', undefined, false],
+    ['empty keys', '', '', false],
+  ])(
+    'says with %s whether Google is set up, and shows no key',
+    async (_case, id, secret, google) => {
+      const bindings = { ...env, GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret };
+
+      expect(await config('https://fourfold.test', bindings)).toEqual({ dev: false, google });
+    },
+  );
 });
 
 describe('POST /api/auth/signout', () => {

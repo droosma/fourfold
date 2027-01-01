@@ -92,7 +92,7 @@ describe('App', () => {
   it('shows the sign-in for a signed-out profile and comes back', async () => {
     let signedIn = false;
     fakeServer({
-      'GET /api/auth/config': () => Response.json({ dev: true }),
+      'GET /api/auth/config': () => Response.json({ dev: true, google: true }),
       'GET /api/me': () => (signedIn ? Response.json(robin) : new Response(null, { status: 401 })),
     });
     onTestFinished(() => {

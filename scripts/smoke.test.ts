@@ -31,7 +31,7 @@ const site: Record<string, () => Response> = {
   '/api/me': () => new Response('Unauthorized', { status: 401 }),
   '/api/me?dev=Ana': () => new Response('Unauthorized', { status: 401 }),
   '/api/auth/google/start': () => googleRedirect(),
-  '/api/auth/config': () => Response.json({ dev: false }),
+  '/api/auth/config': () => Response.json({ dev: false, google: true }),
 };
 
 async function run(
@@ -61,7 +61,7 @@ describe('smoke', () => {
   it('passes every check on a healthy site, at once', async () => {
     const { results, failed, time } = await run({}, `${SITE}/`);
 
-    expect(results).toHaveLength(8);
+    expect(results).toHaveLength(9);
     expect(failed).toEqual([]);
     expect(time).toBe(0);
   });
@@ -124,8 +124,14 @@ describe('smoke', () => {
     [
       'an open developer sign-in',
       '/api/auth/config',
-      () => Response.json({ dev: true }),
+      () => Response.json({ dev: true, google: true }),
       '/api/auth/config says dev: false: the developer sign-in is open',
+    ],
+    [
+      'missing Google keys',
+      '/api/auth/config',
+      () => Response.json({ dev: false, google: false }),
+      '/api/auth/config says google: true: the Google keys are missing',
     ],
   ])('fails only that check for %s', async (_case, path, answer, expected) => {
     const { failed, time } = await run({ [path]: answer });
@@ -208,7 +214,7 @@ describe('smoke', () => {
     });
 
     expect(results.map((result) => result.error)).toEqual(
-      Array(8).fill(expect.stringContaining('timeout')),
+      Array(9).fill(expect.stringContaining('timeout')),
     );
   });
 
@@ -241,7 +247,7 @@ describe('smoke against a local server', () => {
       } else if (devSignIn && path === '/api/me?dev=Ana') {
         answer = Response.json({ name: 'Ana' });
       } else if (devSignIn && path === '/api/auth/config') {
-        answer = Response.json({ dev: true });
+        answer = Response.json({ dev: true, google: true });
       }
       response.writeHead(answer.status, Object.fromEntries(answer.headers));
       response.end(await answer.text());
@@ -287,7 +293,7 @@ describe('smoke against a local server', () => {
   it('exits with 0 and names each check of a good site', async () => {
     const { stdout } = await cli([await serve(false), 'v1']);
 
-    expect(stdout.trim().split('\n')).toHaveLength(8);
+    expect(stdout.trim().split('\n')).toHaveLength(9);
     expect(stdout).not.toContain('FAIL');
   });
 

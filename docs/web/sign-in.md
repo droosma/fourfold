@@ -13,13 +13,20 @@ signed-out player to the sign-in.
 | Player state | What the screen shows |
 | --- | --- |
 | `loading` | "Loading…" |
-| `signed-out` | **Continue with Google** |
+| `signed-out` | the [ways to sign in](#the-ways-to-sign-in) |
 | `unreachable` | **Try again**, which loads the player again |
 | `signed-in`, name not confirmed | the name sheet |
 | `signed-in` | nothing: the app goes to `returnTo` |
 
 **Home** is on the screen in each state. On the name sheet, **Cancel** and Escape
 lead to Home.
+
+## The ways to sign in
+
+The screen reads `GET /api/auth/config`. It shows **Continue with Google** only when
+`google` is true. Without Google and without [test players](#test-players) it says
+"Signing in is not possible right now. You can play against the bot." When the
+server does not answer, it offers **Try again**.
 
 **Continue with Google** opens `/api/auth/google/start`. Its `returnTo` is the sign-in
 address itself, so a new player confirms the name before the app goes on. A failed

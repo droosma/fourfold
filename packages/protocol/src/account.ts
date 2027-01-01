@@ -33,3 +33,6 @@ export const PlayerStats = z.object({
   strikes: z.number().int(),
 });
 export type PlayerStats = z.infer<typeof PlayerStats>;
+
+export const AuthConfig = z.object({ dev: z.boolean(), google: z.boolean() });
+export type AuthConfig = z.infer<typeof AuthConfig>;

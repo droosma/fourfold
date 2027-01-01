@@ -34,11 +34,11 @@ curl http://localhost:5173/api/health
 | Route | Answer |
 | --- | --- |
 | `GET /api/health` | 200 `{ ok: true, version }`, or 503 `{ ok: false, failed: 'database' }` when the database does not answer or lacks the newest migration |
-| `GET /api/auth/config` | 200 `{ dev }`: true when [the dev player](#dev-player) is allowed |
+| `GET /api/auth/config` | 200 `{ dev, google }`: `dev` is true when [the dev player](#dev-player) is allowed, `google` when both Google keys are set |
 | `GET /api/push` | 200 `{ publicKey }`: the public key for [notifications](#notifications), or `null` |
 | `PUT /api/me/push` with `{ endpoint, keys: { p256dh, auth }, turns }` | 204: stores the [device](#notifications), 400 for a bad body or an address that is not of a push service, 409 `{ error: 'no-notifications' }` without the keys |
 | `DELETE /api/me/push` with `{ endpoint }` | 204: removes the [device](#notifications) of the player, or 400 |
-| `GET /api/auth/google/start?returnTo=` | 302 to Google, or 503 without the Google keys |
+| `GET /api/auth/google/start?returnTo=` | 302 to Google, or to `#/signin?error=1` without the Google keys |
 | `GET /api/auth/google/callback` | 302 to `returnTo` with a session, or to `#/signin?error=1` without one |
 | `POST /api/auth/signout` | 204: ends the session and removes the [devices](#notifications) that it turned on |
 | `GET /api/me` | 200 `{ id, name, nameChosen, createdAt, showOnline }` |
