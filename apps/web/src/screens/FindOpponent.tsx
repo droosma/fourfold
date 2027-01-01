@@ -15,12 +15,13 @@ const RETURN_TO = '#/';
 
 type Props = {
   onOpenGame(gameId: string): void;
+  onSearchLive(): void;
   onWaiting(): void;
   onFailed(): void;
   onClose(): void;
 };
 
-export function FindOpponent({ onOpenGame, onWaiting, onFailed, onClose }: Props) {
+export function FindOpponent({ onOpenGame, onSearchLive, onWaiting, onFailed, onClose }: Props) {
   const { state, reload } = usePlayer();
   const [pace, setPace] = usePace();
   const { search, busy, message } = useSearch({
@@ -64,18 +65,18 @@ export function FindOpponent({ onOpenGame, onWaiting, onFailed, onClose }: Props
         ) : ready ? (
           <>
             <PaceChoice pace={pace} disabled={busy} autoFocus onChange={setPace} />
-            <p>
-              {live
-                ? 'A live search is not here yet. Choose Anytime.'
-                : 'We look for somebody who wants to play too. We tell you when the game starts.'}
-            </p>
-            {!live && <NotificationOffer />}
+            {!live && (
+              <>
+                <p>We look for somebody who wants to play too. We tell you when the game starts.</p>
+                <NotificationOffer />
+              </>
+            )}
             {message && <p role="alert">{message}</p>}
             <button
               type="button"
               className={buttons.go}
-              disabled={busy || live}
-              onClick={() => void search()}
+              disabled={busy}
+              onClick={() => (live ? onSearchLive() : void search())}
             >
               Search
             </button>
