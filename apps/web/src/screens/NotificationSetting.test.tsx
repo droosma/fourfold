@@ -142,11 +142,21 @@ describe('NotificationSetting', () => {
       'GET /api/push': () =>
         fails ? new Response(null, { status: 500 }) : Response.json({ publicKey: PUSH_KEY }),
     });
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     await expect(syncSubscription('p1')).resolves.toBeUndefined();
     expect(calls.map(({ method }) => method)).toEqual(['GET']);
 
+    const { container } = show();
+    await waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        'Could not read the notification setting',
+        expect.any(Error),
+      ),
+    );
+    expect(container.textContent).toBe('');
+
+    cleanup();
     fails = false;
     show();
     expect(await button('Turn on notifications')).toBeDefined();

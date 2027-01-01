@@ -427,10 +427,17 @@ When the room of the game cannot be made, the server removes the room and both
 searches wait again with their old time. The Durable Object `Matchmaker` then
 tries again after 60 seconds. When the server cannot remove the room or restore
 the searches, the `Matchmaker` keeps the match and tries this again every 60
-seconds. It does the same when the reply of the transaction is lost: after 60
-seconds it removes open games that the transaction added, and both searches wait
-again. Their 7 days then count from the time of that transaction. Its alarm also
-matches when 24 hours of a wait are over, and after a block is taken back.
+seconds.
+
+The reply of the transaction can be lost, and the server can stop right after it.
+Thus, before the transaction, another instance of `Matchmaker` stores the id of
+the new game. The server removes the id when the transaction matched nobody or the
+match is handled. Else, after 60 seconds, that instance removes open games that
+have no game in their room, and both searches wait again. Their 7 days then count
+from the time of the transaction.
+
+The alarm of the `Matchmaker` also matches when 24 hours of a wait are over, and
+after a block is taken back.
 
 The player who waited gets a [notification](#what-a-player-is-told).
 

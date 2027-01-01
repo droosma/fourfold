@@ -8,8 +8,9 @@ The first version is built: the engine ([docs/engine.md](docs/engine.md)) and th
 app with a game against the bot ([docs/web.md](docs/web.md)). Online play is built:
 accounts, live and Anytime games through a link, friends and invites, notifications
 and a search for a live or an Anytime opponent ([docs/server.md](docs/server.md)).
-The deploy is prepared: a workflow that only runs by hand, a check of the running site and a guide for the owner
-([docs/deploy.md](docs/deploy.md)). Nothing is deployed.
+The deploy is prepared: a workflow that only runs by hand, a check of the running
+site and a guide for the owner ([docs/deploy.md](docs/deploy.md)). Nothing is
+deployed.
 
 ## Next steps
 

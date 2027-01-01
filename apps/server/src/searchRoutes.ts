@@ -2,7 +2,7 @@ import type { SearchReply } from '@fourfold/protocol';
 
 import { SEARCH_TTL_MS } from './clock.js';
 import type { Env } from './env.js';
-import { openMatch, takeBackLater, wakeMatchmaker } from './matchmaker.js';
+import { forgetOpening, keepOpening, openMatch, wakeMatchmaker } from './matchmaker.js';
 import type { Player } from './players.js';
 import { STRUCK_WAIT_MS, isStruck, startSearch, stopSearch } from './searches.js';
 
@@ -30,22 +30,24 @@ async function searchFor(env: Env, player: Player): Promise<Response> {
   let result: Awaited<ReturnType<typeof startSearch>>;
   try {
     const struck = await isStruck(env.DB, player.id);
+    await keepOpening(env, gameId);
     result = await startSearch(env.DB, player.id, { struck, gameId }, Date.now());
   } catch (error) {
     console.error('could not search', error);
-    await takeBackLater(env, { gameId });
     return unavailable();
   }
-  if (result === 'too-many-games') {
-    return Response.json({ error: result }, { status: 409 });
-  }
-  if ('matched' in result) {
+  if (result !== 'too-many-games' && 'matched' in result) {
     const outcome = await openMatch(env, id, result.matched, player.id);
+    if (outcome !== 'lost') await forgetOpening(env, gameId);
     if (outcome === 'opened') {
       return Response.json({ state: 'matched', gameId } satisfies SearchReply, { status: 201 });
     }
     const mine = result.matched.find(({ playerId }) => playerId === player.id)!;
     return outcome === 'waiting' ? waiting(mine.askedAt) : unavailable();
+  }
+  await forgetOpening(env, gameId);
+  if (result === 'too-many-games') {
+    return Response.json({ error: result }, { status: 409 });
   }
   const { askedAt, struck } = result.waiting;
   if (struck) await wakeMatchmaker(env, askedAt + STRUCK_WAIT_MS);
